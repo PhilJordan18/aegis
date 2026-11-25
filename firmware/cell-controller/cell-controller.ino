@@ -36,7 +36,10 @@ constexpr uint32_t UHF_BAUD = 115200;
 // white wire on GPIO 27, yellow on GND.
 constexpr int LOCK_GATE_PIN = 25;
 constexpr int LATCH_SWITCH_PIN = 27;
-// Door switch between GPIO DOOR_SWITCH_PIN and GND, read with the internal pull-up.
+// The lab cells have no door switch: the door state is the latch's (doorFromLatch in cell_state.h,
+// human decision of 2026-11-25). Set to false once a switch is wired between DOOR_SWITCH_PIN and
+// GND (read with the internal pull-up).
+constexpr bool DOOR_FROM_LATCH = true;
 constexpr int DOOR_SWITCH_PIN = 26;
 // Pin level that means "door closed". LOW suits a normally-open reed or microswitch that the closed
 // door holds shut; an unwired or cut switch then reads OPEN, never a false CLOSED.
@@ -66,6 +69,7 @@ static char reportedDoor = '\0';
 constexpr int LATCH_CLOSED_LEVEL = HIGH;
 static bool contactClosed() { return digitalRead(LATCH_SWITCH_PIN) == LATCH_CLOSED_LEVEL; }
 static bool doorClosed() { return digitalRead(DOOR_SWITCH_PIN) == DOOR_CLOSED_LEVEL; }
+static char doorState() { return DOOR_FROM_LATCH ? aegis::cell::doorFromLatch(latch.state()) : door.state(); }
 
 // The gate follows the pulse every loop: level first at boot, then on only while a pulse runs.
 static void driveGate(uint32_t now) { digitalWrite(LOCK_GATE_PIN, pulse.update(now) ? HIGH : LOW); }
@@ -106,7 +110,7 @@ static void answerHub() {
                       pulseAnswer == aegis::cellframe::PULSE_STARTED ? "pulse started" : "refused (cooldown)");
       }
       aegis::cellframe::Reply reply{seq,           static_cast<uint8_t>(CELL_ADDRESS), bootId,       resetCode,
-                                    latch.state(), reader.status(),                     door.state(), pulseAnswer,
+                                    latch.state(), reader.status(),                     doorState(),  pulseAnswer,
                                     scan.state(),  scan.tagCount(),                     scan.reader()};
       n = aegis::cellframe::encodeReply(reply, frame, sizeof(frame));
     }
@@ -138,10 +142,10 @@ static void watchReader(uint32_t now) {
 }
 
 static void logChanges() {
-  if (latch.state() == reportedLock && reader.status() == reportedReader && door.state() == reportedDoor) return;
+  if (latch.state() == reportedLock && reader.status() == reportedReader && doorState() == reportedDoor) return;
   reportedLock = latch.state();
   reportedReader = reader.status();
-  reportedDoor = door.state();
+  reportedDoor = doorState();
   Serial.printf("cell %d: lock %s, door %s, reader %s\n", CELL_ADDRESS, aegis::cellframe::lockStateName(reportedLock),
                 aegis::cellframe::doorStateName(reportedDoor), aegis::cellframe::readerStatusName(reportedReader));
 }
@@ -151,7 +155,7 @@ void setup() {
   digitalWrite(LOCK_GATE_PIN, LOW);
   pinMode(LOCK_GATE_PIN, OUTPUT);
   pinMode(LATCH_SWITCH_PIN, INPUT_PULLUP);
-  pinMode(DOOR_SWITCH_PIN, INPUT_PULLUP);
+  if (!DOOR_FROM_LATCH) pinMode(DOOR_SWITCH_PIN, INPUT_PULLUP);
 
   Serial.begin(115200);
   Serial2.begin(LINK_BAUD, SERIAL_8N1, LINK_RX_PIN, LINK_TX_PIN);
@@ -160,7 +164,7 @@ void setup() {
   resetCode = static_cast<uint8_t>(esp_reset_reason());
   delay(5);
   latch.begin(contactClosed());
-  door.begin(doorClosed());
+  if (!DOOR_FROM_LATCH) door.begin(doorClosed());
   Serial.printf("cell %d ready, bootId=%08lX, reset code %u\n", CELL_ADDRESS, static_cast<unsigned long>(bootId),
                 resetCode);
 }
@@ -170,7 +174,7 @@ void loop() {
   driveGate(now);
   answerHub();
   latch.sample(contactClosed(), now);
-  door.sample(doorClosed(), now);
+  if (!DOOR_FROM_LATCH) door.sample(doorClosed(), now);
   watchReader(now);
   logChanges();
 }

@@ -235,6 +235,16 @@ class DoorSwitch : public Contact {
   }
 };
 
+// Door state read from the latch switch, for a cell without a door switch (human decision of
+// 2026-11-25): the rotary latch only holds the striker while the door is shut, so "held" (LOCKED)
+// means CLOSED and "released" (UNLOCKED) means OPEN. A release nobody follows by opening the door
+// still reads OPEN; the backend's RFID scan after the closing remains the proof of the checkout.
+inline char doorFromLatch(char lock) {
+  if (lock == cellframe::LOCK_LOCKED) return cellframe::DOOR_CLOSED;
+  if (lock == cellframe::LOCK_UNLOCKED) return cellframe::DOOR_OPEN;
+  return cellframe::STATE_UNKNOWN;
+}
+
 // ---------------------------------------------------------------- lock pulse (FW-03, #42)
 // The latch is released by a pulse and locks mechanically at rest (doc 12 §8). The gate is never
 // held: a pulse lasts its fixed length, capped like the lock bench (#21), and a new one is refused

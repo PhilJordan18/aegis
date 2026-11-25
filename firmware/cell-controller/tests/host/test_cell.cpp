@@ -121,6 +121,12 @@ void doorIsDebouncedAndUnknownUntilRead() {
   assert(d.state() == cellframe::DOOR_OPEN);
 }
 
+void doorFollowsTheLatchWithoutADoorSwitch() {
+  assert(doorFromLatch(cellframe::LOCK_LOCKED) == cellframe::DOOR_CLOSED);
+  assert(doorFromLatch(cellframe::LOCK_UNLOCKED) == cellframe::DOOR_OPEN);
+  assert(doorFromLatch(cellframe::STATE_UNKNOWN) == cellframe::STATE_UNKNOWN);
+}
+
 void lockPulseIsCappedAndCooledDown() {
   LockPulse p(300);
   assert(!p.update(0));
@@ -213,6 +219,7 @@ int main() {
   latchIsDebounced();
   replyCarriesCellState();
   doorIsDebouncedAndUnknownUntilRead();
+  doorFollowsTheLatchWithoutADoorSwitch();
   lockPulseIsCappedAndCooledDown();
   unlockFrameRoundTrips();
   puts("all cell host tests passed");

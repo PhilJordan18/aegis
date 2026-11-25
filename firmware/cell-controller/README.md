@@ -12,7 +12,7 @@ specified in the [hub README](../locker-controller/README.md#cell-link-frame-ver
 |---|---|
 | `LOCKED` / `UNLOCKED` | Latch status switch on GPIO 27 with a pull-up, 30 ms debounce. `LATCH_CLOSED_LEVEL` in `cell-controller.ino` sets which pin level means contact closed (striker out = `UNLOCKED`). The POC-03 L0 bench unit ([#21](https://github.com/PhilJordan18/aegis/issues/21)) read closed as LOW; the lab unit wired on 2026-11-25 reads the other way round, so the default is HIGH. With HIGH, a cut or unwired switch reads `UNLOCKED`, never a false `LOCKED` |
 | `HEALTHY` / `FAULTED` | One single poll to the reader every second. Any valid reader frame (tag or "no tag") = `HEALTHY`; 3 polls in a row without one = `FAULTED`; `UNKNOWN` before either. Provisional until PHY-02 (#31) |
-| `OPEN` / `CLOSED` | Door switch on GPIO 26 to GND with the internal pull-up, 30 ms debounce. `DOOR_CLOSED_LEVEL` sets which level means closed; the default LOW suits a normally-open switch held shut by the closed door, so a cut or unwired switch reads `OPEN`, never a false `CLOSED` |
+| `OPEN` / `CLOSED` | The lab cells have no door switch, so by default (`DOOR_FROM_LATCH`, human decision of 2026-11-25) the door state is the latch's: striker held (`LOCKED`) = `CLOSED`, released (`UNLOCKED`) = `OPEN`. A release nobody follows by opening the door still reads `OPEN`; the RFID scan after the closing stays the proof of a checkout. With `DOOR_FROM_LATCH = false`: door switch on GPIO 26 to GND with the internal pull-up, 30 ms debounce. `DOOR_CLOSED_LEVEL` sets which level means closed; the default LOW suits a normally-open switch held shut by the closed door, so a cut or unwired switch reads `OPEN`, never a false `CLOSED` |
 | Lock pulse | On `UNLOCK`: GPIO 25 high for `LOCK_PULSE_MS` (provisional 300 ms until lock bench L2 of #21; 50 to 1000 ms enforced at compile time), then low; a second `UNLOCK` within 3 s after the pulse ends is refused (`N`). The gate is raised before the answer, so `A` always means the coil is driven. It is driven low before it becomes an output and checked every loop, so it is never held on |
 | Scan window | On the hub's `SCAN`: 3 s, one single poll every 100 ms (30 polls), each distinct EPC counted. `HEALTHY` when the reader answered at least 27 polls, `FAULTED` when it answered none, `UNKNOWN` otherwise or when more than 8 distinct tags were seen (one left out would read as absent). The hub then fetches the tags one `TAG?` at a time |
 
@@ -28,7 +28,7 @@ Not done yet: the pulse length measured on the bench (L2 of #21).
 | UHF TX | 14 | UHF unit's RX |
 | Lock gate | 25 | MOSFET module TRIG, 10 kΩ to GND; driven low before it becomes an output |
 | Latch switch | 27 | Latch white wire; yellow to GND |
-| Door switch | 26 | One switch terminal; the other to GND |
+| Door switch (optional, unused by default) | 26 | One switch terminal; the other to GND |
 
 The transceiver is wired as on the POC-02 bench ([bench README](../bench/rs485-link-test/README.md)),
 on 5 V, with power and RS-485 through the cell's cable only. The lock's 12 V side is described in
