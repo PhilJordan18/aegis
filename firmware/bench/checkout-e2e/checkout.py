@@ -13,7 +13,7 @@ Usage, from the repository root:
   AEGIS_API_URL=https://<api host>/api/v1 python3 -I firmware/bench/checkout-e2e/checkout.py [ASSET_CODE]
 Environment: AEGIS_API_URL (required), AEGIS_DEMO_TECHNICIAN_EMAIL (default technician@aegis.demo),
 AEGIS_DEMO_TECHNICIAN_PASSWORD (asked without echo when unset; never printed).
-ASSET_CODE defaults to AEG-DEMO-001. --list prints the catalog with each asset's readiness and
+ASSET_CODE defaults to AEG-DEMO-001. --return returns the technician's current loan instead. --list prints the catalog with each asset's readiness and
 compartment, to find the asset placed in the bench hub's cell.
 """
 
@@ -121,7 +121,8 @@ def follow(token, operation_id, until_displayed=False, limit_s=240):
             last = op["status"]
             print(f"  {stamp()} {last}" + (f" ({op['failureReason']})" if op.get("failureReason") else ""))
             if last == "AUTHORIZED":
-                print("  -> Now release the striker with the lever, take the asset out, push the striker back.")
+                what = "put the asset back in" if op.get("type") == "RETURN" else "take the asset out"
+                print(f"  -> Now release the striker with the lever, {what}, push the striker back.")
         if until_displayed and op.get("localProofDisplayedAt"):
             return op
         if last in TERMINAL:
@@ -150,7 +151,8 @@ def list_assets(token):
 
 def main():
     listing = len(sys.argv) > 1 and sys.argv[1] == "--list"
-    code = sys.argv[1] if len(sys.argv) > 1 and not listing else "AEG-DEMO-001"
+    returning = len(sys.argv) > 1 and sys.argv[1] == "--return"
+    code = sys.argv[1] if len(sys.argv) > 1 and not (listing or returning) else "AEG-DEMO-001"
     print(f"API: {API}")
     if not build_decoder():
         print("No QR decoder: only a pasted aegis:// link will work.")
@@ -163,6 +165,16 @@ def main():
     token = session["accessToken"]
     if listing:
         list_assets(token)
+        return
+    if returning:
+        status, loan = send("GET", "/me/loan", token)
+        if status != 200:
+            fail("No loan to return", status, loan)
+        print(f"Loan {loan['id']} of {(loan.get('asset') or {}).get('assetCode')}: {loan['status']}, due {loan.get('dueAt')}")
+        status, operation = send("POST", f"/loans/{loan['id']}/return", token, None, str(uuid.uuid4()))
+        if status != 202:
+            fail("Return preparation refused", status, operation)
+        authorize_and_follow(token, operation)
         return
 
     status, page = send("GET", f"/assets?q={urllib.parse.quote(code)}&page=0&size=10", token)
@@ -178,7 +190,12 @@ def main():
     status, operation = send("POST", f"/reservations/{reservation['id']}/checkout", token, None, str(uuid.uuid4()))
     if status != 202:
         fail("Checkout preparation refused", status, operation)
-    print(f"{stamp()} Prepared operation {operation['id']}, QR valid until {operation['localProofExpiresAt']}.")
+    authorize_and_follow(token, operation)
+
+
+def authorize_and_follow(token, operation):
+    """Doc 09 §15.4 and §15.5, the same for a checkout and a return."""
+    print(f"{stamp()} Prepared {operation['type']} operation {operation['id']}, QR valid until {operation['localProofExpiresAt']}.")
     print("Waiting for the hub to show the QR...")
     operation = follow(token, operation["id"], until_displayed=True, limit_s=60)
     if operation["status"] in TERMINAL or not operation.get("localProofDisplayedAt"):
@@ -211,8 +228,8 @@ def main():
     for field in ("authorizedAt", "commandSentAt", "acknowledgedAt", "doorOpenedAt", "observationReceivedAt",
                   "confirmedAt", "terminalAt"):
         print(f"  {field}: {final.get(field)}")
-    if final["status"] == "CONFIRMED":
-        status, loan = send("GET", "/me/loan", token)
+    if final.get("loanId"):
+        status, loan = send("GET", f"/loans/{final['loanId']}", token)
         print(f"Loan: {status} {loan.get('status')} due {loan.get('dueAt')}")
 
 
