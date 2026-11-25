@@ -11,7 +11,8 @@ Never prints the password or the QR token.
 
 Usage, from the repository root:
   AEGIS_API_URL=https://<api host>/api/v1 python3 -I firmware/bench/checkout-e2e/checkout.py [ASSET_CODE]
-Environment: AEGIS_API_URL (required), AEGIS_DEMO_TECHNICIAN_EMAIL (default technician@aegis.demo).
+Environment: AEGIS_API_URL (required), AEGIS_DEMO_TECHNICIAN_EMAIL (default technician@aegis.demo),
+AEGIS_DEMO_TECHNICIAN_PASSWORD (asked without echo when unset; never printed).
 ASSET_CODE defaults to AEG-DEMO-001, the demo asset placed in A1.
 """
 
@@ -135,8 +136,9 @@ def main():
     if not build_decoder():
         print("No QR decoder: only a pasted aegis:// link will work.")
     email = os.environ.get("AEGIS_DEMO_TECHNICIAN_EMAIL", "technician@aegis.demo")
-    status, session = send("POST", "/auth/login", body={"email": email,
-                                                        "password": getpass.getpass(f"Password for {email}: ")})
+    password = os.environ.get("AEGIS_DEMO_TECHNICIAN_PASSWORD") or getpass.getpass(f"Password for {email}: ")
+    status, session = send("POST", "/auth/login", body={"email": email, "password": password})
+    del password
     if status != 200:
         fail("Login refused", status, session)
     token = session["accessToken"]
