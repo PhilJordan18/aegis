@@ -13,7 +13,8 @@ Usage, from the repository root:
   AEGIS_API_URL=https://<api host>/api/v1 python3 -I firmware/bench/checkout-e2e/checkout.py [ASSET_CODE]
 Environment: AEGIS_API_URL (required), AEGIS_DEMO_TECHNICIAN_EMAIL (default technician@aegis.demo),
 AEGIS_DEMO_TECHNICIAN_PASSWORD (asked without echo when unset; never printed).
-ASSET_CODE defaults to AEG-DEMO-001, the demo asset placed in A1.
+ASSET_CODE defaults to AEG-DEMO-001. --list prints the catalog with each asset's readiness and
+compartment, to find the asset placed in the bench hub's cell.
 """
 
 import datetime
@@ -130,8 +131,26 @@ def follow(token, operation_id, until_displayed=False, limit_s=240):
     return op
 
 
+def list_assets(token):
+    """Every asset of the technician's catalog with its readiness and where it is placed."""
+    page_number = 0
+    while True:
+        status, page = send("GET", f"/assets?page={page_number}&size=50", token)
+        if status != 200:
+            fail("Catalog read", status, page)
+        for a in page.get("items", []):
+            p = a.get("placement") or {}
+            r = a.get("readiness") or {}
+            print(f"  {a['assetCode']:<16} {str(r.get('result')):<8} {','.join(r.get('reasons') or []):<28} "
+                  f"{p.get('lockerCode') or '-'} / {p.get('compartmentCode') or '-'} {p.get('compartmentId') or ''}")
+        page_number += 1
+        if page_number >= page.get("totalPages", 1):
+            return
+
+
 def main():
-    code = sys.argv[1] if len(sys.argv) > 1 else "AEG-DEMO-001"
+    listing = len(sys.argv) > 1 and sys.argv[1] == "--list"
+    code = sys.argv[1] if len(sys.argv) > 1 and not listing else "AEG-DEMO-001"
     print(f"API: {API}")
     if not build_decoder():
         print("No QR decoder: only a pasted aegis:// link will work.")
@@ -142,6 +161,9 @@ def main():
     if status != 200:
         fail("Login refused", status, session)
     token = session["accessToken"]
+    if listing:
+        list_assets(token)
+        return
 
     status, page = send("GET", f"/assets?q={urllib.parse.quote(code)}&page=0&size=10", token)
     found = [a for a in page.get("items", []) if a["assetCode"] == code] if status == 200 else []
