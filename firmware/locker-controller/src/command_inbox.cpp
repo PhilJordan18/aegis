@@ -99,9 +99,13 @@ bool digits(const char* s, size_t n, int* out) {
 }  // namespace
 
 bool parseInstant(const char* t, int64_t* unixSeconds) {
-  if (strlen(t) != 20 || t[4] != '-' || t[7] != '-' || t[10] != 'T' || t[13] != ':' || t[16] != ':' || t[19] != 'Z') {
+  const size_t len = strlen(t);
+  if (len < 20 || len > 24 || len == 21 || t[4] != '-' || t[7] != '-' || t[10] != 'T' || t[13] != ':' ||
+      t[16] != ':' || t[len - 1] != 'Z') {
     return false;
   }
+  int fraction;
+  if (len > 20 && (t[19] != '.' || !digits(t + 20, len - 21, &fraction))) return false;
   int y, mo, d, h, mi, s;
   if (!digits(t, 4, &y) || !digits(t + 5, 2, &mo) || !digits(t + 8, 2, &d) || !digits(t + 11, 2, &h) ||
       !digits(t + 14, 2, &mi) || !digits(t + 17, 2, &s)) {
@@ -129,6 +133,9 @@ const char* reasonName(Reason r) {
     case Reason::CommandExpired: return "COMMAND_EXPIRED";
     case Reason::LockActuationFailed: return "LOCK_ACTUATION_FAILED";
     case Reason::PreviousExecutionUncertain: return "PREVIOUS_EXECUTION_UNCERTAIN";
+    case Reason::LocalOperationInProgress: return "LOCAL_OPERATION_IN_PROGRESS";
+    case Reason::CellUnreachable: return "CELL_UNREACHABLE";
+    case Reason::DoorStateUnsafe: return "DOOR_STATE_UNSAFE";
     default: return "INTERNAL_DEVICE_ERROR";
   }
 }
@@ -143,6 +150,9 @@ const char* reasonDetail(Reason r) {
     case Reason::CommandExpired: return "The command expired before it reached the hub.";
     case Reason::LockActuationFailed: return "The lock actuation failed.";
     case Reason::PreviousExecutionUncertain: return "The hub restarted during execution; the outcome is unknown.";
+    case Reason::LocalOperationInProgress: return "Another lock actuation is in progress on this hub.";
+    case Reason::CellUnreachable: return "The target cell does not answer on the local bus.";
+    case Reason::DoorStateUnsafe: return "The target door is not known to be closed.";
     default: return "The hub could not process the command.";
   }
 }
@@ -239,6 +249,10 @@ void CommandInbox::record(const Command& c, CommandState state, Reason reason, i
   if (!store(slot)) platform_.log("journal write failed");
 }
 
+void CommandInbox::reject(const Command& command, Reason reason, int64_t now) {
+  record(command, CommandState::Rejected, reason, now);
+}
+
 bool CommandInbox::begin(const Command& command, int64_t now) {
   int slot = slotFor(now);
   if (slot < 0) return false;
@@ -274,7 +288,7 @@ void CommandInbox::markReported(const JournalEntry& entry) { unreported_[&entry 
 
 InboundResult CommandInbox::accept(const Message& message, int64_t now, bool clockSynchronized) {
   InboundResult r;
-  char schema[8], type[32], lockerId[UUID_LEN], issuedAt[INSTANT_LEN], expiresAt[INSTANT_LEN];
+  char schema[8], type[32], lockerId[UUID_LEN], issuedAt[INSTANT_IN_LEN], expiresAt[INSTANT_IN_LEN];
   Command& c = r.command;
   Slot slots[] = {{"schemaVersion", schema, sizeof(schema), false}, {"type", type, sizeof(type), false},
                   {"messageId", c.messageId, UUID_LEN, false}, {"operationId", c.operationId, UUID_LEN, false},

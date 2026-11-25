@@ -1,9 +1,10 @@
-// Aegis hub firmware (FW-00, FW-01, FW-02, FW-04): the hub joins Wi-Fi, synchronizes its clock, keeps an MQTT
+// Aegis hub firmware (FW-00 to FW-04): the hub joins Wi-Fi, synchronizes its clock, keeps an MQTT
 // connection to the broker with its device identity (doc 10 §4, §7, §14, §15, §18) and polls
 // cells A1 and A2 over two independent RS-485 segments (ADR-002). Each heartbeat carries, per
-// cell, the link, the reader health and the latch state the cell reported, and each finished
-// scan window of a cell is published as RFID_SCAN_COMPLETED. It drives the CYD display node
-// over I2C (ADR-019). Copy secrets.h.example to secrets.h first.
+// cell, the link, the reader health, the door and the latch state the cell reported; each door
+// movement is published as DOOR_OPENED or DOOR_CLOSED and each finished scan window as
+// RFID_SCAN_COMPLETED. An accepted UNLOCK_COMPARTMENT asks the target cell for one lock pulse
+// (FW-03). It drives the CYD display node over I2C (ADR-019). Copy secrets.h.example to secrets.h first.
 
 #include <WiFi.h>
 #include <Wire.h>
@@ -15,7 +16,7 @@
 #include "src/hub_link.h"
 #include "src/i2c_display.h"
 
-constexpr const char* FIRMWARE_VERSION = "0.4.0";
+constexpr const char* FIRMWARE_VERSION = "0.5.0";
 
 // One UART per segment, never a shared bus. Segment 1 keeps the pins of the POC-02 bench; on the
 // Freenove WROVER camera board 16/17 belong to PSRAM and 4/5/18-27/34-39 to the camera, so
@@ -55,15 +56,34 @@ static aegis::EspCellPort port2(Serial1);
 static aegis::CellLink cellA1(1, port1, platform);
 static aegis::CellLink cellA2(2, port2, platform);
 
-static aegis::CellObservation observe(const aegis::CellLink& cell) {
-  return {cell.connectionStatus(), cell.readerStatus(), cell.lockState()};
+static aegis::CellLink* cellAt(int cellAddress) {
+  if (cellAddress == 1) return &cellA1;
+  if (cellAddress == 2) return &cellA2;
+  return nullptr;
 }
 
 static aegis::CellObservation cellStatus(int cellAddress) {
-  if (cellAddress == 1) return observe(cellA1);
-  if (cellAddress == 2) return observe(cellA2);
-  return {"UNKNOWN", "UNKNOWN", "UNKNOWN"};
+  const aegis::CellLink* cell = cellAt(cellAddress);
+  if (cell == nullptr) return {"UNKNOWN", "UNKNOWN", "UNKNOWN", "UNKNOWN"};
+  return {cell->connectionStatus(), cell->readerStatus(), cell->lockState(), cell->doorState()};
 }
+
+// The lock pulse itself is the cell's: the hub only sends its UNLOCK and reads the answer.
+struct CellActuator : aegis::Actuator {
+  bool start(int cellAddress) override {
+    aegis::CellLink* cell = cellAt(cellAddress);
+    return cell != nullptr && cell->requestUnlock();
+  }
+  aegis::Actuation poll(int cellAddress) override {
+    aegis::CellLink* cell = cellAt(cellAddress);
+    aegis::Actuation outcome = cell == nullptr ? aegis::Actuation::Failed : cell->unlockOutcome();
+    if (outcome != aegis::Actuation::Pending) {
+      Serial.printf("cell %d: unlock %s\n", cellAddress, outcome == aegis::Actuation::Engaged ? "engaged" : "failed");
+    }
+    return outcome;
+  }
+};
+static CellActuator actuator;
 
 void setup() {
   Serial.begin(115200);
@@ -75,6 +95,7 @@ void setup() {
   configTime(0, 0, "pool.ntp.org", "time.google.com");
   displayBus.begin();
   hub.cellStatus(cellStatus);
+  hub.onCommand(&actuator);
   displayInbox.begin();
   hub.display(&displayInbox);
   hub.begin();
@@ -88,11 +109,21 @@ static void publishScans(aegis::CellLink& cell) {
                 aegis::cellframe::readerStatusName(scan.reader), scan.tagCount);
 }
 
+static void publishDoor(aegis::CellLink& cell) {
+  bool open;
+  if (!cell.takeDoorChange(&open)) return;
+  bool sent = hub.publishDoor(cell.expectedAddress(), open);
+  Serial.printf("cell %u: door %s, %s\n", cell.expectedAddress(), open ? "opened" : "closed",
+                sent ? "published" : "dropped");
+}
+
 void loop() {
   cellA1.loop();
   cellA2.loop();
   screen.loop();
   hub.loop();
+  publishDoor(cellA1);
+  publishDoor(cellA2);
   publishScans(cellA1);
   publishScans(cellA2);
   delay(10);

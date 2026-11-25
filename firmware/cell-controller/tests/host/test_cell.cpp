@@ -96,13 +96,51 @@ void replyCarriesCellState() {
   ReaderHealth h;
   h.pollDue(0);
   h.onValidFrame();
+  DoorSwitch d;
+  d.begin(true);
   char frame[cellframe::MAX_LINE];
-  size_t n = cellframe::encodeReply(cellframe::Reply{7, 1, 0xB0071D01, 1, s.state(), h.status()}, frame, sizeof(frame));
-  assert(n == 39);
+  size_t n = cellframe::encodeReply(
+      cellframe::Reply{7, 1, 0xB0071D01, 1, s.state(), h.status(), d.state(), cellframe::PULSE_STARTED}, frame,
+      sizeof(frame));
+  assert(n == 41);
   frame[n - 1] = '\0';
   cellframe::Reply r;
   assert(cellframe::unseal(frame) && cellframe::parseReply(frame, &r));
-  assert(r.lock == 'L' && r.reader == 'H');
+  assert(r.lock == 'L' && r.reader == 'H' && r.door == 'C' && r.pulse == 'A');
+}
+
+void doorIsDebouncedAndUnknownUntilRead() {
+  DoorSwitch d;
+  assert(d.state() == cellframe::STATE_UNKNOWN);
+  d.sample(true, 0);  // the first sample is taken as is
+  assert(d.state() == cellframe::DOOR_CLOSED);
+  d.sample(false, 100);
+  d.sample(false, 100 + LATCH_DEBOUNCE_MS - 1);
+  assert(d.state() == cellframe::DOOR_CLOSED);
+  d.sample(false, 100 + LATCH_DEBOUNCE_MS);
+  assert(d.state() == cellframe::DOOR_OPEN);
+}
+
+void lockPulseIsCappedAndCooledDown() {
+  LockPulse p(300);
+  assert(!p.update(0));
+  assert(p.start(1000) && p.update(1000) && p.update(1299));
+  assert(!p.start(1100));  // no second pulse while one runs
+  assert(!p.update(1300));
+  assert(!p.start(1300 + LOCK_COOLDOWN_MS - 1));
+  assert(p.start(1300 + LOCK_COOLDOWN_MS) && p.update(1300 + LOCK_COOLDOWN_MS));
+  assert(!p.update(1300 + LOCK_COOLDOWN_MS + 300));
+  // Once off, a millis() wrap never turns the gate back on.
+  for (uint32_t t : {0u, 1u, 0x7FFFFFFFu, 0xFFFFFFFFu, 4600u + 0xFFFFFFFFu}) assert(!p.update(t));
+}
+
+void unlockFrameRoundTrips() {
+  char frame[cellframe::MAX_LINE];
+  size_t n = cellframe::encodeUnlock(0x2A, frame, sizeof(frame));
+  frame[n - 1] = '\0';
+  uint32_t seq = 0;
+  assert(cellframe::unseal(frame) && cellframe::parseUnlock(frame, &seq) && seq == 0x2A);
+  assert(!cellframe::parsePing(frame, &seq) && !cellframe::parseScan(frame, &seq));
 }
 
 void tagEpcIsExtracted() {
@@ -174,6 +212,9 @@ int main() {
   readerSilentFromBootIsFaulted();
   latchIsDebounced();
   replyCarriesCellState();
+  doorIsDebouncedAndUnknownUntilRead();
+  lockPulseIsCappedAndCooledDown();
+  unlockFrameRoundTrips();
   puts("all cell host tests passed");
   return 0;
 }
