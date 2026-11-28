@@ -346,30 +346,64 @@ private struct PhaseList: View {
     }
 }
 
-/// Amber notice of the guided operation. The symbol stays beside the title
-/// at every size: when the hidden symbol sits on a row of its own at
+/// Amber notice of the guided operation. The symbol always shares a row with
+/// the title: when the hidden symbol sits on a row of its own at
 /// accessibility sizes, the iOS 18.5 audit raises a Dynamic Type issue that
-/// names no element, although the symbol scales (#247).
+/// names no element, although the symbol scales (#247). At those sizes the
+/// detail moves below, across the full width, so only a word wider than the
+/// card still breaks.
 struct OperationNotice: View {
     let title: String
     var detail: String?
     let symbol: String
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: symbol)
-                .foregroundStyle(Color.unknownIcon)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.subheadline.weight(.semibold))
-                if let detail { Text(detail).font(.subheadline) }
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        mark
+                        titleText
+                    }
+                    detailText
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    mark
+                    VStack(alignment: .leading, spacing: 4) {
+                        titleText
+                        detailText
+                    }
+                }
             }
-            .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(Color.statusUnknownText)
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.statusUnknownFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .combine)
+    }
+
+    private var mark: some View {
+        Image(systemName: symbol)
+            .foregroundStyle(Color.unknownIcon)
+            .accessibilityHidden(true)
+    }
+
+    private var titleText: some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private var detailText: some View {
+        if let detail {
+            Text(detail)
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
