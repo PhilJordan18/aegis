@@ -347,8 +347,9 @@ private struct PhaseList: View {
 }
 
 /// Amber notice of the guided operation. The symbol stays beside the title
-/// at every size: alone on its own row at accessibility sizes, the iOS 18
-/// audit reports it as not following Dynamic Type (#247).
+/// at every size: when the hidden symbol sits on a row of its own at
+/// accessibility sizes, the iOS 18.5 audit raises a Dynamic Type issue that
+/// names no element, although the symbol scales (#247).
 struct OperationNotice: View {
     let title: String
     var detail: String?
