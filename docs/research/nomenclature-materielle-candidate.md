@@ -24,9 +24,10 @@ banc**, compatibilité électrique encore à mesurer) :
   deux restent de rechange.
 - **Diode de roue libre 1N5408 :** toujours requise, aux bornes du verrou. Les
   fiches du module n’indiquent aucune protection contre les charges inductives.
-- **Reste à acheter pour le circuit 12 V :** alimentation Phidgets 12 V, prise
-  c.c. femelle 5,5 × 2,1 mm à bornes à vis (absente de cette liste), abaisseur
-  DFR1015 et diodes, sauf si déjà en main.
+- **Circuit 12 V du banc :** achats Amazon.ca retenus le 28 novembre (fil
+  TUOFENG 22 AWG, diodes Robojax 1N5408, prise c.c. femelle Qaoquda, abaisseur
+  DROK 12 V → 5 V), détaillés à la section « Banc verrou 12 V ». L’alimentation
+  12 V n’en fait pas partie : voir cette section.
 
 Changements du 1er octobre 2026 depuis la version du 23 septembre :
 
@@ -149,6 +150,45 @@ Constats du banc d’essai :
 | Multimètre | — | 1 | — | — | Acheté (déjà en main) | Continuité, tensions et courant au banc. |
 | Soudure, alimentation de laboratoire, découpe | — | 1 | 0,00 $ | 0,00 $ | Laboratoire | Supposé fourni; inventorier avant de figer le coût. |
 
+### Banc verrou 12 V — achats retenus (28 novembre 2026)
+
+Achats Amazon.ca choisis par Jimmy pour le banc du verrou. Ils remplacent, pour
+ce banc, les lignes 1N5408 (DigiKey) et DFR1015 ci-dessus; les autres lignes du
+tableau ne changent pas.
+
+| Pièce | Référence | Qté | Prix | Rôle |
+|---|---|---:|---:|---|
+| Fil plein, 22 AWG, 6 couleurs, 9 m chacune | [TUOFENG B0CM2Y7V1Z](https://www.amazon.ca/dp/B0CM2Y7V1Z) | 1 | 24,99 $ | Fils rigides pour la plaque d’essai et les bornes à vis. Peu flexible : pas pour un fil qui bouge. |
+| Diodes de roue libre 1N5408, 3 A, 1000 V | [Robojax, paquet de 10](https://www.amazon.ca/s?k=Robojax+1N5408) | 1 | 9,10 $ | Une aux bornes du verrou. |
+| Prise c.c. 5,5 × 2,1 mm, bornes à vis (2 mâles + 2 femelles) | Qaoquda | 1 | 9,35 $ | La femelle reçoit la fiche de l’alimentation 12 V; seules les femelles servent. |
+| Abaisseur DROK 12 V → 5 V, 8–35 V, 3 A, 15 W, étanche | DROK | 1 | 13,99 $ | Alimente l’ESP32 en 5 V à partir du 12 V. Sortie fixe, sans réglage. Fils nus fournis (entrée rouge/noir, sortie jaune/noir selon l’image de la fiche). |
+
+Sous-total : 57,43 $ avant taxes et livraison.
+
+**Absent de la commande :** l’alimentation 12 V. La référence du tableau reste le
+Phidgets PSU4018_0 (30,36 $); un bloc 12 V 5 A avec fiche 5,5 × 2,1 mm d’Amazon.ca
+(environ 19 $) a été envisagé sans être retenu. Confirmer que la fiche mesure
+5,5 × 2,1 mm. Le porte-fusible, les fusibles et les connecteurs Wago sont
+facultatifs et non commandés.
+
+Câblage retenu (schéma de la conversation du 28 novembre) :
+
+- Les deux fils de la prise femelle forment le réseau +12 V et le réseau masse.
+  Chaque réseau est distribué par la plaque d’essai ou par les vis de la prise :
+  fil rouge de l’abaisseur et fil plein vers le rail +12 V sur la vis +, fil noir
+  et fil plein vers le rail de masse sur la vis −.
+- Module MOSFET WayinTop : VIN+ et OUT+ sont reliés entre eux sur la carte; seule
+  la masse est commutée (OUT−). Verrou + au +12 V (OUT+), verrou − à OUT−, GPIO
+  vers SIG, masse de l’ESP32 reliée à la masse 12 V.
+- Diode 1N5408 aux bornes du verrou, bande (cathode) côté +12 V. Ses broches
+  (environ 1,3 mm) sont trop grosses pour les trous de la plaque d’essai : les
+  serrer dans les bornes à vis du module (OUT+ et OUT−) avec les fils du verrou,
+  ou les souder.
+- Les 4 borniers PCB livrés avec les modules MOSFET se soudent sur le module.
+- Les fils de l’abaisseur sont multibrins : ils ne tiennent pas dans la plaque
+  d’essai. Les serrer dans les vis de la prise, les étamer ou les souder à un fil
+  plein.
+
 ## 4. Totaux
 
 | Élément | Montant |
@@ -160,6 +200,10 @@ Constats du banc d’essai :
 | Provision de livraison | 40,00 $ |
 | **Enveloppe restante indicative** | **767,88 $** |
 | Valeur totale du P0, avant taxes | 772,43 $ (non mise à jour) |
+
+Les totaux ci-dessus ne tiennent pas compte des achats Amazon.ca de la section
+« Banc verrou 12 V » (57,43 $), qui remplacent les diodes et l’abaisseur du banc :
+ils n’ont pas été recalculés.
 
 Le 28 novembre, le verrou (45,58 $) et les pilotes (11,44 $) ont été retirés du
 reste à acheter. Les prix payés pour le Sutertech et le paquet de modules MOSFET
@@ -196,7 +240,16 @@ Informations manquantes pour approuver le brochage :
 7. Niveau de commande du module MOSFET à 3,3 V et état de sa sortie pendant le
    démarrage et le redémarrage de l’ESP32 (le verrou ne doit pas s’actionner).
 8. Prise c.c. femelle 5,5 × 2,1 mm : confirmer le diamètre de la fiche de
-   l’alimentation Phidgets avant l’achat.
+   l’alimentation 12 V retenue avant l’achat.
+9. Abaisseur DROK : confirmer à la mesure que la sortie 5 V est stable sous
+   charge et que sa masse est commune à celle de l’entrée avant de brancher
+   l’ESP32.
+10. Le module MOSFET n’a ni diode de roue libre (relevé indépendant : Codrey,
+    mars 2023, deux AOD4184A en parallèle, commutation côté masse, sans
+    résistance de grille individuelle) ni protection d’inversion de polarité
+    documentée : respecter le sens +/− avant la mise sous tension. Mesurer la
+    résistance entre SIG et GND, hors tension, pour savoir si un rappel au bas
+    existe.
 
 ## 6. Conclusion
 
