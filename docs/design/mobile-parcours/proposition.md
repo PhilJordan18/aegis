@@ -244,11 +244,25 @@ l'identité de l'équipement suit la cellule sur la même ligne.
 **Très grand texte** (tailles d'accessibilité) : la barre native garde
 **Fermer** et « Retrait guidé » compacts (les éléments de barre utilisent la
 loupe d'accessibilité au lieu de grandir). L'ordre devient cellule → titre →
-consigne → avis éventuel (suivi interrompu, symbole au-dessus du texte) →
+consigne → avis éventuel (suivi interrompu : symbole à gauche du titre,
+détail dessous sur toute la largeur) →
 temps restant → identité (empilée) → étapes → actions. Le titre
 passe en chasse condensée pour garder les mots longs entiers
 (« Déverrouillage »), sans plafonner la taille choisie. Tout défile; les
 actions du bas restent atteignables.
+
+> Amendement du 27 novembre 2026, révisé le 28 novembre (#247, accepté par
+> Philippe) : l'avis, partagé par le parcours guidé et Mon activité,
+> gardait d'abord son symbole au-dessus du texte aux tailles d'accessibilité.
+> Sur iOS 18.5, l'audit d'accessibilité signale alors un défaut de
+> Dynamic Type sans élément, alors que le symbole suit la taille du texte. Le
+> symbole partage donc toujours la ligne du titre; aux tailles d'accessibilité,
+> le détail passe dessous sur toute la largeur pour couper moins de mots (le
+> symbole à côté du détail coupait « confirma-tion »; seul un mot plus large
+> que la carte, comme « automatique-ment » à la plus grande taille, reste
+> coupé). Le prototype
+> (`prototype/FlowsPrototype.swift`, `InlineNotice`) garde l'ancienne
+> disposition.
 
 **Temps restant** : libellé « Temps restant », valeur en chiffres tabulaires,
 puis « Échéance : 14 h 36 HAE » (« Échéance reçue : … » quand le suivi est
