@@ -346,20 +346,16 @@ private struct PhaseList: View {
     }
 }
 
-/// Amber notice of the guided operation: the symbol above the text at
-/// accessibility sizes, so the text keeps the full width.
+/// Amber notice of the guided operation. The symbol stays beside the title
+/// at every size: alone on its own row at accessibility sizes, the iOS 18
+/// audit reports it as not following Dynamic Type (#247).
 struct OperationNotice: View {
     let title: String
     var detail: String?
     let symbol: String
 
-    @Environment(\.dynamicTypeSize) private var typeSize
-
     var body: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-        layout {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: symbol)
                 .foregroundStyle(Color.unknownIcon)
                 .accessibilityHidden(true)
