@@ -1,6 +1,6 @@
 # Aegis — Nomenclature matérielle candidate et estimation complète
 
-**Mise à jour :** 1er octobre 2026 (version précédente : 23 septembre 2026)
+**Mise à jour :** 28 novembre 2026 (versions précédentes : 1er octobre, 23 septembre 2026)
 **Devise :** dollars canadiens, avant taxes
 **Statut :** étude préparatoire — aucune référence n’est approuvée pour achat (ADR-011)
 **Issue :** #18 — HW-01
@@ -11,7 +11,24 @@ Cette fiche chiffre le prototype à un hub et deux cellules à partir du matéri
 du banc d’essai RS-485 déjà acheté. Elle sépare ce qui est en main de ce qui
 reste à commander et donne un lien et un prix pour chaque ligne.
 
-Changements depuis la version du 23 septembre :
+Changements du 28 novembre 2026 (achats de Jimmy, références **retenues pour le
+banc**, compatibilité électrique encore à mesurer) :
+
+- **Verrou :** Sutertech, loquet pivotant électromagnétique 12 V, 330 lb de force
+  de serrage, avec déverrouillage manuel, acheté à la place du SparkFun ROB-15324.
+  Courant, appel, comportement sans alimentation (verrouillé ou déverrouillé) et
+  cycle de service **non confirmés** : aucune fiche constructeur n’a été trouvée.
+- **Pilote de verrou :** module pilote MOSFET double haute puissance, 5–36 V,
+  15 A / 400 W, commande 3,3–20 V, 0–20 kHz, paquet de 4, acheté à la place du
+  DFRobot DFR0457, avec 4 borniers à vis PCB à 2 broches. Deux modules servent;
+  deux restent de rechange.
+- **Diode de roue libre 1N5408 :** toujours requise, aux bornes du verrou. Les
+  fiches du module n’indiquent aucune protection contre les charges inductives.
+- **Reste à acheter pour le circuit 12 V :** alimentation Phidgets 12 V, prise
+  c.c. femelle 5,5 × 2,1 mm à bornes à vis (absente de cette liste), abaisseur
+  DFR1015 et diodes, sauf si déjà en main.
+
+Changements du 1er octobre 2026 depuis la version du 23 septembre :
 
 - **Liaison hub–cellule en RJ45 Cat6 au lieu de M12.** Décision de Jimmy à
   valider conjointement avec Philippe et à consigner dans un ADR; le document 12
@@ -91,9 +108,9 @@ Constats du banc d’essai :
 
 | Pièce | Référence et source | Qté | Prix unitaire | Sous-total | État | Notes |
 |---|---|---:|---:|---:|---|---|
-| Verrous : SparkFun, solénoïde de verrouillage 12 V | [RobotShop ROB-15324](https://ca.robotshop.com/fr/products/solenoide-12v-verrouillage) | 2 | 22,79 $ | 45,58 $ | À acheter (23 sept.) | 600 mA, impulsion limitée; comparer au verrou rotatif (POC-03). |
-| Pilotes de verrou : DFRobot, contrôleur MOSFET | [DigiKey DFR0457](https://www.digikey.ca/fr/products/detail/dfrobot/DFR0457/7087194) | 2 | 5,72 $ | 11,44 $ | À acheter (23 sept.) | Niveau logique, état au démarrage et dissipation à valider. |
-| Diodes de roue libre : Diotec 1N5408, 3 A | [DigiKey 1N5408](https://www.digikey.ca/fr/products/detail/diotec-semiconductor/1N5408/21380548) | 2 | 0,53 $ | 1,06 $ | À acheter (23 sept.) | Au plus près de chaque solénoïde. |
+| Verrous : Sutertech, loquet pivotant électromagnétique 12 V, 330 lb, déverrouillage manuel | Amazon.ca (lien non consigné) | 1+ | n.c. | n.c. | Acheté (nov.) | Remplace le SparkFun ROB-15324 (45,58 $ retiré du reste à acheter). Courant, appel, état sans alimentation et cycle de service à relever (POC-03); fiche constructeur introuvable. Prix et quantité non communiqués. |
+| Pilotes de verrou : module MOSFET double haute puissance 5–36 V, 15 A, 400 W, commande 3,3–20 V, paquet de 4, + 4 borniers PCB 2 broches | Amazon.ca (lien non consigné) | 1 paquet | n.c. | n.c. | Acheté (nov.) | Remplace le DFRobot DFR0457 (11,44 $ retiré). « Double » = deux MOSFET en parallèle, une seule sortie. Commande directe 3,3 V du GPIO, sortie active à l’état haut (supposé, à mesurer). Aucune diode de roue libre ni état au démarrage documentés. 2 utilisés, 2 de rechange. |
+| Diodes de roue libre : Diotec 1N5408, 3 A | [DigiKey 1N5408](https://www.digikey.ca/fr/products/detail/diotec-semiconductor/1N5408/21380548) | 2 | 0,53 $ | 1,06 $ | À acheter (23 sept.) | **Requise** : aux bornes du verrou, cathode côté +12 V, au plus près de la bobine. |
 | Voyants : Plusivo, assortiment de DEL avec résistances | [RobotShop](https://ca.robotshop.com/products/plusivo-diffused-led-assortment-kit-w-bonus-resistor-pack) | 1 | 14,27 $ | 14,27 $ | À acheter (23 sept.) | Deux voyants requis, le reste sert aux POC. |
 
 ### Alimentation et protection
@@ -137,12 +154,19 @@ Constats du banc d’essai :
 | Élément | Montant |
 |---|---:|
 | Déjà acheté (hors enveloppe) | 82,33 $ |
-| Reste à acheter, dont 40,00 $ de provision | 690,10 $ |
-| TPS 5 % + TVQ 9,975 % sur le reste à acheter | 103,34 $ |
-| Total avant livraison | 793,44 $ |
+| Reste à acheter, dont 40,00 $ de provision | 633,08 $ |
+| TPS 5 % + TVQ 9,975 % sur le reste à acheter | 94,80 $ |
+| Total avant livraison | 727,88 $ |
 | Provision de livraison | 40,00 $ |
-| **Enveloppe restante indicative** | **833,44 $** |
-| Valeur totale du P0, avant taxes | 772,43 $ |
+| **Enveloppe restante indicative** | **767,88 $** |
+| Valeur totale du P0, avant taxes | 772,43 $ (non mise à jour) |
+
+Le 28 novembre, le verrou (45,58 $) et les pilotes (11,44 $) ont été retirés du
+reste à acheter. Les prix payés pour le Sutertech et le paquet de modules MOSFET
+n’ont pas été communiqués : ils ne figurent ni dans « Déjà acheté » ni dans la
+valeur totale du P0. Les autres lignes « À acheter » n’ont pas été revérifiées
+depuis le 1er octobre, et l’état réel du banc (alimentation, abaisseur, diodes)
+n’a pas été confirmé.
 
 Les taxes utilisent les [taux publiés par Revenu Québec](https://www.revenuquebec.ca/fr/entreprises/taxes/tpstvh-et-tvq/perception-de-la-tps-et-de-la-tvq/calcul-des-taxes/).
 Les montants de la WROOM, du câble Cat6 et du multimètre déjà en main ne sont
@@ -155,7 +179,8 @@ pas connus et ne sont pas comptés.
 | Interfaces du hub | MaTouch ESP32-S3 retenue pour l’écran; deux UART libres pour les deux segments RS-485 restent à confirmer sur son brochage. |
 | Écran graphique | TFT 3,5 po; lisibilité du QR à mesurer (POC-04). |
 | Lecteurs | M5Stack U107; localisation par cellule non prouvée (POC-01). |
-| Pilotes | MOSFET DFR0457 + diode 1N5408 par solénoïde; état au démarrage à mesurer (POC-03). |
+| Pilotes | Module MOSFET double 5–36 V / 15 A (commande 3,3–20 V) + diode 1N5408 par verrou. Logique 3,3 V et courant compatibles sur papier; état au démarrage du GPIO et présence d’une résistance de rappel sur la grille à mesurer (POC-03). |
+| Verrou | Sutertech 12 V, loquet pivotant. Courant, appel, état sans alimentation, cycle de service et sens de la logique du firmware à mesurer (POC-03). |
 | Protections | Fusible principal et un fusible par cellule; calibres après mesure de l’appel du verrou. |
 
 Informations manquantes pour approuver le brochage :
@@ -166,6 +191,12 @@ Informations manquantes pour approuver le brochage :
 3. Chute de tension mesurée sur le câble en 12 V avec la cellule en charge.
 4. Brochage UART de la MaTouch.
 5. Sens TXD/RXD du DKARDU et réception de l’accusé de réception sur le banc.
+6. Fiche ou mesure du Sutertech : courant en régime et à l’appel, rapport cyclique
+   admissible (impulsion ou maintien), état sans alimentation.
+7. Niveau de commande du module MOSFET à 3,3 V et état de sa sortie pendant le
+   démarrage et le redémarrage de l’ESP32 (le verrou ne doit pas s’actionner).
+8. Prise c.c. femelle 5,5 × 2,1 mm : confirmer le diamètre de la fiche de
+   l’alimentation Phidgets avant l’achat.
 
 ## 6. Conclusion
 
