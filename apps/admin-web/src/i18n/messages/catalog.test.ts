@@ -106,7 +106,7 @@ describe('catalog consistency (fr is the source of the shape)', () => {
 
   it('does not leave an English message identical to French, except a product name and words that really match', () => {
     // Product name and words that really are the same in both languages.
-    const shared = new Set(['pageTitle.landing', 'signIn.footerProduct', 'shell.sectionsLabel', 'shell.menuTitle', 'shell.sections.audit', 'shell.sections.anomalies', 'equipment.factCalibration', 'equipment.factPlacement', 'equipment.accessLevel.STANDARD', 'catalogEdit.fieldDescription', 'custody.type.NFC', 'custody.type.QR', 'custody.fieldType', 'landing.sectionsMenu', 'landing.nav.readiness', 'landing.nav.studio', 'landing.readiness.overline', 'landing.system.managerRole', 'landing.system.list.control.lead', 'reservations.status.reservation.ACTIVE', 'pageTitle.anomalies', 'anomalies.heading', 'anomalies.filterType', 'reservations.colType', 'anomalies.listTitleBare', 'anomalies.fType', 'anomalies.evidenceObservation', 'pageTitle.audit', 'audit.state.ACTIVE', 'audit.detailKey.type'])
+    const shared = new Set(['pageTitle.landing', 'signIn.footerProduct', 'shell.sectionsLabel', 'shell.menuTitle', 'shell.sections.audit', 'shell.sections.anomalies', 'equipment.factCalibration', 'equipment.factPlacement', 'equipment.accessLevel.STANDARD', 'catalogEdit.fieldDescription', 'custody.type.NFC', 'custody.type.QR', 'custody.fieldType', 'landing.sectionsMenu','reservations.status.reservation.ACTIVE', 'pageTitle.anomalies', 'anomalies.heading', 'anomalies.filterType', 'reservations.colType', 'anomalies.listTitleBare', 'anomalies.fType', 'anomalies.evidenceObservation', 'pageTitle.audit', 'audit.state.ACTIVE', 'audit.detailKey.type'])
     const same = [...frLeaves]
       .filter(([key, leaf]) => typeof leaf === 'string' && enLeaves.get(key) === leaf && !shared.has(key))
       .map(([key]) => key)
@@ -154,8 +154,8 @@ describe('message functions', () => {
   it('builds each sentence in one piece, with the inserted value last-formatted', () => {
     expect(fr.signIn.rateLimitedBody({ duration: '42 secondes' })).toBe('Réessayez dans 42 secondes.')
     expect(en.signIn.rateLimitedBody({ duration: '42 seconds' })).toBe('Try again in 42 seconds.')
-    expect(fr.landing.calibrationExpired({ date: '8 sept. 2026' })).toBe('Calibration expirée depuis le 8 sept. 2026')
-    expect(en.landing.calibrationExpired({ date: 'Sep 8, 2026' })).toBe('Calibration expired on Sep 8, 2026')
+    expect(fr.landing.app.phoneSubtitle({ locker: 'AEGIS-DEMO-01' })).toBe('AEGIS-DEMO-01 · 2 cellules')
+    expect(en.landing.app.phoneSubtitle({ locker: 'AEGIS-DEMO-01' })).toBe('AEGIS-DEMO-01 · 2 cells')
   })
 
   it('selects plural forms with the CLDR rules of each language', () => {

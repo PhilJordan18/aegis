@@ -1,63 +1,14 @@
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { act, cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SECTION_IDS } from '../features/landing/sections'
+import { PART_IDS } from '../features/landing/tourTimeline'
 import { en } from '../i18n/messages/en'
 import { fr } from '../i18n/messages/fr'
 import { renderWithProviders } from '../test/renderApp'
 import { LandingPage } from './LandingPage'
 
-/** `matchMedia` answering true for the listed queries only, so each layout branch can be chosen. */
-function mediaMatching(...queries: string[]) {
-  Object.defineProperty(window, 'matchMedia', {
-    configurable: true,
-    writable: true,
-    value: (query: string) => ({
-      matches: queries.includes(query),
-      media: query,
-      onchange: null,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      addListener: () => {},
-      removeListener: () => {},
-      dispatchEvent: () => true,
-    }),
-  })
-}
-
-type Observed = { callback: IntersectionObserverCallback; targets: Element[] }
-
-function installIntersectionObserver() {
-  const observers: Observed[] = []
-  class FakeObserver {
-    readonly record: Observed
-    constructor(callback: IntersectionObserverCallback) {
-      this.record = { callback, targets: [] }
-      observers.push(this.record)
-    }
-    observe(target: Element) {
-      this.record.targets.push(target)
-    }
-    disconnect() {
-      this.record.targets = []
-    }
-    unobserve() {}
-    takeRecords() {
-      return []
-    }
-  }
-  vi.stubGlobal('IntersectionObserver', FakeObserver)
-  return {
-    enter(target: Element) {
-      for (const { callback, targets } of observers) {
-        if (!targets.includes(target)) continue
-        callback([{ target, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver)
-      }
-    },
-  }
-}
-
 beforeEach(() => {
-  mediaMatching()
   window.history.replaceState(null, '', '/')
 })
 
@@ -67,64 +18,68 @@ afterEach(() => {
 })
 
 describe('LandingPage', () => {
-  it('has one h1, the seven sections and a sign-in link to /connexion in French', () => {
+  it('has one h1, the five sections and a sign-in link to /connexion in French', () => {
     renderWithProviders(<LandingPage />)
+    const heading = screen.getByRole('heading', { level: 1 })
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
-    for (const id of ['produit', 'readiness', 'parcours', 'systeme', 'garanties', 'studio']) {
-      expect(document.getElementById(id), id).not.toBeNull()
-    }
-    expect(screen.getByRole('heading', { level: 2, name: fr.landing.journey.title })).toBeDefined()
-    const signIn = screen.getAllByRole('link', { name: new RegExp(fr.landing.signIn) })
-    expect(signIn.map((link) => link.getAttribute('href'))).toEqual(['/connexion', '/connexion'])
+    expect(heading.textContent).toBe(`Aegis. ${fr.landing.tour.title}`)
+    for (const id of SECTION_IDS) expect(document.getElementById(id), id).not.toBeNull()
+    expect(screen.getByRole('link', { name: fr.landing.signIn }).getAttribute('href')).toBe('/connexion')
   })
 
   it('renders the same structure in English', () => {
     renderWithProviders(<LandingPage />, { locale: 'en' })
-    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
-    expect(screen.getByRole('heading', { level: 2, name: en.landing.journey.title })).toBeDefined()
-    expect(screen.getByText(en.landing.diagnostic.secondFacts)).toBeDefined()
-    expect(screen.queryByText(fr.landing.journey.title)).toBeNull()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(`Aegis. ${en.landing.tour.title}`)
+    expect(screen.getByRole('heading', { level: 2, name: en.landing.snap.title })).toBeDefined()
+    expect(screen.queryByText(fr.landing.snap.title)).toBeNull()
   })
 
-  it('lists six steps, only the first one available, each with its own still vignette by default', () => {
+  it('shows the accent word of the title in its own span', () => {
     renderWithProviders(<LandingPage />)
+    const accent = screen.getByRole('heading', { level: 1 }).querySelector('.lp-tour__accent')
+    expect(accent?.textContent).toBe(fr.landing.tour.titleAccent)
+  })
+
+  it('keeps every tour chapter in the document as a heading, whatever the scroll', () => {
+    renderWithProviders(<LandingPage />)
+    const tour = document.getElementById('produit') as HTMLElement
+    expect(within(tour).getByRole('heading', { level: 2, name: fr.landing.tour.connect.title })).toBeDefined()
+    for (const id of PART_IDS) expect(within(tour).getByRole('heading', { level: 2, name: fr.landing.tour.chapters[id].title })).toBeDefined()
+    expect(within(tour).getByRole('link', { name: fr.landing.tour.finaleCta }).getAttribute('href')).toBe('#progres')
+  })
+
+  it('hides the frames and the decorative labels from assistive technology', () => {
+    renderWithProviders(<LandingPage />)
+    const tour = document.getElementById('produit') as HTMLElement
+    expect(tour.querySelector('canvas')?.getAttribute('aria-hidden')).toBe('true')
+    expect(tour.querySelector('.lp-tour__callouts')?.getAttribute('aria-hidden')).toBe('true')
+    expect(tour.querySelector('.lp-tour__rail')?.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('lists the five module patterns and the five checkout steps', () => {
+    renderWithProviders(<LandingPage />)
+    const modules = document.getElementById('modules') as HTMLElement
+    expect(within(modules).getAllByRole('listitem').map((item) => item.textContent)).toEqual(Object.values(fr.landing.snap.patterns))
+    expect(within(modules).getAllByRole('listitem')[0]?.getAttribute('aria-current')).toBe('step')
     const steps = within(document.getElementById('parcours') as HTMLElement).getAllByRole('listitem')
-    expect(steps).toHaveLength(6)
-    expect(steps.filter((step) => within(step).queryByText(fr.landing.journey.tagLive))).toHaveLength(1)
-    expect(within(steps[0] as HTMLElement).getByText(fr.landing.journey.tagLive)).toBeDefined()
-    for (const step of steps) {
-      expect(within(step).getByRole('img')).toBeDefined()
-      expect(step.getAttribute('aria-current')).toBeNull()
-    }
+    expect(steps.map((step) => within(step).getByRole('heading', { level: 3 }).textContent)).toEqual(Object.values(fr.landing.how.steps).map((step) => step.title))
   })
 
-  it('follows the step being read from 1024 px, and announces it once in the rail', () => {
-    mediaMatching('(min-width: 1024px)')
-    const io = installIntersectionObserver()
+  it('marks the current entry of the build log and gives each date a machine-readable form', () => {
     renderWithProviders(<LandingPage />)
-    const steps = within(document.getElementById('parcours') as HTMLElement).getAllByRole('listitem')
-    expect(steps[0]?.getAttribute('aria-current')).toBe('step')
-    act(() => io.enter(steps[3] as HTMLElement))
-    expect(steps.map((step) => step.getAttribute('aria-current'))).toEqual([null, null, null, 'step', null, null])
-    const caption = fr.landing.journey.stepCaption({ number: '04', state: fr.landing.journey.steps.open.state })
-    expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe(caption)
+    const entries = within(document.getElementById('progres') as HTMLElement).getAllByRole('listitem')
+    expect(entries.map((entry) => entry.getAttribute('aria-current'))).toEqual([null, 'step', null])
+    expect(entries.map((entry) => entry.querySelector('time')?.getAttribute('datetime'))).toEqual(['2026-09', '2026-11-25', '2026-12-23'])
   })
 
-  it('keeps still vignettes with reduced motion even when wide', () => {
-    mediaMatching('(min-width: 1024px)', '(prefers-reduced-motion: reduce)')
+  it('turns the logo word into the mark after a moment', () => {
+    vi.useFakeTimers()
     renderWithProviders(<LandingPage />)
-    const steps = within(document.getElementById('parcours') as HTMLElement).getAllByRole('listitem')
-    for (const step of steps) expect(step.getAttribute('aria-current')).toBeNull()
-    expect(document.querySelector('[aria-live="polite"]')).toBeNull()
-  })
-
-  it('replaces a render that fails to load with the silhouette and a calm description', () => {
-    renderWithProviders(<LandingPage />)
-    const hero = screen.getByRole('img', { name: fr.landing.heroAlt })
-    const image = hero.querySelector('img') as HTMLImageElement
-    fireEvent.error(image)
-    expect(hero.getAttribute('aria-label')).toBe(fr.landing.deviceFallback)
-    expect(hero.className).toContain('lp-device--failed')
+    const logo = screen.getByRole('link', { name: fr.landing.logoLabel })
+    expect(logo.className).not.toContain('is-flipped')
+    act(() => vi.advanceTimersByTime(1500))
+    expect(logo.className).toContain('is-flipped')
+    vi.useRealTimers()
   })
 
   it('opens the section sheet below 1024 px and closes it with Escape, returning focus', async () => {

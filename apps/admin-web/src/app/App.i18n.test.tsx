@@ -134,14 +134,14 @@ describe('the Français / English switch', () => {
     await user.click(within(group).getByRole('radio', { name: 'English' }))
     expect(screen.getAllByRole('group', { name: 'Language' })).toHaveLength(2)
     expect(screen.getAllByRole('link', { name: 'Sign in' }).length).toBeGreaterThan(0)
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ready. Authorized. Proven.')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Aegis. The tool locker that won’t lie to you.')
   })
 
   it('is reachable by keyboard and changes with the arrow keys', async () => {
     renderWithProviders(<App />, { locale: 'fr' })
     const user = userEvent.setup()
-    // Skip link, brand, the six section links, « Sections » (shown below 1024 px; jsdom applies no media query), then the switch.
-    for (let stop = 0; stop < 10; stop++) await user.tab()
+    // Skip link, the three section links, « Sections » (shown below 1024 px; jsdom applies no media query), the logo, then the switch.
+    for (let stop = 0; stop < 7; stop++) await user.tab()
     const french = screen.getAllByRole('radio', { name: 'Français' })[0]
     expect(document.activeElement).toBe(french)
     await user.keyboard('{ArrowRight}')
@@ -177,19 +177,18 @@ describe.each<Locale>(['fr', 'en'])('screens in %s', (locale) => {
   it('landing: every text comes from the catalog and no key path is visible', () => {
     renderWithProviders(<App />, { locale })
     expect(document.body.textContent).not.toMatch(KEY_PATH)
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(Object.values(m.brand.signature).join(' '))
-    expect(screen.getByText(m.brand.tagline)).toBeDefined()
-    expect(screen.getByText(m.brand.description)).toBeDefined()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(`Aegis. ${m.landing.tour.title}`)
+    expect(screen.getByText(m.landing.tour.lede)).toBeDefined()
     expect(screen.getByText(m.landing.footerTechnician.replace(/\u00A0/g, ' '))).toBeDefined()
-    for (const guarantee of Object.values(m.landing.guarantees)) expect(screen.getByRole('heading', { level: 3, name: guarantee.title })).toBeDefined()
-    expect(screen.getByRole('region', { name: m.landing.guaranteesTitle })).toBeDefined()
-    expect(screen.getByText(m.landing.diagnostic.secondFacts)).toBeDefined()
-    expect(screen.getByRole('link', { name: m.brand.homeLabel })).toBeDefined()
+    for (const step of Object.values(m.landing.how.steps)) expect(screen.getByRole('heading', { level: 3, name: step.title })).toBeDefined()
+    expect(screen.getByRole('region', { name: m.landing.how.title })).toBeDefined()
+    expect(screen.getByRole('region', { name: m.landing.snap.title })).toBeDefined()
+    expect(screen.getByRole('link', { name: m.landing.logoLabel })).toBeDefined()
   })
 
-  it('landing: the illustrative date is formatted for the language in the Toronto-independent calendar', () => {
+  it('landing: the build log dates are written the way the language writes them', () => {
     renderWithProviders(<App />, { locale })
-    const expected = locale === 'fr' ? '8 sept. 2026' : 'Sep 8, 2026'
+    const expected = locale === 'fr' ? '25 nov. 2026' : 'Nov 25, 2026'
     expect(document.body.textContent).toContain(expected)
   })
 
