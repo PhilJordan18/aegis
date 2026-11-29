@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
 import { AppPreview } from '../features/landing/AppPreview'
+import { HowItWorks } from '../features/landing/HowItWorks'
+import { JoinSection } from '../features/landing/JoinSection'
 import { LandingHeader } from '../features/landing/LandingHeader'
 import { SECTION_IDS } from '../features/landing/sections'
 import { Tour } from '../features/landing/Tour'
@@ -10,7 +12,6 @@ import './landing.css'
 const STATE_IDS = ['ready', 'blocked', 'unknown'] as const
 /** Reason codes are the API's own words; they are shown as such, never translated. */
 const STATE_REASONS = { ready: null, blocked: 'CALIBRATION_EXPIRED', unknown: 'NO_RECENT_READ' } as const
-const STEP_IDS = ['book', 'code', 'scan', 'command', 'sensors'] as const
 const LOG_IDS = ['bench', 'checkout', 'demo'] as const
 /** Machine-readable dates of the progress log; the catalog holds how each language writes them. */
 const LOG_DATES = { bench: '2026-09', checkout: '2026-11-25', demo: '2026-12-23' } as const
@@ -18,7 +19,7 @@ const LOG_NOW = 'checkout'
 
 /**
  * Public landing, photoreal direction (#261): the hub tour plays the Blender render as the visitor
- * scrolls, then the app, readiness, a checkout step by step and the build log. One dark look.
+ * scrolls, then the app, readiness, the build log, a checkout step by step in 3D and the milestone sign-up. One dark look.
  */
 export function LandingPage() {
   const { m } = useI18n()
@@ -43,7 +44,7 @@ export function LandingPage() {
       <LandingHeader />
 
       <main id="contenu" tabIndex={-1}>
-        <Tour followHref="#progres" />
+        <Tour followHref="#inscription" />
 
         <section id="application" className="lp-sec lp-sec--app" aria-labelledby="titre-application" tabIndex={-1}>
           <div className="lp-wrap">
@@ -80,25 +81,6 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section id="parcours" className="lp-sec" aria-labelledby="titre-parcours" tabIndex={-1}>
-          <div className="lp-wrap lp-split">
-            <h2 id="titre-parcours" className="lp-h2">
-              {t.how.title}
-            </h2>
-            <ol className="lp-steps">
-              {STEP_IDS.map((id, index) => (
-                <li key={id} className="lp-step">
-                  <span className="lp-step__num" aria-hidden="true">
-                    {String(index + 1).padStart(2, '0')}
-                  </span>
-                  <h3 className="lp-step__title">{t.how.steps[id].title}</h3>
-                  <p className="lp-step__text">{t.how.steps[id].text}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
         <section id="progres" className="lp-sec lp-sec--log" aria-labelledby="titre-progres" tabIndex={-1}>
           <div className="lp-wrap">
             <h2 id="titre-progres" className="lp-h2">
@@ -119,6 +101,9 @@ export function LandingPage() {
             </ol>
           </div>
         </section>
+
+        <HowItWorks />
+        <JoinSection />
       </main>
 
       <footer className="lp-foot">

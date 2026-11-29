@@ -140,8 +140,8 @@ describe('the Français / English switch', () => {
   it('is reachable by keyboard and changes with the arrow keys', async () => {
     renderWithProviders(<App />, { locale: 'fr' })
     const user = userEvent.setup()
-    // Skip link, brand, the five section links, « Sections » (shown below 1024 px; jsdom applies no media query), then the switch.
-    for (let stop = 0; stop < 9; stop++) await user.tab()
+    // Skip link, the three section links, « Sections » (shown below 1024 px; jsdom applies no media query), the logo, then the switch.
+    for (let stop = 0; stop < 7; stop++) await user.tab()
     const french = screen.getAllByRole('radio', { name: 'Français' })[0]
     expect(document.activeElement).toBe(french)
     await user.keyboard('{ArrowRight}')
@@ -183,7 +183,7 @@ describe.each<Locale>(['fr', 'en'])('screens in %s', (locale) => {
     for (const step of Object.values(m.landing.how.steps)) expect(screen.getByRole('heading', { level: 3, name: step.title })).toBeDefined()
     expect(screen.getByRole('region', { name: m.landing.how.title })).toBeDefined()
     expect(screen.getByText(m.landing.readiness.states.blocked.text)).toBeDefined()
-    expect(screen.getByRole('link', { name: m.brand.homeLabel })).toBeDefined()
+    expect(screen.getByRole('link', { name: m.landing.logoLabel })).toBeDefined()
   })
 
   it('landing: the build log dates are written the way the language writes them', () => {
