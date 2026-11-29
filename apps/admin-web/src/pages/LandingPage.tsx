@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import { AppPreview } from '../features/landing/AppPreview'
 import { HowItWorks } from '../features/landing/HowItWorks'
-import { JoinSection } from '../features/landing/JoinSection'
 import { LandingHeader } from '../features/landing/LandingHeader'
 import { SECTION_IDS } from '../features/landing/sections'
 import { Tour } from '../features/landing/Tour'
@@ -19,7 +18,7 @@ const LOG_NOW = 'checkout'
 
 /**
  * Public landing, photoreal direction (#261): the hub tour plays the Blender render as the visitor
- * scrolls, then the app, readiness, the build log, a checkout step by step in 3D and the milestone sign-up. One dark look.
+ * scrolls, then the app, readiness, the build log, a checkout step by step in 3D. One dark look.
  */
 export function LandingPage() {
   const { m } = useI18n()
@@ -44,7 +43,7 @@ export function LandingPage() {
       <LandingHeader />
 
       <main id="contenu" tabIndex={-1}>
-        <Tour followHref="#inscription" />
+        <Tour followHref="#progres" />
 
         <section id="application" className="lp-sec lp-sec--app" aria-labelledby="titre-application" tabIndex={-1}>
           <div className="lp-wrap">
@@ -103,7 +102,6 @@ export function LandingPage() {
         </section>
 
         <HowItWorks />
-        <JoinSection />
       </main>
 
       <footer className="lp-foot">

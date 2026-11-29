@@ -3,7 +3,6 @@ import { pathOf } from '../../app/routes'
 import markDark from '../../assets/brand/aegis-core-mark-dark.svg'
 import { useI18n } from '../../i18n/useI18n'
 import { Button, ButtonLink } from '../../ui/Button'
-import { buttonClass } from '../../ui/buttonClass'
 import { LanguageSwitch } from '../language/LanguageSwitch'
 import { NAV_IDS } from './sections'
 
@@ -75,12 +74,9 @@ export function LandingHeader() {
           <div className="lp-head__language">
             <LanguageSwitch compact />
           </div>
-          <ButtonLink to={pathOf('signIn')} variant="secondary" size="sm" className="lp-head__sign-in">
+          <ButtonLink to={pathOf('signIn')} variant="primary" size="sm" className="lp-head__sign-in">
             {t.signIn}
           </ButtonLink>
-          <a className={buttonClass({ size: 'sm' }, 'lp-head__sign-up')} href="#inscription">
-            {t.signUp}
-          </a>
         </div>
       </div>
       <div id={sheetId} className="lp-sheet" hidden={!open}>

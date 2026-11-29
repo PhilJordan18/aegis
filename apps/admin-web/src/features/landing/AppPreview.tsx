@@ -1,23 +1,29 @@
+import markDark from '../../assets/brand/aegis-core-mark-dark.svg'
 import { useI18n } from '../../i18n/useI18n'
 
 /** Codes and times of the sample are data, not words: they are not translated. */
 const LOCKER = 'AEGIS-DEMO-01'
-const EVENTS = [
-  { time: '14:03', key: 'loanStarted' },
-  { time: '14:02', key: 'doorClosed' },
-  { time: '14:01', key: 'toolRemoved' },
-  { time: '14:01', key: 'unlockAuthorized' },
-  { time: '14:00', key: 'qrScanned' },
+const READ_AT = '12:05'
+const SIDEBAR = ['overview', 'equipment', 'reservationsLoans', 'lockers', 'anomalies', 'audit'] as const
+const CELLS = [
+  { code: 'A1', asset: 'AEG-DEMO-004' },
+  { code: 'A2', asset: 'AEG-DEMO-002' },
 ] as const
-const SIDEBAR = ['overview', 'lockers', 'assets', 'loans', 'events'] as const
 
 /**
- * Aegis Manager in a browser frame and the Aegis app in a phone, both drawn in HTML with sample data
- * and labelled as such. One figure for assistive technology: the caption says what it shows.
+ * Aegis Manager in a browser frame (its Overview, simplified, with the real screen's own words) and the
+ * Aegis app in a phone, both drawn in HTML with sample data and labelled as such. One figure for
+ * assistive technology: the caption says what it shows.
  */
 export function AppPreview() {
   const { m } = useI18n()
   const t = m.landing.app
+  const o = m.overview
+  const tiles = [
+    { label: o.anomalies, value: o.tileNone, tone: 'none' },
+    { label: o.loans, value: '1', tone: 'warn' },
+    { label: o.tileLocker({ code: LOCKER }), value: m.lockers.connection.ONLINE, tone: 'ok' },
+  ] as const
   return (
     <figure className="lp-duo">
       <div className="lp-browser" aria-hidden="true">
@@ -28,44 +34,72 @@ export function AppPreview() {
           <span>Aegis Manager</span>
         </div>
         <div className="lp-browser__body">
-          <ul className="lp-browser__side">
-            {SIDEBAR.map((id) => (
-              <li key={id} className={id === 'lockers' ? 'is-on' : undefined}>
-                {t.sidebar[id]}
-              </li>
-            ))}
-          </ul>
+          <div className="lp-browser__side">
+            <div className="lp-browser__brand">
+              <img src={markDark} alt="" width="20" height="20" />
+              <b>aegis</b>
+              <span>Manager</span>
+            </div>
+            <ul>
+              {SIDEBAR.map((id) => (
+                <li key={id} className={id === 'overview' ? 'is-on' : undefined}>
+                  {m.shell.sections[id]}
+                  {id === 'reservationsLoans' && <span className="lp-badge">1</span>}
+                </li>
+              ))}
+            </ul>
+            <div className="lp-browser__user">
+              <span className="lp-browser__avatar">AD</span>
+              <div>
+                <b>Administrateur Démo</b>
+                <span>{m.shell.administratorRole}</span>
+              </div>
+            </div>
+          </div>
           <div className="lp-browser__main">
             <div className="lp-browser__head">
-              <h3>{LOCKER}</h3>
-              <span className="lp-chip">{t.online}</span>
-            </div>
-            <div className="lp-cells">
-              <div className="lp-cell">
-                <span className="lp-dim">{t.cellA1}</span>
-                <b>{t.meterA1}</b>
-                <span className="lp-st lp-st--ok">{t.ready}</span>
-                <span className="lp-dim">{t.doorClosed}</span>
+              <div>
+                <h3>{o.heading}</h3>
+                <p>{o.lead}</p>
               </div>
-              <div className="lp-cell">
-                <span className="lp-dim">{t.cellA2}</span>
-                <b>{t.meterA2}</b>
-                <span className="lp-st lp-st--block">{t.blocked}</span>
-                <span className="lp-dim">CALIBRATION_EXPIRED</span>
-              </div>
+              <span className="lp-browser__refresh">{o.refresh}</span>
             </div>
-            <h4>{t.eventsTitle}</h4>
-            <table className="lp-events">
-              <tbody>
-                {EVENTS.map(({ time, key }) => (
-                  <tr key={key}>
-                    <td>{time}</td>
-                    <td>{t.events[key]}</td>
-                    <td>A1</td>
+            <div className="lp-tiles">
+              {tiles.map((tile) => (
+                <div key={tile.label} className={`lp-tile lp-tile--${tile.tone}`}>
+                  <span className="lp-tile__label">{tile.label}</span>
+                  <b>{tile.value}</b>
+                </div>
+              ))}
+            </div>
+            <div className="lp-locker">
+              <div className="lp-browser__head">
+                <h4>
+                  {LOCKER} <span className="lp-chip">{m.lockers.connection.ONLINE}</span>
+                </h4>
+              </div>
+              <table className="lp-events">
+                <thead>
+                  <tr>
+                    <th>{o.cell}</th>
+                    <th>{o.door}</th>
+                    <th>{o.lock}</th>
+                    <th>{o.expectedAsset}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {CELLS.map((cell) => (
+                    <tr key={cell.code}>
+                      <td>{cell.code}</td>
+                      <td>{m.lockers.door.CLOSED}</td>
+                      <td>{m.lockers.lock.LOCKED}</td>
+                      <td>{cell.asset}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="lp-dim">{m.lockers.evaluatedNote({ time: READ_AT })}</p>
+            </div>
           </div>
         </div>
       </div>

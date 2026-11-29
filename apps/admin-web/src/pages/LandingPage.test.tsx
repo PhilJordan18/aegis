@@ -45,7 +45,7 @@ describe('LandingPage', () => {
     const tour = document.getElementById('produit') as HTMLElement
     expect(within(tour).getByRole('heading', { level: 2, name: fr.landing.tour.connect.title })).toBeDefined()
     for (const id of PART_IDS) expect(within(tour).getByRole('heading', { level: 2, name: fr.landing.tour.chapters[id].title })).toBeDefined()
-    expect(within(tour).getByRole('link', { name: fr.landing.tour.finaleCta }).getAttribute('href')).toBe('#inscription')
+    expect(within(tour).getByRole('link', { name: fr.landing.tour.finaleCta }).getAttribute('href')).toBe('#progres')
   })
 
   it('hides the frames and the decorative labels from assistive technology', () => {
@@ -71,15 +71,6 @@ describe('LandingPage', () => {
     const entries = within(document.getElementById('progres') as HTMLElement).getAllByRole('listitem')
     expect(entries.map((entry) => entry.getAttribute('aria-current'))).toEqual([null, 'step', null])
     expect(entries.map((entry) => entry.querySelector('time')?.getAttribute('datetime'))).toEqual(['2026-09', '2026-11-25', '2026-12-23'])
-  })
-
-  it('links the header sign-up to the sign-up section, whose form stays closed without an endpoint', () => {
-    renderWithProviders(<LandingPage />)
-    expect(screen.getByRole('link', { name: fr.landing.signUp }).getAttribute('href')).toBe('#inscription')
-    const join = document.getElementById('inscription') as HTMLElement
-    expect(within(join).getByRole('heading', { level: 2 }).textContent).toBe(`${fr.landing.join.title} ${fr.landing.join.titleAccent}`)
-    expect((within(join).getByLabelText(fr.landing.join.label) as HTMLInputElement).disabled).toBe(true)
-    expect(within(join).getByRole('status').textContent).toBe(fr.landing.join.closed)
   })
 
   it('turns the logo word into the mark after a moment', () => {
