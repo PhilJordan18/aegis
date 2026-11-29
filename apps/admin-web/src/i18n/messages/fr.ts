@@ -115,11 +115,11 @@ export const fr = {
   },
 
   /**
-   * Public landing, direction A (#153), approved visually by Philippe on 2026-11-09
-   * (docs/design/public-landing/handoff.md §6, texts of mockups/mockup.js). The hero reuses `brand`.
-   * Product names, people, compartment and equipment codes, protocols and countdowns are not
-   * translated and live in the landing components, not here. « hub » is allowed in this group only
-   * (handoff §2.1). Every claim is traceable to docs/design/public-landing/claims.md.
+   * Public landing, photoreal direction (#261, decided by Jimmy on 2026-11-28): the hub tour plays the
+   * Blender render of docs/design/landing-hub-render/ as the visitor scrolls. Texts come from the
+   * three.js prototype the render reproduces. Product names, codes, units, protocols and reason codes
+   * are not translated and live in the landing components, not here. « hub » is allowed in this group
+   * only.
    */
   landing: {
     signIn: 'Se connecter',
@@ -127,161 +127,110 @@ export const fr = {
     /** Toggle of the section sheet below 1024 px. */
     sectionsMenu: 'Sections',
     nav: {
-      produit: 'Produit',
-      readiness: 'Readiness',
-      parcours: 'Parcours',
-      systeme: 'Système',
-      garanties: 'Garanties',
-      studio: 'Studio',
+      produit: 'Démontage',
+      application: 'Application',
+      readiness: 'Disponibilité',
+      parcours: 'Fonctionnement',
+      progres: 'Progrès',
     },
-    heroSystem:
-      'Aegis relie l’application du technicien, l’administration Aegis Manager et un casier connecté. Il est conçu pour qu’un équipement critique ne sorte que s’il est prêt, autorisé et observé.',
-    seeJourney: 'Voir le parcours',
-    heroMention: 'Espace administrateur · compte fourni par votre administrateur.',
-    stageCaption: 'Casier Aegis · un hub avec écran · deux cellules indépendantes',
-    stageSource: 'Modèle 3D de Jimmy · rendu fixe',
-    heroAlt: `Le casier Aegis${NBSP}: un module hub avec écran posé sur deux cellules A1 et A2, portes fermées.`,
-    deviceFallback: `Casier Aegis${NBSP}: un hub avec écran, deux cellules A1 et A2. L’image n’a pas pu être chargée.`,
-    readiness: {
-      overline: 'Readiness',
-      title: 'Un inventaire peut se tromper. Aegis dit pourquoi.',
-      lead: `Un équipement inscrit comme disponible peut être emprunté, absent de sa cellule, endommagé, non calibré ou interdit à la personne qui le demande. Aegis évalue sa disponibilité opérationnelle pour chaque technicien${NBSP}: prêt, bloqué ou à vérifier, toujours avec la raison.`,
-      derived: `Cette readiness est déduite des faits${NBSP}: présence, disponibilité, état de service, calibration, niveau d’accès. Personne ne la coche.`,
+    tour: {
+      /** Sentence of the h1 after « Aegis. »; `titleAccent` is the word of it shown in the accent colour. */
+      title: 'Le casier à outils qui ne vous ment pas.',
+      titleAccent: 'ment',
+      lede: 'Aegis Hub vérifie qu’un outil est là, calibré et autorisé pour vous avant de déverrouiller sa porte. Faites défiler pour l’ouvrir.',
+      specNetwork: 'Wi-Fi · MQTT sur TLS',
+      connect: {
+        title: 'Ajoutez une cellule. Déplacez-la. Retirez-la.',
+        text: 'Les cellules s’emboîtent à gauche, à droite ou au-dessus du hub, et se déplacent quand l’espace change. Chacune revient au hub par son propre câble Cat6 pour les données et le 12 V. Seul le hub se branche au mur.',
+      },
+      chapters: {
+        door: {
+          title: 'Un code. Une porte. Une personne.',
+          text: 'L’écran affiche un nouveau code QR à chaque retrait. Seule l’application Aegis peut l’utiliser, et seulement devant le casier. Réserver depuis son bureau n’ouvre rien.',
+        },
+        controller: {
+          title: 'Il ne se fait jamais confiance.',
+          text: `Un ESP32-S3 pilote le hub et interroge le serveur avant chaque ouverture${NBSP}: vos droits, votre réservation, l’état de l’outil, maintenant. Puis il rapporte ce qui s’est passé.`,
+        },
+        reader: {
+          title: 'Il compte ce qui est vraiment là.',
+          text: 'Un lecteur dans le toit capte l’étiquette passive de chaque outil. Si un multimètre disparaît ou est échangé, Aegis le sait avant que vous vous déplaciez.',
+        },
+        latch: {
+          title: 'Un déclenchement. Une cellule.',
+          text: 'Un loquet électrique pivotant de 12 V retient la porte sur une gâche en acier. Il ne relâche que pour la cellule nommée dans la commande autorisée, puis signale quand il est réenclenché.',
+        },
+        power: {
+          title: 'Un câble par cellule. Aucune chaîne.',
+          text: 'Chaque cellule a son propre câble Cat6 qui transporte les données RS-485 et le 12 V. Régulation locale et fusible en ligne sur chaque branche.',
+        },
+      },
+      rail: { door: 'Porte', controller: 'Contrôleur', reader: 'Lecteur', latch: 'Loquet', power: 'Alimentation' },
+      callouts: { door: 'Porte + écran', controller: 'Contrôleur', reader: 'Lecteur UHF', latch: 'Loquet électrique', power: 'Alim. + Cat6' },
+      finaleTitle: 'Fermé. Compté. Prêt.',
+      finaleCta: 'Suivre le projet',
+      fallback: 'Les images du hub n’ont pas pu être chargées. Le reste de la page fonctionne.',
     },
-    diagnostic: {
-      label: 'Exemple de diagnostic',
-      heading: 'Diagnostic pour un technicien',
+    app: {
+      title: 'Le téléphone ouvre la porte. Le bureau voit tout.',
+      lead: 'Les techniciens réservent et retirent les outils dans l’application Aegis. Les gestionnaires suivent chaque cellule, prêt et date de calibration dans Aegis Manager.',
+      sidebar: { overview: 'Aperçu', lockers: 'Casiers', assets: 'Actifs', loans: 'Prêts', events: 'Événements' },
+      online: 'En ligne',
+      cellA1: 'Cellule A1',
+      cellA2: 'Cellule A2',
+      meterA1: 'Multimètre A1',
+      meterA2: 'Multimètre A2',
+      doorClosed: 'Porte fermée',
       ready: 'Prêt',
       blocked: 'Bloqué',
-      unknown: 'À vérifier',
-      firstName: 'Multimètre 1',
-      firstFacts: ({ date }: { date: string }) => `Cellule A1 · présent · calibration valide jusqu’au ${date} · accès standard`,
-      secondName: 'Multimètre 2',
-      secondFacts: 'Cellule A2 · présent · accès standard',
-      thirdName: 'Caméra thermique',
-      thirdReason: ({ time }: { time: string }) => `État physique inconnu${NBSP}: le casier ne répond plus depuis ${time}`,
-      thirdFacts: ({ time }: { time: string }) => `Casier 2, cellule A1 · dernière lecture ${time}`,
+      eventsTitle: 'Événements récents',
+      events: {
+        loanStarted: 'Prêt créé',
+        doorClosed: 'Porte fermée',
+        toolRemoved: 'Outil retiré · AEG-DEMO-004',
+        unlockAuthorized: 'Ouverture autorisée',
+        qrScanned: 'QR scanné',
+      },
+      phoneTitle: 'Outils',
+      phoneSubtitle: ({ locker }: { locker: string }) => `${locker} · 2 cellules`,
+      phoneMeterA1: 'Cellule A1 · calibration valide',
+      phoneMeterA2: 'Calibration échue',
+      reserveUntil: 'Réserver jusqu’à',
+      reserveTime: `15${NBSP}h${NBSP}00`,
+      reserveButton: 'Réserver A1',
+      reserveNote: 'Réserver n’ouvre rien. Scannez le hub pour retirer l’outil.',
+      caption: 'Aperçu de l’interface avec données d’exemple.',
     },
-    mockBadge: 'Exemple illustratif',
-    calibrationExpired: ({ date }: { date: string }) => `Calibration expirée depuis le ${date}`,
-    journey: {
-      overline: 'Parcours',
-      title: 'Six étapes, une seule porte.',
-      lead: `Le casier suit l’étape que vous lisez. Rien ne s’ouvre sur une réservation ni sur un code affiché${NBSP}: seule une commande autorisée, pour une seule cellule, à durée limitée.`,
-      tagLive: 'Disponible',
-      tagPlanned: 'En conception',
-      stepCaption: ({ number, state }: { number: string; state: string }) => `Étape ${number} · ${state}`,
-      zoomLabel: 'Écran du hub, agrandi',
+    readiness: {
+      title: 'Disponible n’est pas une réponse.',
+      lead: 'Un logiciel d’inventaire dit qu’un outil est disponible. Aegis dit s’il est prêt pour vous et, sinon, pourquoi. Même tablette, deux multimètres identiques, deux réponses différentes.',
+      states: {
+        ready: { word: 'Prêt', who: 'Multimètre A1', text: 'Dans sa cellule, pas en prêt, calibration valide, et vous êtes autorisé.' },
+        blocked: { word: 'Bloqué', who: 'Multimètre A2', text: 'Juste là sur la tablette, mais sa calibration est échue. La porte reste fermée.' },
+        unknown: { word: 'Inconnu', who: 'N’importe quel outil', text: 'Si le hub ne peut pas confirmer le contenu de la cellule, il le dit au lieu de deviner.' },
+      },
+    },
+    how: {
+      title: 'Comment fonctionne un retrait',
       steps: {
-        reserve: {
-          title: 'Réserver',
-          text: 'Le technicien réserve MM-001 depuis Aegis Mobile, jusqu’à l’heure de son choix avant la fin de la plage d’exploitation. Aucune porte ne bouge.',
-          alt: 'Casier fermé, écran en veille.',
-          state: 'portes fermées · écran en veille',
-        },
-        prepare: {
-          title: 'Préparer',
-          text: `Il prépare le retrait${NBSP}: le hub affichera un QR temporaire lié à son compte et à cette opération.`,
-          alt: 'Casier fermé, l’écran du hub affiche un QR temporaire pour le retrait A1.',
-          state: `écran${NBSP}: QR temporaire · retrait A1`,
-        },
-        scan: {
-          title: 'Scanner',
-          text: 'Il scannera le QR avec son téléphone, et le serveur revérifiera droits, réservation, horaire et readiness.',
-          alt: 'Casier fermé, l’écran indique que le serveur vérifie.',
-          state: `écran${NBSP}: vérification par le serveur`,
-        },
-        open: {
-          title: 'Ouvrir',
-          text: 'Une seule commande, pour A1 seulement, valable deux minutes. Une commande expirée, rejouée ou destinée à une autre cellule ne sera pas exécutée.',
-          alt: 'La porte A1 est ouverte, A2 reste fermée; l’écran donne la consigne.',
-          state: `porte A1 ouverte, A2 fermée · écran${NBSP}: consigne`,
-        },
-        prove: {
-          title: 'Prouver',
-          text: `Porte refermée, lecture stable du bon tag${NBSP}: le serveur confirmera le retrait et créera le prêt. Jamais par un clic.`,
-          alt: 'Portes fermées, le voyant A1 est vert, l’écran confirme le retrait.',
-          state: `portes fermées · voyant A1 · écran${NBSP}: retrait confirmé`,
-        },
-        return: {
-          title: 'Retourner',
-          text: 'Même parcours au retour. La readiness sera recalculée; un équipement non prêt peut toujours revenir.',
-          alt: 'Casier fermé, l’écran indique que le retour est enregistré.',
-          state: `portes fermées · écran${NBSP}: retour enregistré`,
-        },
+        book: { title: 'Réservez dans l’application', text: 'Choisissez un outil prêt et une heure de retour. La réservation est enregistrée sur le serveur Aegis. Aucune porte ne s’ouvre encore.' },
+        code: { title: 'Le hub affiche un code unique', text: 'Au casier, le serveur envoie au hub un code pour ce retrait seulement. Il s’affiche en QR sur l’écran du hub.' },
+        scan: { title: 'Scannez pour prouver votre présence', text: 'Le téléphone lit le QR avec sa caméra et l’envoie au serveur. Le téléphone ne se connecte jamais au hub.' },
+        command: { title: 'Une cellule, une commande', text: 'Le serveur revérifie tout, puis demande au hub d’ouvrir A1. Le hub transmet l’ordre par le câble, et seul le loquet de A1 se libère.' },
+        sensors: { title: 'Les capteurs bouclent la boucle', text: 'Le lecteur voit l’outil sortir et le loquet signale la porte fermée. Le hub en rend compte et le prêt commence.' },
       },
     },
-    /** The hub screen is part of the illustrated device; its texts describe future states (claims C3, C4). */
-    screen: {
-      idle: { over: 'Veille', text: 'Réservez depuis Aegis Mobile.', foot: 'Casier en ligne' },
-      qr: { over: 'Retrait · A1', title: 'Scannez', text: 'Code à usage unique' },
-      verify: { over: 'Retrait · A1', title: 'Vérification…', text: 'Droits, réservation, horaire, readiness', foot: 'Serveur' },
-      open: { over: 'Retrait · A1', title: 'A1 ouverte', text: 'Prenez MM-001, puis refermez la porte.' },
-      confirmed: { over: 'Retrait · A1', title: 'Retrait confirmé', text: 'Prêt créé · MM-001', foot: 'Porte fermée · tag lu' },
-      result: { over: 'Retour · A1', title: 'Retour enregistré', text: 'Readiness recalculée', foot: 'Merci' },
-    },
-    system: {
-      overline: 'Système',
-      title: 'Qui parle à qui.',
-      alt: `Schéma${NBSP}: Aegis Mobile et Aegis Manager parlent en HTTPS à Aegis Control, qui garde PostgreSQL privé et échange en MQTT TLS avec le hub; le hub est conçu pour piloter A1 et A2 par un câble dédié chacune.`,
-      mobileRole: 'Technicien · iPhone',
-      managerRole: 'Administration · Web',
-      controlRole: 'API Spring · seule autorité métier',
-      controlDuty: 'Autorise, corrèle, confirme',
-      databaseRole: 'privé, jamais exposé',
-      hubRole: 'Écran · exécute',
-      compartmentA1: 'Cellule A1',
-      compartmentA2: 'Cellule A2',
-      cable: 'câble dédié',
-      notes: {
-        clients: { lead: 'Les clients parlent uniquement à l’API.', text: 'Aucun téléphone, aucun navigateur ne touche le casier ni la base.' },
-        hub: { lead: 'Le hub exécute, il n’autorise pas.', text: 'Il affichera le QR, appliquera une commande autorisée et rapportera ce qu’il observe.' },
-        cable: { lead: 'Une cellule, un câble.', text: 'Le hub est conçu avec deux départs indépendants; les cellules n’ont ni écran, ni Wi-Fi, ni MQTT.' },
-      },
-      list: {
-        clients: { lead: 'Aegis Mobile et Aegis Manager', text: 'parlent en HTTPS à Aegis Control, la seule autorité métier.' },
-        control: { lead: 'Aegis Control', text: 'garde PostgreSQL privé et parle au hub par MQTT sur TLS.' },
-        hub: { lead: 'Le hub', text: 'est conçu pour exécuter les commandes autorisées et piloter A1 et A2 par un câble dédié chacune.' },
+    progress: {
+      title: 'Pas encore de prix. Des progrès.',
+      lead: 'Un hub avec écran et deux cellules, sur un banc de laboratoire au Québec. Nous fixerons un prix quand le matériel l’aura mérité.',
+      entries: {
+        bench: { date: 'sept. 2026', title: 'Banc monté', text: 'Liaison RS-485, loquet et lecteur UHF testés un à un.' },
+        checkout: { date: '25 nov. 2026', title: 'Premier vrai retrait', text: 'Scan du QR, porte ouverte, outil retiré, prêt enregistré. De bout en bout, en préproduction.' },
+        demo: { date: '23 déc. 2026', title: 'Démo en direct', text: `Le hub et deux cellules sur scène${NBSP}: A1 s’ouvre, A2 refuse.` },
       },
     },
-    guaranteesOverline: 'Garanties',
-    guaranteesTitle: 'Cinq règles posées dès la conception.',
-    guarantees: {
-      readiness: {
-        title: 'Disponibilité réelle',
-        text: `Chaque équipement indique s'il peut servir; sinon, la raison précise${NBSP}: calibration expirée, maintenance, absence de sa cellule.`,
-      },
-      checkout: {
-        title: 'Retrait conforme',
-        text: "Le serveur refusera un retrait non autorisé ou non conforme; l'interface l'expliquera, elle ne le décidera pas.",
-      },
-      compartment: {
-        title: 'Bonne cellule',
-        text: "Seule la cellule attendue s'ouvrira, après une autorisation valide. Une réservation ou un code affiché n'ouvre rien.",
-      },
-      proof: {
-        title: 'Preuve physique',
-        text: 'Retrait et retour seront confirmés par des observations cohérentes du casier, jamais par un simple clic.',
-      },
-      custody: {
-        title: 'Chaîne de possession',
-        text: "Chaque action et chaque observation seront consultables dans l'audit, sans effacement.",
-      },
-    },
-    studio: {
-      title: 'Deux personnes, un prototype.',
-      text: 'Aegis est un prototype académique du cours Écosystème connecté (420-5X7-SO, Cégep de Sorel-Tracy, automne 2026). Le laboratoire est notre terrain de validation; le marché visé est celui des équipes de maintenance, d’inspection et de services techniques.',
-      peopleLabel: 'Équipe',
-      /** Refresh the date and the four lines at each delivery; never a metric (handoff §4.5). */
-      statusTitle: ({ date }: { date: string }) => `État du prototype · ${date}`,
-      status: {
-        integrated: { label: 'Intégré', text: 'Catalogue, readiness par technicien, réservations, statut du casier, firmware de connexion du hub' },
-        simulated: { label: 'Simulé', text: `Présence RFID, commandes et accusés, erreurs de l’appareil${NBSP}: avec le simulateur de hub, sans matériel` },
-        design: { label: 'En conception', text: 'QR d’accès local, retrait et retour confirmés physiquement, chronologie d’audit' },
-        measured: { label: 'Non mesuré', text: 'Aucune validation physique n’est encore consignée; aucune performance n’est annoncée' },
-      },
-    },
-    footerStudio: 'Aegis Studio · Philippe et Jimmy',
+    footerMade: 'Aegis · Fabriqué sur un banc de laboratoire à Sorel-Tracy, Québec',
+    footerRenders: 'Les rendus montrent le hub prototype. Les pièces et dimensions peuvent changer.',
     footerTechnician: `Technicien${NBSP}? Utilisez Aegis Mobile sur iPhone.`,
   },
 

@@ -1,5 +1,13 @@
 # Landing publique — handoff d'implémentation (direction A, issue #153)
 
+> **Remplacé le 2026-11-28 (#261).** La landing de `apps/admin-web` suit maintenant
+> la direction photoréaliste : la visite du hub joue au défilement les 240 images
+> Blender de `docs/design/landing-hub-render/` (servies depuis
+> `apps/admin-web/public/landing/tour/`), avec les textes du prototype three.js.
+> Les règles de ce document sur la figure du casier, le parcours en six étapes et
+> le budget d'images (§4.2 à §4.4, §7) ne s'appliquent plus. Il reste la référence
+> de la direction A.
+
 Référence visuelle : `mockups/a-mise-en-scene.html` et ses rendus dans
 `mockups/renders/`. La maquette est un prototype statique; ce document dit
 comment la reproduire dans `apps/admin-web` sans rien inventer de plus.

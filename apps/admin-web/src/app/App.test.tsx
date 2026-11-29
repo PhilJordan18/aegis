@@ -38,9 +38,9 @@ describe('App routing', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('Adresse courriel'))
   })
 
-  it('links the landing call to action to the sign-in page', () => {
+  it('links the landing header call to action to the sign-in page', () => {
     renderWithProviders(<App />)
     const links = screen.getAllByRole('link', { name: /Se connecter/ })
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/connexion', '/connexion'])
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/connexion'])
   })
 })
