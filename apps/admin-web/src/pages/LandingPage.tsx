@@ -3,14 +3,12 @@ import { AppPreview } from '../features/landing/AppPreview'
 import { HowItWorks } from '../features/landing/HowItWorks'
 import { LandingHeader } from '../features/landing/LandingHeader'
 import { SECTION_IDS } from '../features/landing/sections'
+import { SnapTogether } from '../features/landing/SnapTogether'
 import { Tour } from '../features/landing/Tour'
 import { LanguageSwitch } from '../features/language/LanguageSwitch'
 import { useI18n } from '../i18n/useI18n'
 import './landing.css'
 
-const STATE_IDS = ['ready', 'blocked', 'unknown'] as const
-/** Reason codes are the API's own words; they are shown as such, never translated. */
-const STATE_REASONS = { ready: null, blocked: 'CALIBRATION_EXPIRED', unknown: 'NO_RECENT_READ' } as const
 const LOG_IDS = ['bench', 'checkout', 'demo'] as const
 /** Machine-readable dates of the progress log; the catalog holds how each language writes them. */
 const LOG_DATES = { bench: '2026-09', checkout: '2026-11-25', demo: '2026-12-23' } as const
@@ -18,7 +16,7 @@ const LOG_NOW = 'checkout'
 
 /**
  * Public landing, photoreal direction (#261): the hub tour plays the Blender render as the visitor
- * scrolls, then the app, readiness, the build log, a checkout step by step in 3D. One dark look.
+ * scrolls, then the app, how the modules snap together, the build log, a checkout step by step in 3D. One dark look.
  */
 export function LandingPage() {
   const { m } = useI18n()
@@ -55,30 +53,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section id="readiness" className="lp-sec lp-sec--night" aria-labelledby="titre-readiness" tabIndex={-1}>
-          <div className="lp-wrap">
-            <h2 id="titre-readiness" className="lp-h2">
-              {t.readiness.title}
-            </h2>
-            <p className="lp-lead">{t.readiness.lead}</p>
-            <ul className="lp-states">
-              {STATE_IDS.map((id) => {
-                const state = t.readiness.states[id]
-                const reason = STATE_REASONS[id]
-                return (
-                  <li key={id} className={`lp-state lp-state--${id}`}>
-                    <span className="lp-state__word">{state.word}</span>
-                    <div>
-                      <span className="lp-state__who">{state.who}</span>
-                      <p>{state.text}</p>
-                    </div>
-                    {reason ? <span className="lp-state__reason">{reason}</span> : <span />}
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        </section>
+        <SnapTogether />
 
         <section id="progres" className="lp-sec lp-sec--log" aria-labelledby="titre-progres" tabIndex={-1}>
           <div className="lp-wrap">

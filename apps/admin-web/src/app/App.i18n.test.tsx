@@ -182,7 +182,7 @@ describe.each<Locale>(['fr', 'en'])('screens in %s', (locale) => {
     expect(screen.getByText(m.landing.footerTechnician.replace(/\u00A0/g, ' '))).toBeDefined()
     for (const step of Object.values(m.landing.how.steps)) expect(screen.getByRole('heading', { level: 3, name: step.title })).toBeDefined()
     expect(screen.getByRole('region', { name: m.landing.how.title })).toBeDefined()
-    expect(screen.getByText(m.landing.readiness.states.blocked.text)).toBeDefined()
+    expect(screen.getByRole('region', { name: m.landing.snap.title })).toBeDefined()
     expect(screen.getByRole('link', { name: m.landing.logoLabel })).toBeDefined()
   })
 

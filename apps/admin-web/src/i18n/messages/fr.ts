@@ -130,7 +130,6 @@ export const fr = {
     nav: {
       produit: 'Démontage',
       application: 'Application',
-      readiness: 'Disponibilité',
       parcours: 'Fonctionnement',
       progres: 'Progrès',
     },
@@ -189,14 +188,11 @@ export const fr = {
       reserveNote: 'Réserver n’ouvre rien. Scannez le hub pour retirer l’outil.',
       caption: 'Aperçu de l’interface avec données d’exemple.',
     },
-    readiness: {
-      title: 'Disponible n’est pas une réponse.',
-      lead: 'Un logiciel d’inventaire dit qu’un outil est disponible. Aegis dit s’il est prêt pour vous et, sinon, pourquoi. Même tablette, deux multimètres identiques, deux réponses différentes.',
-      states: {
-        ready: { word: 'Prêt', who: 'Multimètre A1', text: 'Dans sa cellule, pas en prêt, calibration valide, et vous êtes autorisé.' },
-        blocked: { word: 'Bloqué', who: 'Multimètre A2', text: 'Juste là sur la tablette, mais sa calibration est échue. La porte reste fermée.' },
-        unknown: { word: 'Inconnu', who: 'N’importe quel outil', text: 'Si le hub ne peut pas confirmer le contenu de la cellule, il le dit au lieu de deviner.' },
-      },
+    snap: {
+      title: 'Fixez le hub. Le reste s’emboîte.',
+      lead: 'Posez le hub au mur, puis emboîtez des cellules sur n’importe quel côté libre, comme des pièces de Tetris. Réarrangez-les quand l’espace change.',
+      patterns: { t: 'Pièce T', s: 'Pièce S', l: 'Pièce L', o: 'Pièce O', i: 'Pièce I' },
+      note: 'Derrière, chaque cellule a un seul câble Cat6, RJ45 aux deux bouts, jusqu’à son propre port du hub${NBSP}: données et 12 V dans une seule fiche. Seul le hub se branche à la prise.',
     },
     how: {
       title: 'Comment fonctionne un retrait',

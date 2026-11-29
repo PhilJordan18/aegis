@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../../i18n/useI18n'
 import type { HowScene, TagId } from './howScene'
+import { useScrollScene } from './useScrollScene'
 
 const STEP_IDS = ['book', 'code', 'scan', 'command', 'sensors'] as const
 /** Tags that read the same in every language (product and protocol names) live here, not in the catalogs. */
@@ -21,93 +22,29 @@ export function HowItWorks() {
   const sectionRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const tagRefs = useRef<(HTMLSpanElement | null)[]>([])
-  const sceneRef = useRef<HowScene | null>(null)
   const sceneText = t.scene
 
-  useEffect(() => {
-    const section = sectionRef.current
-    const canvas = canvasRef.current
-    if (!section || !canvas) return
-    let disposed = false
-    let frame = 0
-    let shown = 0
-    let target = 0
-    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-    const progress = () => {
-      const rect = section.getBoundingClientRect()
-      target = Math.min(1, Math.max(0, -rect.top / Math.max(1, rect.height - window.innerHeight)))
-      return rect.top < window.innerHeight && rect.bottom > 0
-    }
-    const tick = (time: number) => {
-      frame = 0
-      const scene = sceneRef.current
-      const visible = progress()
-      shown = reduce ? target : shown + (target - shown) * 0.1
-      if (Math.abs(target - shown) < 1e-4) shown = target
-      if (!scene || !visible) {
-        setStep(Math.min(4, Math.floor(target * 5)))
-        return
-      }
-      const result = scene.update(shown, time)
+  const sceneRef = useScrollScene<HowScene>(
+    sectionRef,
+    canvasRef,
+    async (canvas) => (await import('./howScene')).createHowScene(canvas, sceneText),
+    (scene, progress, time) => {
+      if (!scene) return setStep(Math.min(4, Math.floor(progress * 5)))
+      const result = scene.update(progress, time)
       setStep(result.step)
       TAGS.forEach((id, index) => {
         const element = tagRefs.current[index]
         const tag = result.tags[id]
-        element!.style.opacity = String(tag.opacity)
-        element!.style.transform = `translate(-50%, -50%) translate(${tag.x}px, ${tag.y}px)`
+        if (!element) return
+        element.style.opacity = String(tag.opacity)
+        element.style.transform = `translate(-50%, -50%) translate(${tag.x}px, ${tag.y}px)`
       })
-      // Keep easing towards the scroll position, and let the server node turn while the section shows.
-      frame = requestAnimationFrame(tick)
-    }
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(tick)
-    }
-
-    // three.js is heavy: fetch it only when the section is about to scroll into view.
-    if (typeof IntersectionObserver !== 'function') return () => undefined
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting || sceneRef.current) return
-        observer.disconnect()
-        import('./howScene')
-          .then(({ createHowScene }) => {
-            if (disposed) return
-            const scene = createHowScene(canvas, sceneText)
-            sceneRef.current = scene
-            scene.resize()
-            schedule()
-          })
-          .catch(() => {
-            canvas.hidden = true
-          })
-      },
-      { rootMargin: '100% 0px' },
-    )
-    observer.observe(section)
-    const onResize = () => {
-      sceneRef.current?.resize()
-      schedule()
-    }
-    window.addEventListener('scroll', schedule, { passive: true })
-    window.addEventListener('resize', onResize)
-    schedule()
-    return () => {
-      disposed = true
-      observer.disconnect()
-      if (frame) cancelAnimationFrame(frame)
-      window.removeEventListener('scroll', schedule)
-      window.removeEventListener('resize', onResize)
-      sceneRef.current?.dispose()
-      sceneRef.current = null
-    }
-    // The scene's texts change through setText below, never by rebuilding the scene.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    },
+  )
 
   useEffect(() => {
     sceneRef.current?.setText(sceneText)
-  }, [sceneText])
+  }, [sceneRef, sceneText])
 
   return (
     <section id="parcours" ref={sectionRef} className="lp-how" aria-labelledby="titre-parcours" tabIndex={-1}>

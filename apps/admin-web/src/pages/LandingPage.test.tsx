@@ -30,8 +30,8 @@ describe('LandingPage', () => {
   it('renders the same structure in English', () => {
     renderWithProviders(<LandingPage />, { locale: 'en' })
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(`Aegis. ${en.landing.tour.title}`)
-    expect(screen.getByRole('heading', { level: 2, name: en.landing.readiness.title })).toBeDefined()
-    expect(screen.queryByText(fr.landing.readiness.title)).toBeNull()
+    expect(screen.getByRole('heading', { level: 2, name: en.landing.snap.title })).toBeDefined()
+    expect(screen.queryByText(fr.landing.snap.title)).toBeNull()
   })
 
   it('shows the accent word of the title in its own span', () => {
@@ -56,12 +56,11 @@ describe('LandingPage', () => {
     expect(tour.querySelector('.lp-tour__rail')?.getAttribute('aria-hidden')).toBe('true')
   })
 
-  it('lists the three readiness answers with their reason codes, and the five checkout steps', () => {
+  it('lists the five module patterns and the five checkout steps', () => {
     renderWithProviders(<LandingPage />)
-    const readiness = document.getElementById('readiness') as HTMLElement
-    expect(within(readiness).getAllByRole('listitem')).toHaveLength(3)
-    expect(within(readiness).getByText('CALIBRATION_EXPIRED')).toBeDefined()
-    expect(within(readiness).getByText('NO_RECENT_READ')).toBeDefined()
+    const modules = document.getElementById('modules') as HTMLElement
+    expect(within(modules).getAllByRole('listitem').map((item) => item.textContent)).toEqual(Object.values(fr.landing.snap.patterns))
+    expect(within(modules).getAllByRole('listitem')[0]?.getAttribute('aria-current')).toBe('step')
     const steps = within(document.getElementById('parcours') as HTMLElement).getAllByRole('listitem')
     expect(steps.map((step) => within(step).getByRole('heading', { level: 3 }).textContent)).toEqual(Object.values(fr.landing.how.steps).map((step) => step.title))
   })

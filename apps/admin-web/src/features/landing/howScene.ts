@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { at, buildCell, buildHub, clamp, createStage, LIGHT, materials, MODULE, rbox, smooth, std, V } from './sceneKit'
 
 /**
  * « How a checkout works » in 3D: the hub, cell A1, the phone and the server, with the packets of each
@@ -37,48 +38,6 @@ export interface HowScene {
   resize(): void
   setText(text: HowSceneText): void
   dispose(): void
-}
-
-const V = THREE.Vector3
-const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
-const smooth = (a: number, b: number, v: number) => {
-  const t = clamp((v - a) / (b - a))
-  return t * t * (3 - 2 * t)
-}
-// The prototype ran three r128 (no colour management, legacy light units); these keep its look on current three.
-const LIGHT = Math.PI
-
-const std = (color: number, metalness: number, roughness: number) => new THREE.MeshStandardMaterial({ color, metalness, roughness })
-function rbox(w: number, h: number, d: number, r: number, mat: THREE.Material) {
-  const s = new THREE.Shape()
-  const x = -w / 2
-  const y = -h / 2
-  r = Math.min(r, w / 2, h / 2)
-  s.moveTo(x + r, y)
-  s.lineTo(x + w - r, y)
-  s.quadraticCurveTo(x + w, y, x + w, y + r)
-  s.lineTo(x + w, y + h - r)
-  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h)
-  s.lineTo(x + r, y + h)
-  s.quadraticCurveTo(x, y + h, x, y + h - r)
-  s.lineTo(x, y + r)
-  s.quadraticCurveTo(x, y, x + r, y)
-  const b = Math.min(0.0012, d / 4)
-  const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(d - 2 * b, 0.0005), bevelEnabled: true, bevelThickness: b, bevelSize: b * 0.8, bevelSegments: 3, curveSegments: 8 })
-  g.center()
-  const m = new THREE.Mesh(g, mat)
-  m.castShadow = m.receiveShadow = true
-  return m
-}
-function box(w: number, h: number, d: number, mat: THREE.Material) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat)
-  m.castShadow = m.receiveShadow = true
-  return m
-}
-function at<T extends THREE.Object3D>(m: T, x: number, y: number, z: number, parent: THREE.Object3D) {
-  m.position.set(x, y, z)
-  parent.add(m)
-  return m
 }
 
 /** Hub screen: QR code, ready check or standby, drawn on a canvas. */
@@ -247,64 +206,10 @@ function phoneCanvas(mode: PhoneMode, t: HowSceneText) {
 
 /** Builds the scene on `canvas`; throws when WebGL is unavailable, so the caller can keep the steps alone. */
 export function createHowScene(canvas: HTMLCanvasElement, text: HowSceneText): HowScene {
-  THREE.ColorManagement.enabled = false
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.05
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap
-  renderer.setClearColor(0x000000, 0)
-  const scene = new THREE.Scene()
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 20)
-
-  // Studio: soft boxes baked into the environment, a cool key with shadows, a blue rim, a shadow-catcher floor.
-  const env = new THREE.Scene()
-  env.add(new THREE.Mesh(new THREE.BoxGeometry(12, 12, 12), new THREE.MeshBasicMaterial({ color: 0x0a0f18, side: THREE.BackSide })))
-  const panel = (w: number, h: number, color: number, k: number, pos: [number, number, number]) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide }))
-    m.position.set(...pos)
-    m.lookAt(0, 0, 0)
-    env.add(m)
-  }
-  panel(5, 5, 0xffffff, 2.6, [0, 5, 0])
-  panel(2, 6, 0x9bbcff, 4, [5, 1.5, 1.5])
-  panel(1.4, 6, 0xffffff, 2.2, [-5, 1, 0.5])
-  panel(4, 2, 0xffffff, 1, [0, 1, 5])
-  const pmrem = new THREE.PMREMGenerator(renderer)
-  const envMap = pmrem.fromScene(env, 0.035).texture
-  scene.environment = envMap
-  pmrem.dispose()
-  const key = new THREE.DirectionalLight(0xf2f6ff, 2.2 * LIGHT)
-  key.position.set(2.2, 1.6, 1.4)
-  key.castShadow = true
-  key.shadow.mapSize.set(2048, 2048)
-  key.shadow.bias = -0.0004
-  Object.assign(key.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: 0.5, far: 7 })
-  scene.add(key)
-  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x0b1220, 0.4 * LIGHT))
-  const rim = new THREE.DirectionalLight(0x4f7bff, 1.6 * LIGHT)
-  rim.position.set(-1.8, 0.8, -1.6)
-  scene.add(rim)
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.ShadowMaterial({ opacity: 0.5 }))
-  ground.rotation.x = -Math.PI / 2
-  ground.position.y = -0.5
-  ground.receiveShadow = true
-  scene.add(ground)
-
-  const M = {
-    shell: std(0x1c2230, 0.6, 0.38),
-    door: std(0x232a3a, 0.65, 0.3),
-    black: std(0x141414, 0.2, 0.5),
-    shield: std(0xdcdfe2, 1, 0.2),
-    liner: std(0x10151f, 0.3, 0.7),
-  }
-  const T = 0.006
-  const HW = 0.15
-  const HH = 0.17
-  const HD = 0.13
-  const SX = -0.085
-  const SY = 0.092
+  const stage = createStage(canvas, 1.2)
+  const { renderer, scene, camera } = stage
+  const M = materials()
+  const { HD, SX, SY } = MODULE
 
   const texture = (c: HTMLCanvasElement) => {
     const t = new THREE.CanvasTexture(c)
@@ -315,34 +220,17 @@ export function createHowScene(canvas: HTMLCanvasElement, text: HowSceneText): H
   const screens = { idle: texture(screenCanvas('idle', text)), qr: texture(screenCanvas('qr', text)), ready: texture(screenCanvas('ready', text)) }
   const phones = Object.fromEntries(PHONE_MODES.map((mode) => [mode, texture(phoneCanvas(mode, text))])) as Record<PhoneMode, THREE.CanvasTexture>
 
-  // Hub, closed, with its screen.
-  const hub = new THREE.Group()
+  const { hub, glass } = buildHub(M, screens.idle)
   hub.position.x = -0.19
   scene.add(hub)
-  at(rbox(0.3, 0.34, 0.248, 0.004, M.shell), 0, 0, -0.006, hub)
-  at(rbox(0.3, 0.34, 0.012, 0.004, M.door), 0, 0, HD + 0.006, hub)
-  at(rbox(0.07, 0.096, 0.004, 0.002, M.black), SX, SY, HD + 0.0125, hub)
-  const glass = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.06, metalness: 0.3, emissive: 0xffffff, emissiveMap: screens.idle, emissiveIntensity: 1.1 })
-  at(new THREE.Mesh(new THREE.PlaneGeometry(0.0544, 0.0816), glass), SX, SY, HD + 0.0148, hub)
-  at(box(0.004, 0.1, 0.003, M.black), 0.136, -0.02, HD + 0.0106, hub)
-
   // Cell A1: a hollow module, so the open door shows the compartment and the tool inside.
-  const cell = new THREE.Group()
+  const { cell, pivot } = buildCell(M)
   cell.position.x = 0.19
   scene.add(cell)
-  at(box(0.3, 0.34, T, M.shell), 0, 0, -HD + T / 2, cell)
-  for (const sx of [-1, 1]) at(box(T, 0.34, 0.26, M.shell), sx * (HW - T / 2), 0, 0, cell)
-  for (const sy of [-1, 1]) at(box(0.3, T, 0.26, M.shell), 0, sy * (HH - T / 2), 0, cell)
-  at(box(0.3 - 2 * T, 0.34 - 2 * T, 0.001, M.liner), 0, 0, -HD + T + 0.0005, cell)
-  const pivot = new THREE.Group()
-  pivot.position.set(-HW, 0, HD + 0.006)
-  cell.add(pivot)
-  at(rbox(0.3, 0.34, 0.012, 0.004, M.door), HW, 0, 0, pivot)
-  at(box(0.004, 0.1, 0.003, M.black), HW + 0.136, -0.02, 0.0046, pivot)
   const toolMat = std(0xe3b341, 0.1, 0.5)
   toolMat.transparent = true
   const tool = at(rbox(0.07, 0.13, 0.04, 0.008, toolMat), 0.19, -0.1, 0.02, scene)
-  const cableMat = std(0xdfe5ee, 0.05, 0.45)
+  const cableMat = M.cable
   const link = new THREE.CatmullRomCurve3([new V(-0.05, -0.15, -0.09), new V(-0.02, -0.27, -0.04), new V(0.02, -0.27, -0.04), new V(0.05, -0.15, -0.09)])
   at(new THREE.Mesh(new THREE.TubeGeometry(link, 60, 0.0032, 8, false), cableMat), 0, 0, 0, scene)
 
@@ -420,15 +308,7 @@ export function createHowScene(canvas: HTMLCanvasElement, text: HowSceneText): H
 
   return {
     resize() {
-      width = canvas.clientWidth || 1
-      height = canvas.clientHeight || 1
-      renderer.setSize(width, height, false)
-      camera.aspect = width / height
-      camera.fov = width < 900 ? 38 : 30
-      // The scene sits right of the steps on wide screens, above them on narrow ones.
-      if (width >= 900) camera.setViewOffset(width, height, -width * 0.15, 0, width, height)
-      else camera.setViewOffset(width, height, 0, height * 0.14, width, height)
-      camera.updateProjectionMatrix()
+      ;({ width, height } = stage.resize(0.15))
     },
 
     update(q, time) {
@@ -493,9 +373,7 @@ export function createHowScene(canvas: HTMLCanvasElement, text: HowSceneText): H
       const ph = 1.24
       const r = 2.35 * Math.max(1, 0.95 / camera.aspect)
       const target = new V(-0.06, 0.1, 0)
-      camera.position.set(target.x + r * Math.sin(ph) * Math.sin(th), target.y + r * Math.cos(ph), target.z + r * Math.sin(ph) * Math.cos(th))
-      camera.lookAt(target)
-      camera.updateMatrixWorld()
+      stage.look(th, ph, r, target)
       renderer.render(scene, camera)
 
       const tags = {} as Record<TagId, { x: number; y: number; opacity: number }>
@@ -519,14 +397,7 @@ export function createHowScene(canvas: HTMLCanvasElement, text: HowSceneText): H
     },
 
     dispose() {
-      scene.traverse((o) => {
-        if (o instanceof THREE.Mesh) {
-          o.geometry.dispose()
-          for (const m of [o.material].flat()) m.dispose()
-        }
-      })
-      for (const t of [...Object.values(screens), ...Object.values(phones), envMap]) t.dispose()
-      renderer.dispose()
+      stage.dispose([...Object.values(screens), ...Object.values(phones)])
     },
   }
 }

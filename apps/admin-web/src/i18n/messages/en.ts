@@ -104,7 +104,6 @@ export const en: Messages = {
     nav: {
       produit: 'Teardown',
       application: 'App',
-      readiness: 'Readiness',
       parcours: 'How it works',
       progres: 'Progress',
     },
@@ -162,14 +161,11 @@ export const en: Messages = {
       reserveNote: 'Booking opens nothing. Scan the hub to check out.',
       caption: 'Interface preview with sample data.',
     },
-    readiness: {
-      title: 'Available is not an answer.',
-      lead: 'Inventory software says a tool is available. Aegis says whether it’s ready for you, and if not, exactly why. Same shelf, two identical meters, two different answers.',
-      states: {
-        ready: { word: 'Ready', who: 'Meter A1', text: 'In its cell, not on loan, calibration valid, and you’re cleared.' },
-        blocked: { word: 'Blocked', who: 'Meter A2', text: 'Right there on the shelf, but its calibration lapsed. The door stays shut.' },
-        unknown: { word: 'Unknown', who: 'Any tool', text: 'If the hub can’t confirm what’s in the cell, it says so instead of guessing.' },
-      },
+    snap: {
+      title: 'Hang the hub. Snap on the rest.',
+      lead: 'Put the hub on the wall, then snap cells onto any free side, like Tetris pieces. Rearrange them when the room changes.',
+      patterns: { t: 'T piece', s: 'S piece', l: 'L piece', o: 'O piece', i: 'I piece' },
+      note: 'Behind them, each cell has one Cat6 cable, RJ45 at both ends, back to its own hub port: data and 12 V in a single plug. Only the hub plugs into the wall socket.',
     },
     how: {
       title: 'How a checkout works',

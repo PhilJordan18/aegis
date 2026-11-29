@@ -187,21 +187,6 @@
 .lp-phone__sheet p { margin: 0; font-size: 0.71875rem; text-align: center; color: var(--ag-text-2); }
 .lp-duo__caption { grid-column: 1 / -1; margin-top: 72px; font-family: var(--ag-font-mono); font-size: 0.75rem; color: var(--ag-text-2); }
 
-/* Readiness: three answers for the same shelf. */
-.lp-states { display: grid; gap: 12px; margin: 56px 0 0; padding: 0; list-style: none; }
-.lp-state {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 24px; align-items: center;
-  padding: 22px 26px; border: 1px solid var(--ag-border); border-radius: 16px; background: var(--ag-surface);
-}
-.lp-state__word { display: inline-flex; align-items: center; gap: 12px; font-size: clamp(1.625rem, 3vw, 2.5rem); font-weight: 600; line-height: 1; letter-spacing: -0.035em; }
-.lp-state__word::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 6px color-mix(in srgb, currentColor 15%, transparent); }
-.lp-state--ready .lp-state__word { color: var(--lp-ok); }
-.lp-state--blocked .lp-state__word { color: var(--lp-block); }
-.lp-state--unknown .lp-state__word { color: var(--lp-unknown); }
-.lp-state__who { font-size: 1.0625rem; font-weight: 600; }
-.lp-state p { margin: 2px 0 0; font-size: 0.9375rem; color: var(--ag-text-2); }
-.lp-state__reason { padding: 7px 10px; border: 1px solid var(--ag-border); border-radius: 8px; background: var(--lp-field); font-family: var(--ag-font-mono); font-size: 0.75rem; overflow-wrap: anywhere; }
-
 /* How a checkout works */
 .lp-split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 5vw, 80px); align-items: start; }
 .lp-steps { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
@@ -235,6 +220,14 @@
 .lp-how__steps li.is-on { color: var(--ag-text); border-left-color: var(--ag-accent-text); }
 .lp-how__steps li.is-on p { max-height: 150px; color: var(--ag-text-2); opacity: 1; }
 
+/* Snap it together: same stage as the checkout steps, a pattern list instead of steps. */
+.lp-snap { height: 500vh; }
+.lp-snap__lead { margin: 0 0 22px; line-height: 1.6; color: var(--ag-text-2); }
+.lp-snap__patterns { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; padding: 0; list-style: none; }
+.lp-snap__patterns li { padding: 6px 12px; border: 1px solid var(--ag-border); border-radius: 999px; font-size: 0.875rem; color: var(--ag-text-2); transition: color 0.3s, border-color 0.3s; }
+.lp-snap__patterns li.is-on { color: var(--ag-text); border-color: var(--ag-accent-text); }
+.lp-snap__note { margin: 0; font-size: 0.875rem; line-height: 1.55; color: var(--ag-text-3); }
+
 /* Build log */
 .lp-log { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 56px 0 0; padding: 0; list-style: none; }
 .lp-log li { display: grid; align-content: start; gap: 10px; min-width: 0; padding: 22px; border: 1px solid var(--ag-border); border-radius: 16px; background: var(--ag-surface); }
@@ -259,7 +252,7 @@
 @media (max-width: 900px) {
   .lp-how__copy { top: auto; bottom: 24px; right: var(--lp-gutter); width: auto; transform: none; padding: 16px; border: 1px solid var(--ag-border); border-radius: 14px; background: var(--ag-canvas); }
   .lp-how__title { margin-bottom: 10px; font-size: 1.5rem; }
-  .lp-how__steps li:not(.is-on), .lp-tag--link { display: none; }
+  .lp-how__steps li:not(.is-on), .lp-tag--link, .lp-snap__lead, .lp-snap__note { display: none; }
   .lp-tour__hero { right: var(--lp-gutter); max-width: none; top: 32px; }
   .lp-tour__chapter { top: auto; bottom: 28px; right: var(--lp-gutter); width: auto; transform: none; padding: 16px; border: 1px solid var(--ag-border); border-radius: 14px; background: var(--ag-canvas); }
   .lp-tour__chapter p { font-size: 0.9375rem; }
@@ -274,8 +267,6 @@
   .lp-duo__caption { margin-top: 24px; }
 }
 @media (max-width: 820px) {
-  .lp-state { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .lp-state__reason { justify-self: start; }
   .lp-log { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 767px) {
@@ -290,9 +281,9 @@
   .lp-head__tools .ag-btn { --px: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lp-tour__rail li, .lp-logo > *, .lp-how__steps li, .lp-how__steps p { transition: none; }
+  .lp-tour__rail li, .lp-logo > *, .lp-how__steps li, .lp-how__steps p, .lp-snap__patterns li { transition: none; }
 }
 @media (forced-colors: active) {
   .lp-tour__stage::before { display: none; }
-  .lp-co span, .lp-state, .lp-log li, .lp-browser, .lp-tour__chapter, .lp-tag, .lp-how__copy { border: 1px solid CanvasText; }
+  .lp-co span, .lp-log li, .lp-browser, .lp-tour__chapter, .lp-tag, .lp-how__copy { border: 1px solid CanvasText; }
 }
