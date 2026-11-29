@@ -160,17 +160,17 @@ export function createStage(canvas: HTMLCanvasElement, span: number, floor = -0.
   }
 }
 
-/** The hub, door closed: graphite shell, portrait screen top left, finger slot. Returns the group and its screen material. */
+/**
+ * The hub: a hollow module like a cell, its door on the left hinge `pivot` carrying the portrait screen
+ * (top left) and the finger slot. Returns the group, the door pivot and the screen material.
+ */
 export function buildHub(M: Materials, screen?: THREE.Texture) {
-  const { HD, SX, SY } = MODULE
-  const hub = new THREE.Group()
-  at(rbox(0.3, 0.34, 0.248, 0.004, M.shell), 0, 0, -0.006, hub)
-  at(rbox(0.3, 0.34, 0.012, 0.004, M.door), 0, 0, HD + 0.006, hub)
-  at(rbox(0.07, 0.096, 0.004, 0.002, M.black), SX, SY, HD + 0.0125, hub)
+  const { HW, SX, SY } = MODULE
+  const { cell: hub, pivot } = buildCell(M)
+  at(rbox(0.07, 0.096, 0.004, 0.002, M.black), HW + SX, SY, 0.0065, pivot)
   const glass = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.06, metalness: 0.3, emissive: 0xffffff, emissiveMap: screen ?? null, emissiveIntensity: screen ? 1.1 : 0 })
-  at(new THREE.Mesh(new THREE.PlaneGeometry(0.0544, 0.0816), glass), SX, SY, HD + 0.0148, hub)
-  at(box(0.004, 0.1, 0.003, M.black), 0.136, -0.02, HD + 0.0106, hub)
-  return { hub, glass }
+  at(new THREE.Mesh(new THREE.PlaneGeometry(0.0544, 0.0816), glass), HW + SX, SY, 0.0088, pivot)
+  return { hub, glass, pivot }
 }
 
 /** A cell: hollow shell (five panels and a liner) and a door on its left hinge, `pivot`. */

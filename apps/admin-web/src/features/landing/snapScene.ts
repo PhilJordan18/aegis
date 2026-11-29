@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { PATTERN_IDS, type PatternId } from './snapPatterns'
-import { at, box, buildCell, buildHub, clamp, createStage, materials, MODULE, smooth, std, V } from './sceneKit'
+import { at, box, buildCell, buildHub, clamp, createStage, materials, MODULE, rbox, smooth, std, V } from './sceneKit'
 
 /**
  * « Snap it together »: the hub hangs on the wall and three cells lock onto any free side, like Tetris
@@ -36,6 +36,78 @@ const ZR = -MODULE.HD - 0.03
 const WALL_Z = -MODULE.HD - 0.07
 const HUB_PORTS = [-0.06, 0, 0.06] as const
 const slotAt = ([i, j]: Slot) => new V(i * STEP_X, j * STEP_Y, 0)
+/** Share of the scroll spent on the pieces; the rest opens every door. */
+const PIECES_END = 0.84
+/** One tool per module, so every open door shows a locker in use. */
+const TOOLS = [
+  { size: [0.07, 0.13, 0.04], color: 0xe3b341 },
+  { size: [0.16, 0.06, 0.08], color: 0x315ee8 },
+  { size: [0.06, 0.15, 0.06], color: 0xff8f8f },
+  { size: [0.12, 0.09, 0.05], color: 0x6fdca4 },
+] as const
+
+type Link = 'off' | 'moving' | 'linked'
+
+/** The hub screen: a live map of the piece, the hub filled, each cell outlined by its link state. No words. */
+function mapCanvas(slots: readonly Slot[], links: readonly Link[], open: boolean) {
+  const W = 320
+  const H = 480
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const x = c.getContext('2d') as CanvasRenderingContext2D
+  x.fillStyle = '#070C13'
+  x.fillRect(0, 0, W, H)
+  x.font = '500 15px "Geist Mono Variable", ui-monospace, monospace'
+  x.fillStyle = '#8CAEFF'
+  x.fillText('AEGIS', 24, 42)
+  const all = [[0, 0] as Slot, ...slots]
+  const is = all.map(([i]) => i)
+  const js = all.map(([, j]) => j)
+  const cols = Math.max(...is) - Math.min(...is) + 1
+  const rows = Math.max(...js) - Math.min(...js) + 1
+  const size = Math.min(260 / cols, 260 / rows, 78)
+  const ox = (W - cols * size) / 2
+  const oy = 230 + (rows * size) / 2
+  all.forEach(([i, j], index) => {
+    const link = index === 0 ? 'linked' : (links[index - 1] as Link)
+    if (link === 'off') return
+    const px = ox + (i - Math.min(...is)) * size + 5
+    const py = oy - (j - Math.min(...js) + 1) * size + 5
+    const w = size - 10
+    x.beginPath()
+    x.roundRect(px, py, w, w, 8)
+    x.setLineDash(link === 'moving' ? [8, 6] : [])
+    x.lineWidth = 4
+    if (open) {
+      x.fillStyle = 'rgba(100, 216, 235, 0.16)'
+      x.strokeStyle = '#64D8EB'
+    } else if (index === 0) {
+      x.fillStyle = '#315EE8'
+      x.strokeStyle = '#8CAEFF'
+    } else {
+      x.fillStyle = '#0D1520'
+      x.strokeStyle = link === 'linked' ? '#6FDCA4' : '#ABB9CD'
+    }
+    x.fill()
+    x.stroke()
+    if (index > 0 && link === 'linked' && !open) {
+      x.fillStyle = '#6FDCA4'
+      x.beginPath()
+      x.arc(px + w - 12, py + 12, 5, 0, 7)
+      x.fill()
+    }
+  })
+  x.setLineDash([])
+  // One dot per linked cell along the bottom.
+  links.forEach((link, k) => {
+    x.fillStyle = link === 'linked' ? '#6FDCA4' : '#243246'
+    x.beginPath()
+    x.arc(24 + k * 22, 440, 6, 0, 7)
+    x.fill()
+  })
+  return c
+}
 
 /** The run of cell `k` in slot `slot`: off the hub port, along the back panels, into the cell port. */
 function run(k: number, slot: Slot) {
@@ -67,8 +139,17 @@ export function createSnapScene(canvas: HTMLCanvasElement): SnapScene {
   const M = materials()
   const { HD } = MODULE
 
-  const { hub } = buildHub(M)
+  const screen = new THREE.CanvasTexture(mapCanvas([], ['off', 'off', 'off'], false))
+  screen.colorSpace = THREE.SRGBColorSpace
+  screen.anisotropy = 8
+  let drawnKey = ''
+  const { hub, pivot: hubDoor } = buildHub(M, screen)
   scene.add(hub)
+  const tool = (index: number, parent: THREE.Object3D) => {
+    const { size, color } = TOOLS[index] as (typeof TOOLS)[number]
+    at(rbox(size[0], size[1], size[2], 0.008, std(color, 0.1, 0.5)), 0, -MODULE.HH + MODULE.T + size[1] / 2, -0.02, parent)
+  }
+  tool(0, hub)
   const glowMats = HUB_PORTS.map(() => new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0x64d8eb, emissiveIntensity: 0 }))
   HUB_PORTS.forEach((px, k) => {
     at(box(0.017, 0.014, 0.01, M.shield), px, PORT_Y, -HD - 0.002, hub)
@@ -79,9 +160,10 @@ export function createSnapScene(canvas: HTMLCanvasElement): SnapScene {
   const power = new THREE.CatmullRomCurve3([new V(0.11, -0.13, Z0), new V(0.11, -0.13, ZR), new V(0.11, -0.2, WALL_Z + 0.006), new V(0.1, -0.6, WALL_Z + 0.006), new V(0.1, -2.5, WALL_Z + 0.006)])
   at(new THREE.Mesh(new THREE.TubeGeometry(power, 80, 0.0038, 8, false), std(0x0f1218, 0.1, 0.5)), 0, 0, 0, scene)
 
-  const cells = [0, 1, 2].map(() => {
+  const cells = [0, 1, 2].map((k) => {
     const mats: THREE.Material[] = []
-    const { cell } = buildCell(M)
+    const { cell, pivot } = buildCell(M)
+    tool(k + 1, cell)
     at(box(0.017, 0.014, 0.01, M.shield), 0, PORT_Y, -HD - 0.002, cell)
     // Own materials per cell, so a cell can fade in without fading the others.
     cell.traverse((o) => {
@@ -91,7 +173,7 @@ export function createSnapScene(canvas: HTMLCanvasElement): SnapScene {
       }
     })
     scene.add(cell)
-    return { cell, mats }
+    return { cell, mats, pivot }
   })
 
   const plugs = (n: number) =>
@@ -131,8 +213,10 @@ export function createSnapScene(canvas: HTMLCanvasElement): SnapScene {
 
     update(q) {
       const n = PATTERN_IDS.length
-      const seg = Math.min(n - 1, Math.floor(clamp(q) * n))
-      const u = clamp(q) * n - seg
+      const p = clamp(q / PIECES_END)
+      const seg = Math.min(n - 1, Math.floor(p * n))
+      const u = p * n - seg
+      const links: Link[] = []
       const cur = PATTERN_IDS[seg] as PatternId
       const prev = seg > 0 ? (PATTERN_IDS[seg - 1] as PatternId) : null
       ends.forEach((plug) => {
@@ -140,7 +224,8 @@ export function createSnapScene(canvas: HTMLCanvasElement): SnapScene {
       })
       for (const set of cables) for (const c of set) c.mesh.visible = false
 
-      cells.forEach(({ cell, mats }, k) => {
+      cells.forEach(({ cell, mats, pivot }, k) => {
+        pivot.rotation.y = -1.6 * smooth(0.87 + 0.025 * (k + 1), 0.95 + 0.025 * (k + 1), q)
         const to = slotAt(PATTERNS[cur][k] as Slot)
         const from = prev ? slotAt(PATTERNS[prev][k] as Slot) : to.clone().add(new V(0, 1.1, 0.25))
         const moves = from.distanceTo(to) > 1e-4
@@ -159,6 +244,7 @@ export function createSnapScene(canvas: HTMLCanvasElement): SnapScene {
         const unplug = prev && moves ? 1 - smooth(0.03 + 0.03 * k, 0.17 + 0.03 * k, u) : 0
         const plug = prev && !moves ? 1 : smooth(0.6 + 0.06 * k, 0.8 + 0.06 * k, u)
         const shown = unplug > 0.002 ? { c: cables[seg - 1]?.[k], f: unplug } : { c: cables[seg]?.[k], f: plug }
+        links[k] = shown.f > 0.995 && unplug <= 0.002 ? 'linked' : opacity > 0.05 ? 'moving' : 'off'
         if (!shown.c || shown.f <= 0.002) {
           ;(glowMats[k] as THREE.MeshStandardMaterial).emissiveIntensity = 0
           return
@@ -175,6 +261,16 @@ export function createSnapScene(canvas: HTMLCanvasElement): SnapScene {
         ;(glowMats[k] as THREE.MeshStandardMaterial).emissiveIntensity = shown.f > 0.995 ? 3 : 0
       })
 
+      // Every module is a locker: at the end, the hub door opens, then each cell's.
+      const opened = smooth(0.86, 0.94, q)
+      hubDoor.rotation.y = -1.6 * opened
+      const key = `${seg}|${links.join()}|${opened > 0.3}`
+      if (key !== drawnKey) {
+        drawnKey = key
+        screen.image = mapCanvas(PATTERNS[cur], links, opened > 0.3)
+        screen.needsUpdate = true
+      }
+
       // From the front, a little to the right, framed on the piece.
       const a = extent(prev ?? cur)
       const b = extent(cur)
@@ -182,7 +278,7 @@ export function createSnapScene(canvas: HTMLCanvasElement): SnapScene {
       const target = a.centre.clone().lerp(b.centre, blend)
       const size = a.size + (b.size - a.size) * blend
       const r = (1.5 + 2.1 * size) * Math.max(1, 0.95 / camera.aspect)
-      stage.look(0.32 + 0.1 * (q - 0.5), 1.42, r, target)
+      stage.look(0.32 + 0.1 * (q - 0.5), 1.42 - 0.1 * opened, r, target)
       renderer.render(scene, camera)
 
       const toScreen = (p: THREE.Vector3) => {
@@ -196,7 +292,7 @@ export function createSnapScene(canvas: HTMLCanvasElement): SnapScene {
     },
 
     dispose() {
-      stage.dispose()
+      stage.dispose([screen])
     },
   }
 }

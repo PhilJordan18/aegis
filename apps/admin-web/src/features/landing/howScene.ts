@@ -40,6 +40,31 @@ export interface HowScene {
   dispose(): void
 }
 
+/** The checkout QR (a fixed pseudo-random pattern) at (ox, oy), module size `s`, with its quiet zone. */
+function drawQr(x: CanvasRenderingContext2D, ox: number, oy: number, s: number) {
+  const n = 25
+  let seed = 7
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  x.fillStyle = '#F1F5FC'
+  x.fillRect(ox - s, oy - s, (n + 2) * s, (n + 2) * s)
+  x.fillStyle = '#070C13'
+  const finder = (fx: number, fy: number) => {
+    x.fillRect(ox + fx * s, oy + fy * s, 7 * s, 7 * s)
+    x.fillStyle = '#F1F5FC'
+    x.fillRect(ox + (fx + 1) * s, oy + (fy + 1) * s, 5 * s, 5 * s)
+    x.fillStyle = '#070C13'
+    x.fillRect(ox + (fx + 2) * s, oy + (fy + 2) * s, 3 * s, 3 * s)
+  }
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++) {
+      const inFinder = (i < 8 && j < 8) || (i > n - 9 && j < 8) || (i < 8 && j > n - 9)
+      if (!inFinder && rnd() > 0.52) x.fillRect(ox + i * s, oy + j * s, s, s)
+    }
+  finder(0, 0)
+  finder(n - 7, 0)
+  finder(0, n - 7)
+}
+
 /** Hub screen: QR code, ready check or standby, drawn on a canvas. */
 function screenCanvas(mode: 'idle' | 'qr' | 'ready', t: HowSceneText) {
   const W = 320
@@ -57,30 +82,7 @@ function screenCanvas(mode: 'idle' | 'qr' | 'ready', t: HowSceneText) {
     x.fillStyle = '#ABB9CD'
     x.fillText(t.idle, 22, 444)
   } else if (mode === 'qr') {
-    const n = 25
-    const s = 9
-    const ox = (W - n * s) / 2
-    const oy = 78
-    let seed = 7
-    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-    x.fillStyle = '#F1F5FC'
-    x.fillRect(ox - 10, oy - 10, n * s + 20, n * s + 20)
-    x.fillStyle = '#070C13'
-    const finder = (fx: number, fy: number) => {
-      x.fillRect(ox + fx * s, oy + fy * s, 7 * s, 7 * s)
-      x.fillStyle = '#F1F5FC'
-      x.fillRect(ox + (fx + 1) * s, oy + (fy + 1) * s, 5 * s, 5 * s)
-      x.fillStyle = '#070C13'
-      x.fillRect(ox + (fx + 2) * s, oy + (fy + 2) * s, 3 * s, 3 * s)
-    }
-    for (let i = 0; i < n; i++)
-      for (let j = 0; j < n; j++) {
-        const inFinder = (i < 8 && j < 8) || (i > n - 9 && j < 8) || (i < 8 && j > n - 9)
-        if (!inFinder && rnd() > 0.52) x.fillRect(ox + i * s, oy + j * s, s, s)
-      }
-    finder(0, 0)
-    finder(n - 7, 0)
-    finder(0, n - 7)
+    drawQr(x, (W - 25 * 9) / 2, 78, 9)
     x.fillStyle = '#F1F5FC'
     x.font = '700 30px "Geist Variable", system-ui, sans-serif'
     x.fillText(t.scan1, 22, 372)
@@ -116,7 +118,7 @@ type PhoneMode = 'book' | 'scan' | 'wait' | 'open' | 'loan'
 const PHONE_MODES: readonly PhoneMode[] = ['book', 'scan', 'wait', 'open', 'loan']
 
 /** Phone screen of the Aegis app at each step. */
-function phoneCanvas(mode: PhoneMode, t: HowSceneText) {
+function phoneCanvas(mode: PhoneMode, t: HowSceneText, line = 0.5) {
   const c = document.createElement('canvas')
   c.width = 300
   c.height = 600
@@ -158,6 +160,12 @@ function phoneCanvas(mode: PhoneMode, t: HowSceneText) {
     x.textAlign = 'center'
     x.fillText(t.phoneReserve, 150, 534)
   } else if (mode === 'scan') {
+    // The camera view: the hub's QR fills the frame, and the scan line sweeps it.
+    x.fillStyle = '#101826'
+    x.fillRect(0, 130, 300, 280)
+    drawQr(x, 75, 205, 6)
+    x.fillStyle = '#64D8EB'
+    x.fillRect(62, 192 + 176 * line, 176, 3)
     x.strokeStyle = '#8CAEFF'
     x.lineWidth = 5
     const corner = (px: number, py: number, dx: number, dy: number) => {
@@ -218,6 +226,7 @@ export function createHowScene(canvas: HTMLCanvasElement, text: HowSceneText): H
     return t
   }
   const screens = { idle: texture(screenCanvas('idle', text)), qr: texture(screenCanvas('qr', text)), ready: texture(screenCanvas('ready', text)) }
+  let current = text
   const phones = Object.fromEntries(PHONE_MODES.map((mode) => [mode, texture(phoneCanvas(mode, text))])) as Record<PhoneMode, THREE.CanvasTexture>
 
   const { hub, glass } = buildHub(M, screens.idle)
@@ -262,13 +271,10 @@ export function createHowScene(canvas: HTMLCanvasElement, text: HowSceneText): H
     return m.material
   }
   const arcs = { phoneSrv: arc(L.phoneSrv), srvHub: arc(L.srvHub) }
-  const beamA = new V(-0.58, 0.09, 0.29)
-  const beamB = new V(-0.19 + SX, SY, HD + 0.016)
-  const beamMat = new THREE.MeshBasicMaterial({ color: 0x64d8eb, transparent: true, opacity: 0 })
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, beamA.distanceTo(beamB), 8), beamMat)
-  beam.position.copy(beamA).lerp(beamB, 0.5)
-  beam.quaternion.setFromUnitVectors(new V(0, 1, 0), beamB.clone().sub(beamA).normalize())
-  scene.add(beam)
+  // Where the phone is held to scan: square in front of the hub screen, its screen towards the visitor.
+  const HOME = { position: new V(-0.6, 0.02, 0.28), rotation: new THREE.Euler(-0.05, 0.42, 0) }
+  const SCAN = { position: new V(-0.19 + SX, SY, HD + 0.2), rotation: new THREE.Euler(0, 0.12, 0) }
+  let scanLine = -1
   const pulseMat = new THREE.MeshBasicMaterial({ color: 0x64d8eb })
   const pulses = [0, 1, 2].map(() => {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.007, 16, 12), pulseMat)
@@ -286,7 +292,7 @@ export function createHowScene(canvas: HTMLCanvasElement, text: HowSceneText): H
     https: () => L.phoneSrv.getPointAt(0.5),
     mqtt: () => L.srvHub.getPointAt(0.5),
     rs485: () => new V(0, -0.3, -0.04),
-    camera: () => beamA.clone().lerp(beamB, 0.5),
+    camera: () => phone.position.clone().add(new V(0, 0.1, 0)),
   }
 
   const run = (curve: THREE.Curve<THREE.Vector3>, u: number, a: number, b: number, reverse = false) => {
@@ -322,18 +328,25 @@ export function createHowScene(canvas: HTMLCanvasElement, text: HowSceneText): H
       let screen = screens.idle
       let mode: PhoneMode = 'book'
       let open = 0
-      let beamOpacity = 0
+      let pose = 0
       if (step === 0 && run(L.phoneSrv, u, 0.25, 0.85)) show.https = 1
       if (step === 1) {
         if (run(L.srvHub, u, 0.15, 0.6)) show.mqtt = 1
         if (u > 0.55) screen = screens.qr
       }
       if (step === 2) {
+        // The phone comes up to the hub screen, scans the QR, then goes back and sends it to the server.
         screen = screens.qr
-        mode = u > 0.55 ? 'wait' : 'scan'
-        beamOpacity = smooth(0, 0.2, u) * (1 - smooth(0.5, 0.6, u))
-        show.camera = beamOpacity
-        if (u > 0.55 && run(L.phoneSrv, u, 0.55, 0.95)) show.https = 1
+        pose = smooth(0, 0.22, u) * (1 - smooth(0.58, 0.78, u))
+        mode = u > 0.5 ? 'wait' : 'scan'
+        show.camera = pose * (1 - smooth(0.45, 0.5, u))
+        const line = Math.round(((u * 3.2) % 1) * 24) / 24
+        if (mode === 'scan' && line !== scanLine) {
+          scanLine = line
+          phones.scan.image = phoneCanvas('scan', current, line)
+          phones.scan.needsUpdate = true
+        }
+        if (run(L.phoneSrv, u, 0.72, 0.98)) show.https = 1
       }
       if (step === 3) {
         screen = screens.qr
@@ -364,7 +377,8 @@ export function createHowScene(canvas: HTMLCanvasElement, text: HowSceneText): H
       tool.rotation.y = -0.5 * leave
       toolMat.opacity = 1 - smooth(0.6, 1, leave)
       tool.visible = leave < 0.999
-      beamMat.opacity = 0.85 * beamOpacity
+      phone.position.copy(HOME.position).lerp(SCAN.position, pose)
+      phone.rotation.set(HOME.rotation.x * (1 - pose), HOME.rotation.y + (SCAN.rotation.y - HOME.rotation.y) * pose, 0)
       arcs.phoneSrv.opacity = 0.18 + 0.5 * show.https
       arcs.srvHub.opacity = 0.18 + 0.5 * show.mqtt
       server.rotation.y = time * 0.0003
@@ -379,7 +393,7 @@ export function createHowScene(canvas: HTMLCanvasElement, text: HowSceneText): H
       const tags = {} as Record<TagId, { x: number; y: number; opacity: number }>
       for (const id of TAG_IDS) {
         projected.copy(tagAt[id]()).project(camera)
-        const opacity = LINK_TAGS.includes(id) ? show[id as keyof typeof show] : 1
+        const opacity = LINK_TAGS.includes(id) ? show[id as keyof typeof show] : id === 'phone' ? 1 - pose : 1
         tags[id] = { x: (projected.x * 0.5 + 0.5) * width, y: (-projected.y * 0.5 + 0.5) * height, opacity }
       }
       return { step, tags }
@@ -393,6 +407,8 @@ export function createHowScene(canvas: HTMLCanvasElement, text: HowSceneText): H
       redraw(screens.idle, screenCanvas('idle', next))
       redraw(screens.qr, screenCanvas('qr', next))
       redraw(screens.ready, screenCanvas('ready', next))
+      current = next
+      scanLine = -1
       for (const mode of PHONE_MODES) redraw(phones[mode], phoneCanvas(mode, next))
     },
 
