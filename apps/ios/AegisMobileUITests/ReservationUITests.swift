@@ -23,21 +23,21 @@ final class ReservationUITests: XCTestCase {
             "activity": "Mon activité", "reservedForYou": "Réservé pour vous",
             "hoursUnavailable": "Heures d’ouverture indisponibles.", "confirmed": "Réservation confirmée jusqu’à",
             "cancelled": "Réservation annulée.", "loanUnknown": "Le prêt en cours n’a pas pu être vérifié.",
-            "noReservation": "Aucune réservation en cours.",
+            "noReservation": "Vous n’avez pas de réservation active.",
             "notPresent": "Réservation impossible : présence non confirmée par le casier.",
             "unreachable": "Connexion au service impossible.", "closed": "Le casier est fermé. Réouverture à",
-            "notCancellable": "Cette réservation ne peut plus être annulée.", "overdue": "En retard depuis",
-            "refresh": "Actualiser l’activité", "checkedAt": "Vérifié à", "keep": "Garder la réservation",
+            "notCancellable": "Cette réservation ne peut plus être annulée.", "overdue": "En retard de", "due": "dû le",
+            "refresh": "Actualiser l’activité", "readAt": "État lu à", "keep": "Garder la réservation",
         ])
         static let english = Language(code: "en", locale: "en_CA", texts: [
             "activity": "My activity", "reservedForYou": "Reserved for you",
             "hoursUnavailable": "Opening hours unavailable.", "confirmed": "Reservation confirmed until",
             "cancelled": "Reservation cancelled.", "loanUnknown": "Your current loan couldn’t be checked.",
-            "noReservation": "No reservation in progress.",
+            "noReservation": "You have no active reservation.",
             "notPresent": "Can’t reserve: presence not confirmed by the locker.",
             "unreachable": "Can’t connect to the service.", "closed": "The locker is closed. Reopens at",
-            "notCancellable": "This reservation can no longer be cancelled.", "overdue": "Overdue since",
-            "refresh": "Refresh activity", "checkedAt": "Checked at", "keep": "Keep reservation",
+            "notCancellable": "This reservation can no longer be cancelled.", "overdue": "Overdue by", "due": "due",
+            "refresh": "Refresh activity", "readAt": "Status read at", "keep": "Keep reservation",
         ])
     }
 
@@ -64,7 +64,7 @@ final class ReservationUITests: XCTestCase {
             app.buttons["reservation.confirm"].tap()
             let reservation = element(app, "activity.reservation")
             XCTAssertTrue(reservation.waitForExistence(timeout: 15))
-            XCTAssertTrue(app.tabBars.buttons[language["activity"]].isSelected)
+            XCTAssertTrue(app.aegisTab(language["activity"]).isSelected)
             XCTAssertTrue(element(app, "activity.feedback").label.contains(language["confirmed"]))
             XCTAssertTrue(app.staticTexts[language["reservedForYou"]].exists)
             XCTAssertTrue(element(app, "activity.reservation.until").exists)
@@ -333,9 +333,16 @@ final class ReservationUITests: XCTestCase {
             let app = launch(language, scenario: "activity-loan", tab: "activity")
             let due = element(app, "activity.loan.due")
             XCTAssertTrue(due.waitForExistence(timeout: 30))
-            XCTAssertTrue(due.label.contains(language["overdue"]))
+            XCTAssertTrue(due.label.hasPrefix(language["due"]), due.label)
+            // The overdue figure (artboard « 7 j 23 h de retard ») is one element, spoken in words.
+            let overdue = element(app, "activity.loan.overdue")
+            XCTAssertTrue(overdue.exists)
+            XCTAssertTrue(overdue.label.hasPrefix(language["overdue"]), overdue.label)
             XCTAssertFalse(element(app, "activity.reservation").exists)
-            XCTAssertFalse(element(app, "activity.empty").exists)
+            // V3 artboard « Mon activité »: below the loan, the reservation
+            // section states that there is none.
+            XCTAssertEqual(element(app, "activity.empty").label, language["noReservation"])
+            assertTopToBottom(app, [element(app, "activity.loan"), element(app, "activity.empty")])
             try audit(app)
             attach(app, "\(language.code)-activity-loan-\(theme)")
             app.terminate()
@@ -345,20 +352,23 @@ final class ReservationUITests: XCTestCase {
     /// « Mon activité » at the largest text size (#222): the reservation,
     /// the overdue loan and the empty state, in light and dark. Each state is
     /// audited at the top, then again with its last control scrolled into
-    /// view. Each listed control, from the refresh icon at the top of the
-    /// card (#231) down to the last one of the state (« Annuler », « Rendre »,
-    /// or the loan notice's retry below « Voir les équipements »), is scrolled
+    /// view. Each listed control, from the card's main button down to the
+    /// last one of the state (« Historique » below the card, or the loan
+    /// notice's retry below « Parcourir les équipements »), is scrolled
     /// into view and measured on its own pixels.
     @MainActor
     func testActivityAtTheLargestTextSize() throws {
         let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        // Drawn with a border: « Voir les équipements » (SecondaryButtonStyle)
-        // and the notice's retry (CompactButtonStyle). The refresh control is
-        // a borderless icon in the card header, measured as an ink.
+        // Drawn as a capsule, measured inside their shape, text against
+        // fill: outlined, « Parcourir les équipements » (ghost) and the
+        // notice's retry (CompactButtonStyle), whose border is measured;
+        // filled without a border, the lead cards' white buttons, whose fill
+        // is measured against the card instead.
         let bordered: Set = ["activity.browse", "activity.loan.retry"]
+        let filled: Set = ["activity.checkout", "activity.return"]
         // Top to bottom; the last one ends each state's content.
-        let states = [("activity-reserved", "reserved", ["activity.refresh", "activity.cancel"]),
-                      ("activity-loan", "loan", ["activity.loan.refresh", "activity.return"]),
+        let states = [("activity-reserved", "reserved", ["activity.checkout", "activity.cancel", "activity.history"]),
+                      ("activity-loan", "loan", ["activity.return", "activity.history"]),
                       ("reservation", "empty", ["activity.browse", "activity.loan.retry"])]
         for appearance in [XCUIDevice.Appearance.light, .dark] {
             XCUIDevice.shared.appearance = appearance
@@ -377,7 +387,8 @@ final class ReservationUITests: XCTestCase {
                     let target = element(app, control)
                     XCTAssertTrue(target.exists, "\(name): \(control) missing")
                     XCTAssertTrue(scrollIntoView(target, in: app), "\(name): \(control) never became reachable")
-                    assertRenderedContrast(of: target, in: app, bordered: bordered.contains(control))
+                    assertRenderedContrast(of: target, in: app, bordered: bordered.contains(control),
+                                           filled: filled.contains(control))
                 }
                 // Captured before the audit, so a failing audit keeps its screen.
                 attach(app, "fr-activity-\(name)-ax5-\(theme)-end")
@@ -389,34 +400,33 @@ final class ReservationUITests: XCTestCase {
 
     // MARK: Card controls (#231)
 
-    /// The refresh control sits at the top of the card, 44 pt or more, named
-    /// for VoiceOver, and the card states the time of its last read. The
-    /// cancel confirmation is a native alert naming the asset; keeping the
-    /// reservation sends nothing and says nothing.
+    /// The screen states when its state was read, in the locker's time
+    /// (artboard « État lu à … »), under the cards; pull to refresh reads it
+    /// again, and VoiceOver offers the same refresh as an action of that
+    /// line. The cancel confirmation is a native alert naming the asset;
+    /// keeping the reservation sends nothing and says nothing.
     @MainActor
-    func testTheCardRefreshControlAndTheCancelAlert() throws {
+    func testTheReadTimeRefreshAndTheCancelAlert() throws {
         for (language, appearance) in [(Language.french, XCUIDevice.Appearance.light), (.english, .dark)] {
             XCUIDevice.shared.appearance = appearance
             let theme = appearance == .dark ? "dark" : "light"
             let app = launch(language, scenario: "activity-reserved", tab: "activity")
-            let refresh = app.buttons["activity.refresh"]
-            XCTAssertTrue(refresh.waitForExistence(timeout: 30))
-            XCTAssertEqual(refresh.label, language["refresh"])
-            XCTAssertGreaterThanOrEqual(refresh.frame.width, 44)
-            XCTAssertGreaterThanOrEqual(refresh.frame.height, 44)
             let card = element(app, "activity.reservation")
-            XCTAssertLessThan(refresh.frame.midY, element(app, "activity.asset.name").frame.minY,
-                              "The control sits above the asset name, at the top of the card")
-            XCTAssertGreaterThan(refresh.frame.midX, card.frame.midX, "The control sits at the trailing edge")
-            let checked = element(app, "activity.refresh.checkedAt")
-            XCTAssertTrue(checked.waitForExistence(timeout: 10))
-            XCTAssertTrue(checked.label.hasPrefix(language["checkedAt"]), checked.label)
-            XCTAssertEqual(app.buttons.matching(identifier: "activity.refresh").count, 1)
+            XCTAssertTrue(card.waitForExistence(timeout: 30))
+            let read = element(app, "activity.readAt")
+            XCTAssertTrue(read.waitForExistence(timeout: 10))
+            XCTAssertTrue(read.label.hasPrefix(language["readAt"]), read.label)
+            XCTAssertGreaterThan(read.frame.minY, card.frame.maxY, "The read time follows the cards")
+            XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "activity.readAt").count, 1)
+            XCTAssertGreaterThanOrEqual(read.frame.height, 44, "The read time is also a refresh control")
 
             XCTAssertTrue(app.waitForStillScreen())
-            refresh.tap()
-            XCTAssertTrue(checked.waitForExistence(timeout: 15))
-            XCTAssertTrue(card.exists)
+            let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 320)))
+            XCTAssertTrue(read.waitForExistence(timeout: 15))
+            XCTAssertTrue(card.waitForExistence(timeout: 15))
+            XCTAssertTrue(app.waitForStillScreen())
+            XCTAssertTrue(read.label.hasPrefix(language["readAt"]), read.label)
             try audit(app)
             attach(app, "\(language.code)-activity-card-controls-\(theme)")
 
@@ -462,7 +472,7 @@ final class ReservationUITests: XCTestCase {
     @MainActor
     private func aboveTabBar(_ app: XCUIApplication) -> CGRect {
         var area = app.windows.firstMatch.frame
-        let tabBar = app.tabBars.firstMatch
+        let tabBar = app.aegisTabBar
         if tabBar.exists, tabBar.isHittable { area.size.height = max(0, tabBar.frame.minY - area.minY) }
         return area
     }
@@ -471,7 +481,7 @@ final class ReservationUITests: XCTestCase {
     @MainActor
     private func visibleArea(_ app: XCUIApplication) -> CGRect {
         var visible = app.windows.firstMatch.frame
-        let tabBar = app.tabBars.firstMatch
+        let tabBar = app.aegisTabBar
         if tabBar.exists, tabBar.isHittable {
             visible.size.height = max(0, tabBar.frame.minY - fadeHeight - visible.minY)
         }
@@ -483,9 +493,12 @@ final class ReservationUITests: XCTestCase {
     /// is measured twice (2026-11-27): its text on a crop inside the border,
     /// at 4.5:1, and its border on a strip across its bottom edge, against
     /// the fill inside and the background outside, at 3:1, the WCAG 1.4.11
-    /// minimum for a component's boundary (`BoundaryContrast`).
+    /// minimum for a component's boundary (`BoundaryContrast`). A filled
+    /// control without a border (V3 lead buttons, #267) is bounded by its
+    /// fill: the same strip measures the fill against the outside.
     @MainActor
     private func assertRenderedContrast(of target: XCUIElement, in app: XCUIApplication, bordered: Bool = false,
+                                        filled: Bool = false,
                                         file: StaticString = #filePath, line: UInt = #line) {
         let window = app.windows.firstMatch.frame
         let shot = app.screenshot()
@@ -503,25 +516,36 @@ final class ReservationUITests: XCTestCase {
         }
         // A capsule's ends curve within its radius: on the middle 40 % of its
         // height the 1 pt border stays within 6 pt of each side.
-        let area = bordered
+        let area = bordered || filled
             ? CGRect(x: frame.minX + 6, y: frame.minY + frame.height * 0.3,
                      width: max(0, frame.width - 12), height: frame.height * 0.4)
             : frame
-        let name = "rendered-contrast-\(target.identifier)" + (bordered ? "-text" : "")
+        let name = "rendered-contrast-\(target.identifier)" + (bordered || filled ? "-text" : "")
         let image = Self.crop(shot, to: area, window: window)
-        if let ratio = RenderedContrast.ratio(of: image) {
-            keep(image, name, "\(target.identifier)" + (bordered ? " text" : "") + " at \(area), " + conditions
+        if let ratio = RenderedContrast.onSurfaces(of: image) {
+            keep(image, name, "\(target.identifier)" + (bordered || filled ? " text" : "") + " at \(area), " + conditions
                  + String(format: ": rendered %.2f:1, threshold 4.5:1", ratio))
             XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(name) contrast", file: file, line: line)
         } else {
             keep(image, name, "\(target.identifier) at \(area): no ink")
             XCTFail("No ink measured in \(name) at \(area)", file: file, line: line)
         }
-        guard bordered else { return }
+        guard bordered || filled else { return }
 
         let strip = CGRect(x: frame.midX - 4, y: frame.maxY - 4, width: 8, height: 8)
         let edge = Self.crop(shot, to: strip, window: window)
         let boundary = "rendered-contrast-\(target.identifier)-boundary"
+        if filled {
+            guard let fill = BoundaryContrast.fillEdge(edge) else {
+                keep(edge, boundary, "\(target.identifier) boundary at \(strip): no edge found")
+                return XCTFail("No fill edge found across \(strip) for \(target.identifier)", file: file, line: line)
+            }
+            keep(edge, boundary, "\(target.identifier) boundary at \(strip), " + conditions
+                 + String(format: ": fill #%06X against #%06X outside, %.2f:1, threshold 3.0:1",
+                          Self.rgb(fill.fill), Self.rgb(fill.outside), fill.ratio))
+            XCTAssertGreaterThanOrEqual(fill.ratio, 3.0, "\(boundary) contrast", file: file, line: line)
+            return
+        }
         guard let border = BoundaryContrast.measure(edge) else {
             keep(edge, boundary, "\(target.identifier) boundary at \(strip): no border found")
             return XCTFail("No border found across \(strip) for \(target.identifier)", file: file, line: line)
@@ -599,8 +623,11 @@ final class ReservationUITests: XCTestCase {
         return app
     }
 
-    /// Height above the floating tab bar covered by its scroll-edge fade.
-    private let fadeHeight: CGFloat = 120
+    /// Height above the tab bar covered by a scroll-edge fade. The V3 tab
+    /// bar (#267) is drawn by the app in a safe-area inset and draws none:
+    /// what lies above it is measured whole, what lies under it on its
+    /// visible part. The system bar's 120 pt allowance no longer applies.
+    private let fadeHeight: CGFloat = 0
 
     /// Top padding of the reservation sheet's confirm bar above its button
     /// (`ReservationSheetView.confirmBar`).
@@ -622,7 +649,7 @@ final class ReservationUITests: XCTestCase {
     @MainActor
     private func audit(_ app: XCUIApplication, atLargestSize: Bool = false) throws {
         XCTAssertTrue(app.waitForStillScreen(), "The screen kept changing; the audit needs a still screen.")
-        let tabBar = app.tabBars.firstMatch
+        let tabBar = app.aegisTabBar
         let window = app.windows.firstMatch.frame
         var visible = window
         if tabBar.exists, tabBar.isHittable {

@@ -64,7 +64,7 @@ final class ReservationLiveUITests: XCTestCase {
             return
         }
         XCTAssertTrue(reservation.exists)
-        XCTAssertTrue(app.tabBars.buttons["Mon activité"].isSelected)
+        XCTAssertTrue(app.aegisTab("Mon activité").isSelected)
         XCTAssertTrue(app.staticTexts["Réservé pour vous"].exists)
         XCTAssertTrue(element(app, "activity.reservation.until").label.hasPrefix("À retirer avant"))
         attach(app, "live-fr-activity-reserved-light")

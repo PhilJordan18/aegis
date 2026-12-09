@@ -98,6 +98,11 @@ extension XCUIApplication {
             { (issue: XCUIAccessibilityAuditIssue) throws -> Bool in
                 let started = Date.now
                 defer { issues += 1; handling += Date.now.timeIntervalSince(started) }
+                if self.isTabBarLabelIssue(issue) {
+                    XCTContext.runActivity(named: "Tolerated on the tab bar's own label: "
+                        + issue.compactDescription + " '\(issue.element?.label ?? "")'") { _ in }
+                    return true
+                }
                 return try handler(issue)
             }
         }

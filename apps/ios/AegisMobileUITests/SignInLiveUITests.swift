@@ -108,7 +108,7 @@ final class SignInLiveUITests: XCTestCase {
 
     @MainActor
     private func openAccount(_ app: XCUIApplication) {
-        let tab = app.tabBars.buttons["Compte"]
+        let tab = app.aegisTab("Compte")
         XCTAssertTrue(tab.waitForExistence(timeout: 30))
         tab.tap()
         XCTAssertTrue(app.descendants(matching: .any)["account.name"].firstMatch.waitForExistence(timeout: 10))
