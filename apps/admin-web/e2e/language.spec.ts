@@ -81,10 +81,8 @@ const SCENARIOS: readonly EnglishScenario[] = [
     title: 'Equipment — Aegis Manager',
     previewContent: true,
     reach: async (page) => {
-      const sidebar = page.getByRole('navigation', { name: 'Sections' })
-      if (await sidebar.isVisible()) await sidebar.getByRole('button', { name: /Administrateur Démo/ }).click()
-      else await page.getByRole('button', { name: 'Open menu' }).click()
-      await page.getByRole('radio', { name: 'System' }).first().waitFor({ state: 'visible' })
+      await page.getByRole('banner').getByRole('button', { name: /Administrateur Démo/ }).click()
+      await page.getByRole('button', { name: 'Sign out' }).waitFor({ state: 'visible' })
     },
   },
   ...(
@@ -285,49 +283,39 @@ test.describe('flow: language', () => {
     await page.goto('/connexion')
     await settle(page)
     const options = page.getByRole('group', { name: 'Langue' }).locator('label')
-    await expect(options).toHaveText(['Français', 'English'])
+    // V3 pill: the code is what is seen, the full name in its own language is what is said.
+    await expect(options).toHaveText(['FRFrançais', 'ENEnglish'])
+    await expect(page.getByRole('radio', { name: 'Français' })).toBeVisible()
+    await expect(page.getByRole('radio', { name: 'English' })).toBeAttached()
     await expect(options.locator('[lang]')).toHaveCount(2)
     expect(await options.locator('[lang]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('lang')))).toEqual(['fr', 'en'])
     await expect(page.getByRole('group', { name: 'Langue' }).locator('img, svg')).toHaveCount(0)
   })
 
-  test('flow: the language is set from the shell account menu, next to the appearance, and both persist alone', async ({ page }) => {
+  test('flow: the language and the display are set from the account panel, and each persists alone', async ({ page }) => {
     await page.goto('/apercu/equipements')
     await settle(page)
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: /Administrateur Démo/ }).click()
-    await page.getByRole('radio', { name: 'English' }).last().check()
+    const avatar = page.getByRole('banner').getByRole('button', { name: /Administrateur Démo/ })
+    await avatar.click()
+    await page.getByRole('button', { name: /^Langue/ }).click()
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-CA')
     await expect(page).toHaveTitle('Equipment — Aegis Manager')
+    await page.getByRole('button', { name: /^Display/ }).click()
     await page.getByRole('radio', { name: 'Dark' }).check()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-    expect(await page.evaluate(() => ({ ...window.localStorage }))).toEqual({ [LANGUAGE_KEY]: 'en', [APPEARANCE_KEY]: 'dark' })
-    await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Equipment' })).toHaveAttribute('aria-current', 'page')
+    const stored = await page.evaluate(() => ({ ...window.localStorage }))
+    expect(stored[LANGUAGE_KEY]).toBe('en')
+    expect(stored[APPEARANCE_KEY]).toBe('dark')
+    await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Fleet' })).toHaveAttribute('aria-current', 'true')
     await page.keyboard.press('Escape')
-    await expect(page.getByRole('button', { name: /Administrateur Démo/ })).toBeFocused()
-  })
-
-  test('flow: the English compact drawer is labelled in English and returns focus', async ({ page }) => {
-    await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LANGUAGE_KEY, 'en'] as const)
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/apercu/equipements')
-    await settle(page)
-    const trigger = page.getByRole('button', { name: 'Open menu' })
-    await trigger.click()
-    const dialog = page.getByRole('dialog', { name: 'Menu' })
-    await expect(dialog).toBeVisible()
-    await expect(dialog.getByRole('button', { name: 'Close menu' })).toBeVisible()
-    await expect(dialog.getByRole('link', { name: 'Equipment' })).toHaveAttribute('aria-current', 'page')
-    await expect(dialog.getByRole('group', { name: 'Language' })).toBeVisible()
-    await expect(dialog.getByRole('button', { name: 'Sign out' })).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(trigger).toBeFocused()
+    await expect(avatar).toBeFocused()
   })
 
   test('flow: the English skip link reaches the main content', async ({ page }) => {
     await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LANGUAGE_KEY, 'en'] as const)
     await page.goto('/apercu/equipements')
     await settle(page)
-    await page.getByLabel('Thème').focus()
+    await page.locator('body').focus()
     await page.keyboard.press('Tab')
     const skip = page.getByRole('link', { name: 'Skip to main content' })
     await expect(skip).toBeFocused()

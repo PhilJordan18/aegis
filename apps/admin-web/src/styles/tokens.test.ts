@@ -97,9 +97,10 @@ describe.each([
 })
 
 describe('design tokens, identity v3', () => {
-  it('defines no glass, atmosphere, cell or gradient token', () => {
-    expect(css).not.toMatch(/--ag-(glass|atmos|cell|accent-gradient|blue-|indigo-|night-)/)
-    expect(css).not.toMatch(/gradient\(/)
+  it('keeps the former blue and indigo ramps out, and gradients only in the V3 glass and lead tokens', () => {
+    expect(css).not.toMatch(/--ag-(atmos|cell|accent-gradient|blue-|indigo-|night-)/)
+    const gradientTokens = [...css.matchAll(/(--ag-[a-z0-9-]+):\s*[^;]*gradient\(/g)].map((match) => match[1])
+    expect([...new Set(gradientTokens)].sort()).toEqual(['--ag-glass', '--ag-lead-high', '--ag-lead-warn'])
   })
 
   it('gives the information role a blue hue, neither indigo nor cyan', () => {
@@ -115,5 +116,84 @@ describe('design tokens, identity v3', () => {
         expect(degrees, `${name} hue`).toBeLessThan(220)
       }
     }
+  })
+})
+
+/**
+ * Text on V3 glass (#266, WCAG 1.4.3 measured, not assumed). A glass card is translucent: what the eye reads is the
+ * glass composited over the canvas and, where it drifts, the ambient glow. Each text token is measured against every
+ * stop of the glass gradient over the bare canvas and over the canvas under each glow at its peak,
+ * and the lowest ratio must reach 4.5:1.
+ */
+type Rgb = readonly [number, number, number]
+
+function rgba(value: string): { readonly rgb: Rgb; readonly alpha: number } {
+  const hex = /^#([0-9a-f]{6})$/i.exec(value)
+  if (hex) {
+    const n = parseInt(hex[1] as string, 16)
+    return { rgb: [n >> 16, (n >> 8) & 255, n & 255], alpha: 1 }
+  }
+  const match = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/.exec(value)
+  if (!match) throw new Error(`${value} is not a colour this test reads`)
+  return { rgb: [Number(match[1]), Number(match[2]), Number(match[3])], alpha: Number(match[4]) }
+}
+
+function over(top: string, under: Rgb): Rgb {
+  const { rgb, alpha } = rgba(top)
+  return rgb.map((channelValue, index) => channelValue * alpha + (under[index] as number) * (1 - alpha)) as unknown as Rgb
+}
+
+function hexOf(rgb: Rgb): string {
+  return `#${rgb.map((value) => Math.round(value).toString(16).padStart(2, '0')).join('')}`
+}
+
+/** The colour stops of a token: one plain colour, or each stop of a gradient. */
+function stops(value: string): string[] {
+  return value.includes('gradient(') ? [...value.matchAll(/rgba\([^)]*\)|#[0-9a-f]{6}/gi)].map((match) => match[0]) : [value]
+}
+
+function backdrops(tokens: Tokens): Rgb[] {
+  const canvas = rgba(pick(tokens, '--ag-v3-canvas')).rgb
+  // The three glows are centred far apart (motion.css: 76% 30%, 14% 82%, 92% 88%), so a card sits under one peak at most.
+  return [canvas, ...['--ag-amb-a', '--ag-amb-b', '--ag-amb-c'].map((name) => over(pick(tokens, name), canvas))]
+}
+
+function worstOn(tokens: Tokens, fg: string, surface: string): number {
+  return Math.min(
+    ...backdrops(tokens).flatMap((under) =>
+      stops(pick(tokens, surface)).map((stop) => {
+        const behind = over(stop, under)
+        // Translucent text (the lead card's second line) is itself composited over what it sits on.
+        return contrast(hexOf(over(pick(tokens, fg), behind)), hexOf(behind))
+      }),
+    ),
+  )
+}
+
+describe.each([
+  ['light', LIGHT],
+  ['dark', DARK],
+] as const)('V3 glass contrast, %s appearance', (_name, tokens) => {
+  it.each([
+    ['--ag-text', '--ag-glass'],
+    ['--ag-text-2', '--ag-glass'],
+    ['--ag-text-3', '--ag-glass'],
+    ['--ag-accent-text', '--ag-glass'],
+    ['--ag-text', '--ag-glass-pop'],
+    ['--ag-text-2', '--ag-glass-pop'],
+    ['--ag-lead-high-text', '--ag-lead-high'],
+    ['--ag-lead-high-text-2', '--ag-lead-high'],
+    ['--ag-text', '--ag-lead-warn'],
+    ['--ag-text-2', '--ag-lead-warn'],
+  ] as const)('text %s on %s reaches 4.5:1 over the worst backdrop', (fg, surface) => {
+    expect(worstOn(tokens, fg, surface)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('reaches 4.5:1 for the dark-on-light primary button ink', () => {
+    expect(contrast(pick(tokens, '--ag-btn-ink'), pick(tokens, '--ag-btn'))).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('keeps the control border at 3:1 against the worst glass composite', () => {
+    expect(worstOn(tokens, '--ag-control-border', '--ag-glass')).toBeGreaterThanOrEqual(3)
   })
 })

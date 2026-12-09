@@ -260,6 +260,9 @@ test.describe('records: lot 3 tables, filters and dossiers', () => {
     await page.keyboard.press('Alt+ArrowDown')
     await expect(field).toHaveValue('2026-11-10')
     const before = requests.length
+    // A real calendar choice comes tasks after the key (the calendar opens, then a click); let the key's own task end
+    // first, as it does for a person. Without this the evaluate below can race the key's zero-delay timer.
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 0)))
     // Headless Chromium cannot drive the native calendar: its choice is an input event with no key.
     await field.evaluate((input: HTMLInputElement, day) => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, day)
@@ -370,18 +373,15 @@ test.describe('records: lot 3 tables, filters and dossiers', () => {
     })
     await signIn(page)
     await go(page, `/equipements?exemplaire=${ASSET_ID}`)
-    const cards = page.locator('.ag-dossier__scroll .ag-r-card')
-    await expect(cards.locator('h3')).toHaveText(['Réglages', 'Placement attendu', 'Identifiants physiques'])
+    // V3 Parc (#266): the facts read as one list under the blockers, and only the custody sections stay cards. Every
+    // reason is a chip of its own; the « + N autres » disclosure is gone from this dossier.
+    const cards = page.locator('.ag-fleet-dossier .ag-r-card')
+    await expect(cards.locator('h3')).toHaveText(['Placement attendu', 'Identifiants physiques'])
     for (const padding of await cards.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).padding))) expect(padding).toBe('16px')
-    const summary = page.locator('.ag-callout__more > summary')
-    await expect(summary).toContainText('+ 2 autres')
-    await expect(summary.locator('.ag-icon')).toBeVisible()
-    await summary.click()
-    await expect(page.locator('.ag-callout__more')).toHaveAttribute('open', '')
+    await expect(page.locator('.ag-fleet-dossier__chips .ag-chip')).toHaveCount(3)
     await go(page, '/casiers')
-    const window = page.locator('.ag-lk__window.ag-edit-card')
-    await expect(window).toBeVisible()
-    expect(await window.evaluate((element) => getComputedStyle(element).padding)).toBe('16px')
+    // V3 Parc: the window is a line of the locker card, no longer a card of its own.
+    await expect(page.locator('.ag-lk-card__window')).toBeVisible()
   })
 
   test('the locker dossier opens with its two actions, then its state block', async ({ page }) => {
@@ -389,8 +389,11 @@ test.describe('records: lot 3 tables, filters and dossiers', () => {
     await signIn(page)
     await go(page, '/casiers')
     const actions = page.getByRole('group', { name: 'Actions sur le casier' })
-    await expect(actions.locator('a, button')).toHaveText(['Modifier l’horaire', 'Voir les opérations de ce casier'])
-    await expect(page.locator('.ag-callout')).toContainText("Cette lecture n'autorise aucune ouverture.")
+    // V3: the link reads « Opérations » on screen and keeps its full name for assistive technologies.
+    await expect(actions.getByRole('button')).toHaveText(['Modifier l’horaire'])
+    await expect(actions.getByRole('link', { name: 'Voir les opérations de ce casier' })).toBeVisible()
+    // The safety note is said once, at the foot of the page, for every locker.
+    await expect(page.locator('.ag-lk-pagefoot')).toContainText("Cette lecture n'autorise aucune ouverture.")
     await expect(page.getByRole('heading', { level: 3, name: /^0 erreur signalée/ })).toBeVisible()
   })
 })
@@ -420,8 +423,9 @@ async function expectAlignedColumns(page: Page) {
 }
 
 for (const [width, headers] of [
-  [1440, ['Statut', 'Équipement', 'Titulaire', 'Période']],
-  [1280, ['Statut', 'Équipement', 'Période']],
+  // #266: the full glass table from 1280 px, its last column holding the row's « Ouvrir ».
+  [1440, ['Statut', 'Équipement', 'Titulaire', 'Période', 'Action']],
+  [1280, ['Statut', 'Équipement', 'Titulaire', 'Période', 'Action']],
 ] as const) {
   test.describe(`records: the table at ${width} px`, () => {
     test.use({ viewport: { width, height: 900 } })
@@ -433,8 +437,9 @@ for (const [width, headers] of [
       await go(page, '/audit')
       await expect(rowLinks(page)).toHaveCount(1)
       await expectAlignedColumns(page)
-      const panels = await page.locator('.ag-eq > .ag-panel').evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width))
-      expect(panels.at(-1)).toBeCloseTo(480, 0)
+      // The dossier stays on the right, narrower than the table (decision of 9 Dec. 2026).
+      const [list, dossier] = await page.locator('.ag-eq > *').evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width))
+      expect(dossier).toBeLessThan(list!)
     })
   })
 }
@@ -452,8 +457,8 @@ for (const width of [1440, 1280]) {
       await signIn(page)
       for (const url of ['/reservations-prets', '/reservations-prets?vue=prets']) {
         await go(page, url)
-        await expect(table(page).locator('.ag-tbl__code').first()).toContainText('OSC-LONGCODE-000123')
-        const overrun = await table(page).locator('.ag-tbl__code').evaluateAll((codes) =>
+        await expect(table(page).locator('.ag-act-asset__code').first()).toContainText('OSC-LONGCODE-000123')
+        const overrun = await table(page).locator('.ag-act-asset__code').evaluateAll((codes) =>
           Math.max(...codes.map((code) => {
             const cell = code.closest('td') as HTMLElement
             return code.getBoundingClientRect().right - (cell.getBoundingClientRect().right - parseFloat(getComputedStyle(cell).paddingRight))
@@ -466,27 +471,26 @@ for (const width of [1440, 1280]) {
   })
 }
 
-test.describe('records: card rows beside the dossier from 1024 to 1279 px', () => {
+test.describe('records: every column from 1024 px, the dossier under the table below 1280 px (V3Tableaux, V3Prets_1024)', () => {
   test.use({ viewport: { width: 1100, height: 800 } })
 
-  test('the list is card rows on the left, the dossier on the right, and no table', async ({ page }) => {
+  test('the list is a full table, the dossier stacked under it', async ({ page }) => {
     await openReservations(page, `/reservations-prets?dossier=${reservation(1).id}`)
-    await expect(page.locator('table')).toHaveCount(0)
-    await expect(rowLinks(page).first()).toHaveClass(/ag-item/)
-    const [list, dossier] = await page.locator('.ag-eq > .ag-panel').evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().toJSON() as DOMRect))
-    expect(list!.width).toBeGreaterThanOrEqual(320)
-    expect(list!.width).toBeLessThanOrEqual(380)
-    expect(dossier!.left).toBeGreaterThan(list!.right)
-    expect(dossier!.top).toBeCloseTo(list!.top, 0)
+    await expect(table(page).locator('thead th')).toHaveText(['Statut', 'Équipement', 'Titulaire', 'Période', 'Action'])
+    const [list, dossier] = await page.locator('.ag-eq > *').evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().toJSON() as DOMRect))
+    // Approved board V3Prets_1024 (9 Dec. 2026): list then dossier, both the width of the page.
+    expect(dossier!.top).toBeGreaterThanOrEqual(list!.bottom)
+    expect(dossier!.width).toBeCloseTo(list!.width, 0)
     await rowLinks(page).nth(1).click()
     await expect(rowLinks(page).nth(1)).toBeFocused()
     await go(page, '/audit')
-    await expect(page.locator('table')).toHaveCount(0)
+    await expect(table(page)).toHaveCount(1)
     await expect(rowLinks(page)).toHaveCount(1)
+    await expectAlignedColumns(page)
   })
 })
 
-for (const [width, height] of [[1024, 768], [1280, 720]] as const) test.describe(`records: at ${width} x ${height} the list keeps whole rows beside the dossier (QA #246 B3)`, () => {
+for (const [width, height] of [[1024, 768], [1280, 720]] as const) test.describe(`records: at ${width} x ${height} the list keeps whole rows with a dossier open (QA #246 B3)`, () => {
   test.use({ viewport: { width, height } })
 
   test('Réservations, Prêts, Opérations and Audit each show at least one whole row with a dossier open', async ({ page }) => {
@@ -599,7 +603,7 @@ for (const width of [390, 320] as const) {
         await expect(rowLinks(page)).toHaveCount(count)
         const dossier = page.locator('.ag-dossier')
         await expect(dossier).toBeVisible()
-        await expect(dossier.locator('.ag-skel__bar')).toHaveCount(0)
+        await expect(dossier.locator('.ag-sk')).toHaveCount(0)
         await expect(dossier.getByRole('alert')).toHaveCount(0)
         await expect(page.locator('.ag-list [aria-busy="true"], .ag-list[aria-busy="true"]')).toHaveCount(0)
         // Two frames apart, the same height: nothing is still arriving.

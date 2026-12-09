@@ -42,6 +42,8 @@
 .lp-head__nav a:hover { color: var(--ag-text); background: var(--ag-surface-selected); }
 .lp-head__tools { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
 .lp-head__tools .ag-btn { white-space: nowrap; flex: none; }
+/* V3 « Se connecter » (#266 board « Landing »): the Manager's primary pill, 40 px high. */
+.lp-head__tools .lp-head__sign-in { min-height: 40px; padding: 0 16px; font-size: 14px; }
 .lp-head__menu { display: none; }
 .lp-sheet { max-height: calc(100dvh - var(--lp-head-h)); overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px solid var(--ag-border); background: var(--ag-canvas); }
 .lp-sheet[hidden] { display: none; }
@@ -271,7 +273,8 @@
 }
 @media (max-width: 767px) {
   .lp-head__bar { gap: 12px; }
-  .lp-head__language { display: none; }
+  .lp-head__tools { gap: 8px; }
+  .lp-head__tools .lp-head__sign-in { padding: 0 14px; }
   .lp-logo { min-width: 0; }
   .lp-step { grid-template-columns: 40px minmax(0, 1fr); }
 }

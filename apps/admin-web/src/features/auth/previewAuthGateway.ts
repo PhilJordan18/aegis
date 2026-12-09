@@ -116,5 +116,12 @@ export function createPreviewAuthGateway(getScenario: () => SignInPreviewScenari
     async revokeSession() {
       return { kind: 'ok', value: true, requestId: PREVIEW_TRACE_ID }
     },
+    // The design-review build has no account to change: the change is refused as unavailable, never pretended.
+    async changePassword() {
+      return failure(503, problem(503, 'PASSWORD_CHANGE_UNAVAILABLE', 'Changement indisponible', 'Aperçu sans compte réel.', { instance: '/api/v1/auth/password' }))
+    },
+    async serviceHealth() {
+      return { kind: 'ok', value: { up: true }, requestId: PREVIEW_TRACE_ID }
+    },
   }
 }

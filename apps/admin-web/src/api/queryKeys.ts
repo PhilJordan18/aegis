@@ -5,6 +5,10 @@
  * - feature slices add their keys here and invalidate by prefix.
  */
 export const queryKeys = {
+  system: {
+    /** GET /system/health (09 §10.1), the « État du service » line of the account panel. Public, not session data. */
+    health: () => ['system', 'health'] as const,
+  },
   anomalies: {
     all: ['anomalies'] as const,
     list: (query: { readonly status?: string; readonly type?: string; readonly severity?: string; readonly page: number; readonly size: number }) =>

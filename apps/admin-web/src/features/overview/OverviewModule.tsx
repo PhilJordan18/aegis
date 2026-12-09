@@ -1,4 +1,5 @@
-import { useId, useRef, type ReactNode, type RefObject } from 'react'
+import { useId, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useRecompose } from '../display/useRecompose'
 import { useI18n } from '../../i18n/useI18n'
 import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
@@ -25,33 +26,40 @@ interface OverviewModuleProps {
   readonly onRetry: () => void
   /** Shown only once the block has data. */
   readonly count?: ModuleCount
+  /** Shown at the end of the head once the block has data (the Casiers card's « Voir les casiers »). */
+  readonly headEnd?: ReactNode
   /** Shown only once the block has data; the link that opens the page holding the whole list. */
   readonly foot?: ReactNode
   readonly children?: ReactNode
-  readonly primary?: boolean
   /** The title, to take focus when the element that had it is gone (a row acknowledged in place). */
   readonly headingRef?: RefObject<HTMLHeadingElement | null>
+  /** Place in the page's arrival order (#266): the block's content fills in after the ones before it. */
+  readonly order: number
 }
 
 /**
- * Frame of one block (docs/design/manager-console/handoff.md §4.1): title and count, then the block's own states. A
- * block that could not be read shows its error, never a zero; a block whose refresh failed keeps its data and says so.
+ * Frame of one block, a glass card of board V3: title and count, then the block's own states. A block that could not
+ * be read shows its error, never a zero; a block whose refresh failed keeps its data and says so. The skeleton is
+ * replaced by the content in the page's arrival order, and the card recomposes when it scrolls into view.
  */
-export function OverviewModule({ title, className, read, retrying, onRetry, count, foot, children, primary = false, headingRef }: OverviewModuleProps) {
+export function OverviewModule({ title, className, read, retrying, onRetry, count, headEnd, foot, children, headingRef, order }: OverviewModuleProps) {
   const i18n = useI18n()
   const { m } = i18n
   const titleId = useId()
   const ownTitleRef = useRef<HTMLHeadingElement>(null)
   const titleRef = headingRef ?? ownTitleRef
+  const cardRef = useRecompose<HTMLElement>()
   const ready = read.kind === 'ready'
 
   return (
-    <section className={`ag-panel ag-ov__mod ${className}${primary ? ' ag-ov__mod--primary' : ''}`} aria-labelledby={titleId} aria-busy={read.kind === 'pending' || undefined}>
-      <div className="ag-ov__head">
-        <h2 className="ag-ov__title" id={titleId} tabIndex={-1} ref={titleRef}>
-          {title}
-        </h2>
-        {ready && count !== undefined && <span className={count.none ? 'ag-ov__count ag-ov__count--none' : 'ag-ov__count'}>{count.text}</span>}
+    <section ref={cardRef} className={`ag-card ag-ov__mod ${className}`} aria-labelledby={titleId} aria-busy={read.kind === 'pending' || undefined}>
+      <div className="ag-card__head ag-ov__head">
+        <div className="ag-ov__headline">
+          <h2 className="ag-card__title ag-ov__title" id={titleId} tabIndex={-1} ref={titleRef}>
+            {title}
+          </h2>
+          {ready && count !== undefined && <span className={count.none ? 'ag-ov__count ag-ov__count--none' : 'ag-ov__count'}>{count.text}</span>}
+        </div>
         {/* §8.1: below 560 px the band holds the one stale notice; the module keeps a chip. */}
         {ready && read.stale && (
           <span className="ag-ov__stalechip">
@@ -60,27 +68,32 @@ export function OverviewModule({ title, className, read, retrying, onRetry, coun
             </StatusChip>
           </span>
         )}
+        {ready && headEnd}
       </div>
 
       {read.kind === 'pending' && <ModuleSkeleton title={title} />}
-      {read.kind === 'failed' && (
-        <div className="ag-ov__alert">
-          <ModuleAlert failure={read.failure} onRetry={onRetry} retrying={retrying} />
+      {read.kind !== 'pending' && (
+        <div className="ag-ov__content ag-arrive" style={{ '--ag-i': order } as CSSProperties}>
+          {read.kind === 'failed' && (
+            <div className="ag-ov__alert">
+              <ModuleAlert failure={read.failure} onRetry={onRetry} retrying={retrying} />
+            </div>
+          )}
+          {ready && read.stale && (
+            <div className="ag-ov__alert ag-ov__stale">
+              <StaleNotice
+                evaluatedAt={transactionTimes(i18n).readAt(read.readAt)}
+                body={(time) => m.overview.staleBody({ time })}
+                retrying={retrying}
+                onRetry={onRetry}
+                returnFocus={() => titleRef.current?.focus()}
+              />
+            </div>
+          )}
+          {ready && children}
+          {ready && foot !== undefined && <p className="ag-ov__foot">{foot}</p>}
         </div>
       )}
-      {ready && read.stale && (
-        <div className="ag-ov__alert ag-ov__stale">
-          <StaleNotice
-            evaluatedAt={transactionTimes(i18n).readAt(read.readAt)}
-            body={(time) => m.overview.staleBody({ time })}
-            retrying={retrying}
-            onRetry={onRetry}
-            returnFocus={() => titleRef.current?.focus()}
-          />
-        </div>
-      )}
-      {ready && children}
-      {ready && foot !== undefined && <p className="ag-ov__foot">{foot}</p>}
     </section>
   )
 }
@@ -89,12 +102,14 @@ function ModuleSkeleton({ title }: { readonly title: string }) {
   const { m } = useI18n()
   return (
     <>
-      <div className="ag-ov__body" aria-hidden="true">
-        <div className="ag-skel">
-          <span className="ag-skel__bar ag-skel__bar--chip" />
-          <span className="ag-skel__bar ag-skel__bar--name" />
-          <span className="ag-skel__bar ag-skel__bar--facts" />
-        </div>
+      <div className="ag-ov__skeleton" aria-hidden="true">
+        {[0, 1, 2].map((row) => (
+          <div key={row} className="ag-ov__skrow">
+            <span className="ag-sk ag-ov__skchip" />
+            <span className="ag-sk ag-ov__skname" />
+            <span className="ag-sk ag-ov__skmeta" />
+          </div>
+        ))}
       </div>
       <p className="ag-sr-only" role="status">
         {m.overview.loadingModule({ title })}

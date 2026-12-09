@@ -40,7 +40,7 @@ function refreshCounter(api: FakeSessionApi) {
 }
 
 async function openAccountMenu(page: Page) {
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: ACCOUNT }).click()
+  await page.getByRole('banner').getByRole('button', { name: ACCOUNT }).click()
 }
 
 /** Nothing about the session reaches a storage the page can read; the cookie is the server's, HttpOnly. */
@@ -75,7 +75,7 @@ test.describe('reload and direct link', () => {
     await page.reload()
     await waitForCatalogState(page, 'nominal')
     await expect(page).toHaveURL(/\/equipements$/)
-    await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: ACCOUNT })).toBeVisible()
+    await expect(page.getByRole('banner').getByRole('button', { name: ACCOUNT })).toBeVisible()
 
     expect(refreshes()).toBe(1)
     expect(paths.slice(before).some((path) => path.startsWith('/connexion'))).toBe(false)
@@ -189,7 +189,7 @@ test.describe('session ended by the server', () => {
     await page.waitForTimeout(1500)
     expect(refreshes()).toBe(1)
     await expect(page).toHaveURL(/\/equipements$/)
-    await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: ACCOUNT })).toBeVisible()
+    await expect(page.getByRole('banner').getByRole('button', { name: ACCOUNT })).toBeVisible()
   })
 
   test('at token expiry with the session revoked, the page ends with the expired-session notice, once', async ({ page }) => {
@@ -370,7 +370,7 @@ test.describe('account switch and caches', () => {
     await page.evaluate(() => void ((window as unknown as { __armed: boolean }).__armed = true))
     await signIn(page, OTHER_EMAIL, OTHER_PASSWORD)
     await expect(page.getByText(OTHER_UNIT_CODE).first()).toBeVisible()
-    await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: /Administratrice Autre/ })).toBeVisible()
+    await expect(page.getByRole('banner').getByRole('button', { name: /Administratrice Autre/ })).toBeVisible()
     expect(await page.evaluate(() => (window as unknown as { __sawPrevious?: boolean }).__sawPrevious ?? false), 'the previous account data was never painted').toBe(false)
     await expect(page.getByText('MM-001')).toHaveCount(0)
   })
@@ -415,7 +415,7 @@ test.describe('errors keep the session', () => {
     await page.goto('/equipements')
     await expect(page.getByRole('alert').filter({ hasText: 'Votre compte n\'a pas accès aux équipements.' })).toBeVisible()
     await expect(page).toHaveURL(/\/equipements$/)
-    await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: ACCOUNT })).toBeVisible()
+    await expect(page.getByRole('banner').getByRole('button', { name: ACCOUNT })).toBeVisible()
     expect(refreshes()).toBe(1)
     expect(api.calls.revoke).toBe(0)
     expect(await sessionCookie(context)).toBeDefined()
@@ -435,7 +435,7 @@ test.describe('errors keep the session', () => {
     await expect(page.getByRole('alert')).toBeVisible({ timeout: 30_000 })
     expect(paths.slice(before).some((path) => path.startsWith('/connexion'))).toBe(false)
     expect(await sessionCookie(context)).toBeDefined()
-    await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: ACCOUNT })).toBeVisible()
+    await expect(page.getByRole('banner').getByRole('button', { name: ACCOUNT })).toBeVisible()
 
     api.readsUnreachable = false
     await page.getByRole('button', { name: 'Réessayer' }).first().click()
@@ -544,13 +544,9 @@ for (const theme of THEMES) {
         await signIn(page)
         await waitForCatalogState(page, 'nominal')
         api.failRevocations(1)
-        if (size.name === 'desktop') {
-          await openAccountMenu(page)
-          await page.getByRole('button', { name: 'Se déconnecter' }).first().click()
-        } else {
-          await page.getByRole('button', { name: 'Ouvrir le menu' }).click()
-          await page.getByRole('dialog').getByRole('button', { name: 'Se déconnecter' }).click()
-        }
+        // V3: the account panel behind the avatar, at every size.
+        await openAccountMenu(page)
+        await page.getByRole('button', { name: 'Se déconnecter' }).click()
         await expect(page.getByRole('alert').filter({ hasText: 'Impossible de confirmer la déconnexion. Réessayez.' })).toBeVisible()
         await page.evaluate(() => document.fonts.ready)
         await expectNoAxeViolations(page)

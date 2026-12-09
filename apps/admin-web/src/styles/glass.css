@@ -1,0 +1,121 @@
+/*
+ * Manager V3 primitives (#266, canvas « D · V3 Manager »): the glass surface, the card, the page head with its read
+ * line, the section sub-tabs, the segmented pill group and the skeleton. Pages compose these; feature stylesheets only
+ * place them. Values come from the boards; tokens from tokens.css (« V3 glass »).
+ */
+
+/* ---------- glass ---------- */
+.ag-glass {
+  background: var(--ag-glass);
+  border: 1px solid var(--ag-glass-border);
+  -webkit-backdrop-filter: var(--ag-glass-blur);
+  backdrop-filter: var(--ag-glass-blur);
+  box-shadow: var(--ag-glass-shadow);
+}
+.ag-card {
+  position: relative; min-width: 0;
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 24px; border-radius: 28px;
+  background: var(--ag-glass);
+  border: 1px solid var(--ag-glass-border);
+  -webkit-backdrop-filter: var(--ag-glass-blur);
+  backdrop-filter: var(--ag-glass-blur);
+  box-shadow: var(--ag-glass-shadow);
+}
+.ag-card--lead { padding: 26px 28px; min-height: 208px; justify-content: space-between; }
+.ag-card__title { font-size: 1.25rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; }
+.ag-card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.ag-card__note { margin-top: auto; font-size: 0.8125rem; color: var(--ag-text-2); }
+.ag-sep { height: 1px; background: var(--ag-glass-border); border: 0; margin: 0; }
+
+/* Severity lead card (high) and incomplete-read card: soft gradient, never colour alone (chip + mark + words). */
+.ag-card--sev-high {
+  background: var(--ag-lead-high); border-color: var(--ag-lead-high-border); color: var(--ag-lead-high-text);
+  --ag-text-2: var(--ag-lead-high-text-2);
+}
+.ag-card--sev-high .ag-chip { --bg: var(--ag-lead-high-chip-bg); --fg: var(--ag-lead-high-chip-fg); --ic: var(--ag-lead-high-chip-fg); }
+.ag-card--sev-high .ag-btn--secondary { background: transparent; color: var(--ag-lead-high-text); border-color: var(--ag-lead-high-cta-border); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+.ag-card--sev-high .ag-btn--primary { background: var(--ag-lead-high-pri-bg); color: var(--ag-lead-high-pri-fg); }
+.ag-card--warn { background: var(--ag-lead-warn); border-color: var(--ag-lead-warn-border); color: var(--ag-unknown-fg); --ag-text-2: var(--ag-unknown-fg); }
+.ag-card--warn .ag-btn--secondary { background: transparent; color: var(--ag-unknown-fg); border-color: var(--ag-unknown-fg); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+
+/* A secondary button inside a card is outlined, not glass on glass (board V3.2). */
+.ag-card .ag-btn--secondary { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; border-color: var(--ag-control-border); }
+
+/* ---------- page head ---------- */
+.ag-v3-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
+.ag-v3-head__title { font-size: 3rem; line-height: 1.04; font-weight: 500; letter-spacing: -0.04em; }
+.ag-v3-head__accent { color: var(--ag-text-3); }
+@media (max-width: 1100px) { .ag-v3-head__title { font-size: 2.25rem; } }
+.ag-v3-head__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.ag-v3-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
+.ag-v3-tools__end { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+/* Read line: a dot when the shown data are current, a rotated square when they are not (shape, not colour alone). */
+.ag-read { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8125rem; color: var(--ag-text-2); }
+.ag-read::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ag-ready-icon); flex: none; }
+.ag-read--stale::before { background: var(--ag-unknown-icon); border-radius: 1px; transform: rotate(45deg); }
+
+/* ---------- sub-tabs inside Parc and Activité ---------- */
+.ag-subnav {
+  display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 999px;
+  background: var(--ag-glass); border: 1px solid var(--ag-glass-border);
+  -webkit-backdrop-filter: var(--ag-glass-blur); backdrop-filter: var(--ag-glass-blur); box-shadow: var(--ag-glass-shadow);
+}
+.ag-subnav a {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 999px;
+  font-size: 0.875rem; font-weight: 500; color: var(--ag-text-2); text-decoration: none;
+  transition: background-color var(--ag-motion-fast) var(--ag-ease-out), color var(--ag-motion-fast) var(--ag-ease-out);
+}
+.ag-subnav a:hover { color: var(--ag-text); }
+.ag-subnav a[aria-current='page'] { background: var(--ag-surface-selected); color: var(--ag-text); font-weight: 600; }
+/* V3_390: one line of smaller tabs. A width too narrow for it (zoom) scrolls the bar itself, never clips a label. */
+@media (max-width: 560px) {
+  .ag-subnav { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .ag-subnav a { flex: none; padding: 0 10px; font-size: 0.8125rem; gap: 6px; }
+}
+
+/* Count badge of a pill or sub-tab: hidden from assistive technologies, the link's name carries it. */
+.ag-count {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center;
+  font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1;
+  background: var(--ag-anomaly-bg); color: var(--ag-anomaly-fg);
+}
+.ag-count--unknown { background: var(--ag-unknown-bg); color: var(--ag-unknown-fg); }
+.ag-count--blocked { background: var(--ag-blocked-bg); color: var(--ag-blocked-fg); }
+.ag-count--neutral { background: var(--ag-glass-ic); color: var(--ag-text-2); }
+/* An unavailable count is a neutral dot, never a red zero (§1.6). */
+.ag-count--dot { min-width: 8px; width: 8px; height: 8px; padding: 0; background: var(--ag-unknown-fg); }
+
+/* ---------- segmented pill group (Display panel, list toggles) ---------- */
+.ag-seg {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px;
+  border-radius: 999px; background: var(--ag-glass-ic); border: 1px solid var(--ag-glass-border);
+}
+.ag-seg__option { position: relative; display: block; }
+.ag-seg__option input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.ag-seg__option span {
+  min-height: 40px; padding: 0 10px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  border-radius: 999px; font-size: 0.875rem; font-weight: 500; color: var(--ag-text-2); white-space: nowrap;
+  transition: background-color var(--ag-motion-fast) var(--ag-ease-out), color var(--ag-motion-fast) var(--ag-ease-out);
+}
+.ag-seg__option input:checked + span { background: var(--ag-btn); color: var(--ag-btn-ink); font-weight: 600; }
+.ag-seg__option input:checked + span::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.ag-seg__option input:focus-visible + span { outline: 2px solid var(--ag-focus); outline-offset: 2px; }
+.ag-seg__option:hover input:not(:checked) + span { color: var(--ag-text); }
+
+/* ---------- skeleton: final shapes, a sheen band, never a zero ---------- */
+.ag-sk { display: block; position: relative; overflow: hidden; border-radius: 10px; background: var(--ag-glass-ic); }
+.ag-sk::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 34%; transform: skewX(-18deg);
+  background: linear-gradient(90deg, transparent, var(--ag-glass-border), transparent);
+  animation: ag-sheen var(--ag-motion-busy) linear infinite;
+}
+@keyframes ag-sheen { from { left: -40%; } to { left: 110%; } }
+
+@media (forced-colors: active) {
+  .ag-card, .ag-glass, .ag-subnav, .ag-seg { border-color: CanvasText; }
+  .ag-subnav a[aria-current='page'], .ag-seg__option input:checked + span { outline: 2px solid Highlight; outline-offset: -2px; }
+  .ag-sk { background: CanvasText; opacity: .25; }
+  .ag-sk::after { display: none; }
+}

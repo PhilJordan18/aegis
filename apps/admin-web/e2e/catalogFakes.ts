@@ -158,15 +158,15 @@ export async function waitForCatalogState(page: Page, mode: CatalogMode, { engli
     case 'long':
     case 'paged':
       await page.getByRole('heading', { level: 2, name: english ? /^(\d+) units$/ : /^(\d+) exemplaires$/ }).waitFor()
-      await page.locator('.ag-dossier__title').waitFor()
+      await page.locator('.ag-fleet-dossier__title').waitFor()
       break
     case 'staleDossier':
       await page.getByRole('heading', { level: 2, name: english ? /^(\d+) units$/ : /^(\d+) exemplaires$/ }).waitFor()
-      await page.locator('.ag-dossier__title').waitFor()
+      await page.locator('.ag-fleet-dossier__title').waitFor()
       await makeDossierStale(page, english)
       break
     case 'loading':
-      await page.locator('.ag-skel').first().waitFor()
+      await page.locator('.ag-sk').first().waitFor()
       break
     case 'empty':
       await page.getByText(english ? 'No units.' : 'Aucun exemplaire.').waitFor()

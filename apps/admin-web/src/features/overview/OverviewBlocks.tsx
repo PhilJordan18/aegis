@@ -1,13 +1,14 @@
 import type { ReactNode, RefObject } from 'react'
 import { Button } from '../../ui/Button'
 import { Link } from '../../app/Link'
-import { useI18n, type I18n } from '../../i18n/useI18n'
+import { useI18n } from '../../i18n/useI18n'
 import { StatusChip } from '../../ui/StatusChip'
 import { anomaliesHref, NO_FILTERS as NO_ANOMALY_FILTERS } from '../anomalies/anomalyLocation'
 import { anomalyTypeLabel, severityChip, statusChip } from '../anomalies/anomalyPresentation'
 import { ChipLabel } from '../anomalies/ChipLabel'
 import type { LabelIndex } from '../labels/labelIndex'
-import { AssetName, CellName } from '../labels/Labels'
+import { AssetName } from '../labels/Labels'
+import { assetName, cellPart, holderText } from './rowParts'
 import { assetLabelOf } from '../labels/labelText'
 import type { AnomalyView } from '../anomalies/contract'
 import type { LoanView, LockerOperationView, ReservationView, TransactionPage } from '../transactions/contract'
@@ -20,15 +21,30 @@ import { NARROW_QUERY, NARROW_ROW_LIMIT, ROW_LIMIT, IN_PROGRESS_OPERATION_STATUS
 interface BlockProps {
   readonly retrying: boolean
   readonly onRetry: () => void
+  /** Place in the page's arrival order (#266). */
+  readonly order: number
 }
 
 function Rows({ children }: { readonly children: ReactNode }) {
   return <ul className="ag-ov__body">{children}</ul>
 }
 
-function Row({ to, chips, main, meta, action }: { readonly to: string; readonly chips: ReactNode; readonly main: ReactNode; readonly meta: ReactNode; readonly action?: ReactNode }) {
+interface RowProps {
+  readonly to: string
+  readonly chips: ReactNode
+  readonly main: ReactNode
+  readonly meta: ReactNode
+  readonly action?: ReactNode
+  /** Classes of the row's motion: `ag-fold` once handled, `ag-signal-new` when it arrived while the page was open. */
+  readonly motion?: string
+  /** The row is leaving: it is folded away and out of the tab order. */
+  readonly leaving?: boolean
+}
+
+function Row({ to, chips, main, meta, action, motion, leaving = false }: RowProps) {
+  const className = [action === undefined ? 'ag-ov__line' : 'ag-ov__line ag-ov__item', motion].filter(Boolean).join(' ')
   return (
-    <li className={action === undefined ? undefined : 'ag-ov__item'}>
+    <li className={className} inert={leaving || undefined}>
       <Link className="ag-ov__row" to={to}>
         <span className="ag-ov__chips">{chips}</span>
         <span className="ag-ov__main">{main}</span>
@@ -61,26 +77,6 @@ function Foot({ to, label, shown, total }: { readonly to: string; readonly label
   )
 }
 
-/** The holder by name (§1.2); the identifier stays in the dossier's technical details. */
-function holderText(person: { readonly displayName: string } | null, { m }: I18n): string {
-  return person === null ? m.reservations.holderUnnamed : person.displayName
-}
-
-function assetName(asset: LoanView['asset']): ReactNode {
-  return (
-    <>
-      {asset.model.name} <span className="ag-ov__code">{asset.assetCode}</span>
-    </>
-  )
-}
-
-/** « Cellule A1 » from the label index; its abbreviated identifier while the index loads or does not name it. */
-function cellPart(compartmentId: string | null, labels: LabelIndex, { m }: I18n): ReactNode {
-  if (compartmentId === null) return m.anomalies.noCell
-  const label = labels.compartment(compartmentId)
-  return label.kind === 'known' ? m.overview.cellCode({ code: label.code }) : <CellName compartmentId={compartmentId} label={label} />
-}
-
 // ---------------------------------------------------------------- 1. anomalies
 
 interface AnomaliesBlockProps extends BlockProps {
@@ -89,39 +85,56 @@ interface AnomaliesBlockProps extends BlockProps {
   /** Opens the acknowledgement dialog in place (§2.3); the row stays a link to the dossier. */
   readonly onAcknowledge: (anomaly: AnomalyView) => void
   readonly headingRef: RefObject<HTMLHeadingElement | null>
+  /**
+   * The anomaly the server just confirmed as acknowledged, and its place in the rows: it folds away there (#266), even
+   * once the list read again no longer holds it.
+   */
+  readonly folding: { readonly anomaly: AnomalyView; readonly index: number } | null
+  /** Anomalies that arrived while the page was open: one glow each. */
+  readonly fresh: ReadonlySet<string>
 }
 
-export function AnomaliesBlock({ read, labels, retrying, onRetry, onAcknowledge, headingRef }: AnomaliesBlockProps) {
+export function AnomaliesBlock({ read, labels, retrying, onRetry, onAcknowledge, headingRef, folding, fresh, order }: AnomaliesBlockProps) {
   const i18n = useI18n()
   const { m } = i18n
   const t = m.overview
   const summary = read.kind === 'ready' ? read.value : null
   const limit = useRowLimit()
   const rows = summary === null ? [] : summary.rows.slice(0, limit)
+  const shown = folding === null || rows.some((row) => row.id === folding.anomaly.id) ? rows : [...rows.slice(0, folding.index), folding.anomaly, ...rows.slice(folding.index)]
   return (
     <OverviewModule
       title={t.anomalies}
       className="ag-ov__mod--anomalies"
       headingRef={headingRef}
-      primary
+      order={order}
       read={read}
       retrying={retrying}
       onRetry={onRetry}
       count={summary === null ? undefined : summary.total > 0 ? { text: t.anomaliesCount({ count: summary.total }) } : { text: t.noneAnomalies, none: true }}
       foot={summary === null ? undefined : <Foot to={anomaliesHref({ filters: { ...NO_ANOMALY_FILTERS, status: 'OPEN' }, page: 0, anomalyId: null })} label={summary.total > 0 ? t.viewAnomaliesCount({ count: summary.total }) : t.viewAnomalies} shown={rows.length} total={summary.total} />}
     >
-      {rows.length > 0 && (
+      {shown.length > 0 && (
         <Rows>
-          {rows.map((anomaly) => (
-            <AnomalyRow key={anomaly.id} anomaly={anomaly} labels={labels} onAcknowledge={onAcknowledge} />
-          ))}
+          {shown.map((anomaly) => {
+            const leaving = anomaly.id === folding?.anomaly.id
+            return <AnomalyRow key={anomaly.id} anomaly={anomaly} labels={labels} onAcknowledge={onAcknowledge} leaving={leaving} motion={leaving ? 'ag-fold' : fresh.has(anomaly.id) ? 'ag-signal-new' : undefined} />
+          })}
         </Rows>
       )}
     </OverviewModule>
   )
 }
 
-function AnomalyRow({ anomaly, labels, onAcknowledge }: { readonly anomaly: AnomalyView; readonly labels: LabelIndex; readonly onAcknowledge: (anomaly: AnomalyView) => void }) {
+interface AnomalyRowProps {
+  readonly anomaly: AnomalyView
+  readonly labels: LabelIndex
+  readonly onAcknowledge: (anomaly: AnomalyView) => void
+  readonly leaving: boolean
+  readonly motion: string | undefined
+}
+
+function AnomalyRow({ anomaly, labels, onAcknowledge, leaving, motion }: AnomalyRowProps) {
   const i18n = useI18n()
   const severity = severityChip(anomaly.severity, i18n)
   const status = statusChip(anomaly.status, i18n)
@@ -151,6 +164,8 @@ function AnomalyRow({ anomaly, labels, onAcknowledge }: { readonly anomaly: Anom
         </>
       }
       main={anomalyTypeLabel(anomaly, i18n)}
+      leaving={leaving}
+      motion={motion}
       action={
         // The server's status decides: only an open anomaly is acknowledged, and acknowledging never resolves it.
         anomaly.status === 'OPEN' ? (
@@ -179,7 +194,7 @@ function AnomalyRow({ anomaly, labels, onAcknowledge }: { readonly anomaly: Anom
 
 // -------------------------------------------------------------------- 2. loans
 
-export function LoansBlock({ read, retrying, onRetry }: BlockProps & { readonly read: BlockRead<LoanSummary> }) {
+export function LoansBlock({ read, retrying, onRetry, order }: BlockProps & { readonly read: BlockRead<LoanSummary> }) {
   const i18n = useI18n()
   const { m, locale } = i18n
   const t = m.overview
@@ -201,6 +216,7 @@ export function LoansBlock({ read, retrying, onRetry }: BlockProps & { readonly 
     <OverviewModule
       title={t.loans}
       className="ag-ov__mod--loans"
+      order={order}
       read={read}
       retrying={retrying}
       onRetry={onRetry}
@@ -261,7 +277,7 @@ function LateChip() {
 
 // ---------------------------------------------------------------- 4. operations
 
-export function OperationsBlock({ read, labels, retrying, onRetry }: BlockProps & { readonly read: BlockRead<OperationSummary>; readonly labels: LabelIndex }) {
+export function OperationsBlock({ read, labels, retrying, onRetry, order }: BlockProps & { readonly read: BlockRead<OperationSummary>; readonly labels: LabelIndex }) {
   const i18n = useI18n()
   const { m } = i18n
   const t = m.overview
@@ -281,6 +297,7 @@ export function OperationsBlock({ read, labels, retrying, onRetry }: BlockProps 
     <OverviewModule
       title={t.operations}
       className="ag-ov__mod--operations"
+      order={order}
       read={read}
       retrying={retrying}
       onRetry={onRetry}
@@ -335,7 +352,7 @@ function OperationRow({ operation, labels, expiresAt }: { readonly operation: Lo
 
 // -------------------------------------------------------------- 5. reservations
 
-export function ReservationsBlock({ read, retrying, onRetry }: BlockProps & { readonly read: BlockRead<TransactionPage<ReservationView>> }) {
+export function ReservationsBlock({ read, retrying, onRetry, order }: BlockProps & { readonly read: BlockRead<TransactionPage<ReservationView>> }) {
   const i18n = useI18n()
   const { m } = i18n
   const t = m.overview
@@ -348,6 +365,7 @@ export function ReservationsBlock({ read, retrying, onRetry }: BlockProps & { re
     <OverviewModule
       title={t.reservations}
       className="ag-ov__mod--reservations"
+      order={order}
       read={read}
       retrying={retrying}
       onRetry={onRetry}

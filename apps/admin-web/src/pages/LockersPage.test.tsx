@@ -50,6 +50,10 @@ function renderLockers(
 }
 
 const panel = () => screen.getByRole('region', { name: /AEGIS-DEMO-01/ }) as HTMLElement
+const cellList = () => within(panel()).getByRole('list', { name: 'Cellules du casier AEGIS-DEMO-01' })
+/** The text lines of one compartment card, in reading order. */
+const cellLines = (item: HTMLElement | undefined) => [...(item?.querySelectorAll('p') ?? [])].map((line) => plain(line.textContent))
+const signal = () => plain(panel().querySelector('.ag-lk-card__signal')?.textContent)
 const SECTION = /Casier de démonstration du laboratoire · AEGIS-DEMO-01/
 
 configure({ asyncUtilTimeout: 4000 })
@@ -70,7 +74,7 @@ describe('Casiers — nominal', () => {
     const { catalogGateway } = renderLockers(gateway)
 
     expect(await screen.findByRole('heading', { level: 2, name: SECTION })).toBeDefined()
-    expect(screen.getByRole('heading', { level: 1, name: 'Casiers' })).toBeDefined()
+    expect(screen.getByRole('heading', { level: 1, name: 'Parc casiers' })).toBeDefined()
     expect(document.title).toBe('Casiers — Aegis Manager')
     expect(gateway.getStatus).toHaveBeenCalledTimes(1)
     expect(gateway.getStatus.mock.calls[0]?.[0]).toBe('token-value')
@@ -83,31 +87,30 @@ describe('Casiers — nominal', () => {
     await screen.findByRole('heading', { level: 2, name: SECTION })
     const text = plain(panel().textContent)
     expect(text).toContain('En ligne')
-    expect(text).toMatch(/Dernier signal : 3 nov\. 2026, \d+ h \d\d [A-Z]+/)
-    expect(text).toMatch(/Évalué par le serveur à 3 nov\. 2026, \d+ h \d\d/)
-    expect(text).toContain("Horaire d'exploitation")
-    expect(text).toContain('Ouvert')
+    // The server's instant of the last signal: its time, then its date; never a duration against the device clock.
+    expect(signal()).toMatch(/^\d+ h \d\d [A-Z]+dernier signal3 nov\. 2026/)
+    expect(plain(screen.getByRole('main').querySelector('.ag-lk-pagefoot')?.textContent)).toMatch(/Évalué par le serveur à 3 nov\. 2026, \d+ h \d\d/)
     // 22:00Z is 17 h in Toronto in November, whatever the device zone.
-    expect(text).toContain('Fermeture3 nov. 2026, 17 h 00 HNE')
+    expect(text).toContain('Horaire : ouvert jusqu’à 3 nov. 2026, 17 h 00 HNE')
     expect(text).toContain('Fuseau du casier : America/Toronto')
-    expect(text).not.toContain('Prochaine ouverture')
+    expect(text).not.toContain('prochaine ouverture')
   })
 
   it('lists each compartment with enabled, link, reader, door, lock and last observation', async () => {
     renderLockers(fakeLockerGateway({ [DEMO_LOCKER_ID]: [ok(lockerStatus())] }))
     await screen.findByRole('heading', { level: 2, name: SECTION })
-    const table = within(panel()).getByRole('table', { name: 'Cellules du casier AEGIS-DEMO-01' })
-    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
-      'Cellule', 'Activée', 'Liaison', 'Lecteur RFID', 'Porte', 'Serrure', 'Équipement attendu', 'Dernière observation',
-    ])
-    const rows = within(table).getAllByRole('row').slice(1)
-    expect(rows).toHaveLength(2)
-    expect(within(rows[0] as HTMLElement).getByRole('rowheader').textContent).toBe('A1')
-    const cells = within(rows[0] as HTMLElement).getAllByRole('cell').map((cell) => plain(cell.textContent))
-    expect(cells.slice(0, 5)).toEqual(['ActivéeOui', 'LiaisonConnectée', 'Lecteur RFIDEn bon état', 'PorteFermée', 'SerrureVerrouillée'])
-    await waitFor(() => expect(plain(within(rows[0] as HTMLElement).getAllByRole('cell')[5]?.textContent)).toBe('Équipement attenduPlacement non lu'))
-    expect(cells[6]).toMatch(/^Dernière observation3 nov\. 2026, \d+ h \d\d/)
-    expect(panel().textContent).toContain('2 cellules')
+    const items = within(cellList()).getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(items[0]?.querySelector('.ag-lk-cell__code')?.textContent).toBe('A1')
+    // Code and link, door, lock, expected unit and reader, enabled; the link and the expected unit keep their names for
+    // assistive technologies.
+    await waitFor(() =>
+      expect(cellLines(items[0])).toEqual([
+        'A1Liaison Connectée', 'Porte fermée', 'Verrouillée', 'Équipement attendu Placement non lu · lecteur RFID en service', 'cellule activée',
+      ]),
+    )
+    // Both compartments were observed at the same instant: it is written once, beside the count.
+    expect(plain(panel().querySelector('.ag-lk-card__cellshead')?.textContent)).toMatch(/^2 cellules.*observée à 3 nov\. 2026, \d+ h \d\d/)
   })
 
   it('shows the unit each cell holds today, from the placement of /admin/lockers, as « Équipement attendu »', async () => {
@@ -119,10 +122,9 @@ describe('Casiers — nominal', () => {
     const custodyGateway = fakeCustodyGateway({ listLockers: async () => custodyOk({ items: [locker], page: 0, size: 100, totalItems: 1, totalPages: 1 }) })
     renderLockers(fakeLockerGateway({ [DEMO_LOCKER_ID]: [ok(lockerStatus())] }), { custodyGateway })
     await screen.findByRole('heading', { level: 2, name: SECTION })
-    const table = within(panel()).getByRole('table', { name: 'Cellules du casier AEGIS-DEMO-01' })
-    const rows = within(table).getAllByRole('row').slice(1)
-    await waitFor(() => expect(plain(within(rows[0] as HTMLElement).getAllByRole('cell')[5]?.textContent)).toBe('Équipement attenduMM-001'))
-    expect(plain(within(rows[1] as HTMLElement).getAllByRole('cell')[5]?.textContent)).toBe('Équipement attenduAucun équipement placé')
+    const items = within(cellList()).getAllByRole('listitem')
+    await waitFor(() => expect(cellLines(items[0])[3]).toBe('Équipement attendu MM-001 · lecteur RFID en service'))
+    expect(cellLines(items[1])[3]).toBe('Équipement attendu Aucun équipement placé · lecteur RFID en service')
     expect(custodyGateway.listLockers).toHaveBeenCalledTimes(1)
   })
 
@@ -130,7 +132,7 @@ describe('Casiers — nominal', () => {
     renderLockers(fakeLockerGateway({ [DEMO_LOCKER_ID]: [ok(lockerStatus({ compartments: [] }))] }))
     await screen.findByRole('heading', { level: 2, name: SECTION })
     expect(screen.getByText('Aucune cellule déclarée pour ce casier.')).toBeDefined()
-    expect(within(panel()).queryByRole('table')).toBeNull()
+    expect(within(panel()).queryByRole('list', { name: /Cellules du casier/ })).toBeNull()
   })
 
   it('sends no command: its only action opens the schedule editor, and the gateway is only asked to read', async () => {
@@ -138,7 +140,13 @@ describe('Casiers — nominal', () => {
     renderLockers(gateway)
     await screen.findByRole('heading', { level: 2, name: SECTION })
     const main = screen.getByRole('main')
-    expect(within(main).getAllByRole('button').map((button) => button.textContent)).toEqual(['Aide', 'Actualiser', 'Modifier l’horaire'])
+    expect(within(main).getAllByRole('button').map((button) => button.textContent)).toEqual(['Actualiser', 'Modifier l’horaire'])
+    // The page help moved to the bar; it still opens the page's help panel.
+    const help = screen.getByRole('button', { name: 'Aide' })
+    expect(help.getAttribute('aria-expanded')).toBe('false')
+    await userEvent.setup().click(help)
+    expect(help.getAttribute('aria-expanded')).toBe('true')
+    expect(document.getElementById(help.getAttribute('aria-controls') ?? '')).not.toBeNull()
     expect(main.querySelectorAll('input, select, textarea, form, [contenteditable], [role="switch"], [role="checkbox"]')).toHaveLength(0)
     expect(within(main).queryByText(/ouvrir|forcer|déverrouiller|débloquer|enregistrer/i)).toBeNull()
     expect(Object.keys(gateway)).toEqual(['getStatus'])
@@ -150,13 +158,13 @@ describe('Casiers — nominal', () => {
     await screen.findByRole('heading', { level: 2, name: /AEGIS-DEMO-01/ })
     const text = plain(document.body.textContent)
     expect(document.title).toBe('Lockers — Aegis Manager')
+    expect(screen.getByRole('heading', { level: 1, name: 'Fleet lockers' })).toBeDefined()
     expect(text).toContain('Online')
-    expect(text).toMatch(/Last seen: Nov 3, 2026, \d+:\d\d [ap]\.m\. [A-Z]+/)
-    expect(text).toContain('Operating hours')
+    expect(signal()).toMatch(/^\d+:\d\d [ap]\.m\. [A-Z]+last signalNov 3, 2026/)
+    expect(text).toContain('Schedule: open until Nov 3, 2026, 5:00 p.m. EST')
     expect(text).toContain('Locker time zone: America/Toronto')
-    expect(text).toMatch(/Closes\s*Nov 3, 2026, 5:00 p\.m\. EST/)
-    expect(text).toContain('RFID reader')
-    expect(text).not.toMatch(/En ligne|Dernier signal|Horaire|Cellule|Last signal/)
+    expect(text).toContain('RFID reader working')
+    expect(text).not.toMatch(/En ligne|Dernier signal|dernier signal|Horaire|Cellule|Last signal/)
   })
 })
 
@@ -216,15 +224,16 @@ describe('Casiers — states of the connection', () => {
     const text = plain(panel().textContent)
     expect(text).toContain('Hors ligne')
     expect(text).toContain("Le casier n'envoie plus de signal valide.")
-    expect(text).toMatch(/Dernier signal : 3 nov\. 2026, \d+ h 32/)
+    expect(signal()).toMatch(/^\d+ h 32 [A-Z]+dernier signal3 nov\. 2026$/)
     expect(text).not.toContain('En ligne')
     // The server's values stay visible, exactly...
-    for (const value of ['Connectée', 'En bon état', 'Fermée', 'Verrouillée']) expect(text).toContain(value)
+    for (const value of ['Connectée', 'lecteur RFID en service', 'Porte fermée', 'Verrouillée']) expect(text).toContain(value)
     // ...under a note that says they are a memory, and without any chip that would present them as health or fault.
-    expect(text).toContain("Dernier état connu, à la dernière observation : le casier n'est pas en ligne, ces valeurs ne sont pas l'état actuel.")
-    const table = within(panel()).getByRole('table')
-    expect(table.querySelectorAll('.ag-chip')).toHaveLength(0)
-    expect(table.getAttribute('aria-describedby')).toBe(panel().querySelector('.ag-lk__lastknown')?.id)
+    expect(text).toContain('dernier état connu, pas l’état actuel')
+    const list = cellList()
+    expect(list.querySelectorAll('.ag-chip')).toHaveLength(0)
+    expect(list.querySelectorAll('.ag-lk-cell--stale')).toHaveLength(2)
+    expect(list.getAttribute('aria-describedby')).toBe(panel().querySelector('.ag-lk__lastknown')?.id)
   })
 
   it('OFFLINE with a faulted or open cell: still the last known value, neutral, and the value is not hidden', async () => {
@@ -234,10 +243,10 @@ describe('Casiers — states of the connection', () => {
     })
     renderLockers(fakeLockerGateway({ [DEMO_LOCKER_ID]: [ok(status)] }))
     await screen.findByRole('heading', { level: 2, name: SECTION })
-    const table = within(panel()).getByRole('table')
-    expect(table.querySelectorAll('.ag-chip')).toHaveLength(0)
-    expect(plain(table.textContent)).toContain('En défaut')
-    expect(plain(table.textContent)).toContain('Ouverte')
+    const list = cellList()
+    expect(list.querySelectorAll('.ag-chip')).toHaveLength(0)
+    expect(plain(list.textContent)).toContain('lecteur RFID en défaut')
+    expect(plain(list.textContent)).toContain('Porte ouverte')
   })
 
   it('ONLINE: no last-known note, and an exception keeps its chip', async () => {
@@ -245,7 +254,8 @@ describe('Casiers — states of the connection', () => {
     renderLockers(fakeLockerGateway({ [DEMO_LOCKER_ID]: [ok(status)] }))
     await screen.findByRole('heading', { level: 2, name: SECTION })
     expect(panel().querySelector('.ag-lk__lastknown')).toBeNull()
-    expect(within(panel()).getByRole('table').querySelectorAll('.ag-chip')).toHaveLength(1)
+    expect(cellList().querySelectorAll('.ag-chip')).toHaveLength(1)
+    expect(cellList().querySelectorAll('.ag-lk-cell--stale')).toHaveLength(0)
   })
 
   it('UNKNOWN (never seen): says no signal was ever received, and shows no compartment as healthy', async () => {
@@ -256,10 +266,11 @@ describe('Casiers — states of the connection', () => {
     expect(text).toContain('Aucun signal reçu')
     expect(text).toContain("Aucun signal valide n'a encore été reçu")
     expect(text).toContain('Aucune observation')
-    expect(text).not.toMatch(/En ligne|Connectée|En bon état|Fermée|Verrouillée/)
+    expect(text).not.toMatch(/En ligne|Connectée|en service|Porte fermée|Verrouillée/)
     // Nothing was ever observed, so there is no last known state to describe: the cells keep their own unknown chips.
-    expect(text).not.toContain('Dernier état connu')
-    expect(within(panel()).getByRole('table').querySelectorAll('.ag-chip').length).toBeGreaterThan(0)
+    expect(text).not.toContain('dernier état connu')
+    expect(panel().querySelector('.ag-lk__lastknown')).toBeNull()
+    expect(cellList().querySelectorAll('.ag-chip').length).toBeGreaterThan(0)
   })
 
   it('never derives ONLINE from the timestamps: the status field is the only authority', async () => {
@@ -286,8 +297,9 @@ describe('Casiers — states of the connection', () => {
     expect(text).not.toContain('En ligne')
     expect(text).toContain('État indisponible')
     expect(text).toContain('Une valeur envoyée par le serveur')
+    expect(text).toContain('Porte : état indisponible')
     // The other compartment still reads normally.
-    expect(text).toContain('Fermée')
+    expect(cellLines(within(cellList()).getAllByRole('listitem')[1])[1]).toBe('Porte fermée')
   })
 
   it('open door and unlocked lock are shown as facts, with their own text', async () => {
@@ -295,10 +307,10 @@ describe('Casiers — states of the connection', () => {
     renderLockers(fakeLockerGateway({ [DEMO_LOCKER_ID]: [ok(status)] }))
     await screen.findByRole('heading', { level: 2, name: SECTION })
     const text = plain(panel().textContent)
-    expect(text).toContain('Ouverte')
+    expect(text).toContain('Porte ouverte')
     expect(text).toContain('Déverrouillée')
-    expect(text).toContain('En défaut')
-    expect(text).toContain('ActivéeNon')
+    expect(text).toContain('lecteur RFID en défaut')
+    expect(text).toContain('cellule désactivée')
   })
 })
 
@@ -308,9 +320,8 @@ describe('Casiers — operating window', () => {
     renderLockers(fakeLockerGateway({ [DEMO_LOCKER_ID]: [ok(status)] }))
     await screen.findByRole('heading', { level: 2, name: SECTION })
     const text = plain(panel().textContent)
-    expect(text).toContain('Fermé')
-    expect(text).toContain('Prochaine ouverture4 nov. 2026, 08 h 00 HNE')
-    expect(text).not.toContain('Fermeture')
+    expect(text).toContain('Horaire : fermé, prochaine ouverture 4 nov. 2026, 08 h 00 HNE')
+    expect(text).not.toContain('ouvert jusqu')
   })
 
   it('no schedule: « Aucun horaire d\'ouverture », and no invented instant or zone', async () => {
@@ -319,7 +330,7 @@ describe('Casiers — operating window', () => {
     await screen.findByRole('heading', { level: 2, name: SECTION })
     const text = plain(panel().textContent)
     expect(text).toContain("Aucun horaire d'ouverture")
-    expect(text).not.toMatch(/Fermeture|Prochaine ouverture|Fuseau du casier|Ouvert\b/)
+    expect(text).not.toMatch(/Horaire :|prochaine ouverture|Fuseau du casier|ouvert jusqu/)
   })
 })
 
@@ -329,10 +340,10 @@ describe('Casiers — loading and failures', () => {
     const gate = new Promise<void>((resolve) => (release = resolve))
     renderLockers(fakeLockerGateway({ [DEMO_LOCKER_ID]: [async () => (await gate, ok(lockerStatus()))] }))
     await waitFor(() => expect(screen.getAllByRole('status').map((status) => status.textContent)).toContain('Chargement du statut du casier…'))
-    expect(document.querySelector('.ag-skel__bar')).not.toBeNull()
+    expect(document.querySelector('.ag-lk-sk .ag-sk')).not.toBeNull()
     act(() => release())
     await waitFor(() => expect(screen.getAllByRole('status').map((status) => plain(status.textContent))).toContain('Casier AEGIS-DEMO-01 : En ligne.'))
-    expect(document.querySelector('.ag-skel__bar')).toBeNull()
+    expect(document.querySelector('.ag-lk-sk')).toBeNull()
   })
 
   it('404: says the locker is not found and offers no retry', async () => {
@@ -413,7 +424,7 @@ describe('Casiers — focus never falls to the body', () => {
       const notice = await within(panel()).findByRole('alert')
       gateway.getStatus.mockResolvedValueOnce(failure(status, code))
       await userEvent.setup().click(within(notice).getByRole('button', { name: 'Réessayer' }))
-      await waitFor(() => expect(screen.queryByRole('table')).toBeNull())
+      await waitFor(() => expect(screen.queryByRole('list', { name: /Cellules du casier/ })).toBeNull())
       expect(screen.getByRole('alert')).toBeDefined()
       expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Statut du casier' }))
       unmount()
@@ -456,9 +467,9 @@ describe('Casiers — stale data and refresh', () => {
     const notice = await within(panel()).findByRole('alert')
     expect(notice.textContent).toContain('Données non actualisées.')
     expect(plain(notice.textContent)).toMatch(/évaluées à .*\d/)
-    // The last good state stays on screen, with its table; nothing is blanked.
+    // The last good state stays on screen, with its compartments; nothing is blanked.
     expect(screen.getByRole('heading', { level: 2, name: SECTION })).toBeDefined()
-    expect(within(panel()).getByRole('table')).toBeDefined()
+    expect(within(cellList()).getAllByRole('listitem')).toHaveLength(2)
     expect(plain(panel().textContent)).toContain('En ligne')
 
     gateway.getStatus.mockResolvedValueOnce(ok(lockerStatus({ connectionStatus: 'OFFLINE' })))
@@ -474,7 +485,7 @@ describe('Casiers — stale data and refresh', () => {
     gateway.getStatus.mockResolvedValue(failure(404, 'RESOURCE_NOT_FOUND'))
     await refresh(queryClient)
     expect((await screen.findByRole('alert')).textContent).toContain('Casier introuvable.')
-    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('list', { name: /Cellules du casier/ })).toBeNull()
   })
 
   it('announces the connection state once and again only when it changes', async () => {

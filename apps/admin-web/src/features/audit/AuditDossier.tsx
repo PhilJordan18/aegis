@@ -1,4 +1,4 @@
-import { useId, type Ref } from 'react'
+import { useId, type CSSProperties, type Ref } from 'react'
 import { Link } from '../../app/Link'
 import { transactionHref } from '../transactions/transactionHref'
 import { useI18n } from '../../i18n/useI18n'
@@ -9,6 +9,7 @@ import { actorView, eventLabel, fullTimeOf, resultChip, stateLabel } from './aud
 import { SubjectName } from './SubjectName'
 import { TechnicalDetails, type TechnicalRow } from '../labels/TechnicalDetails'
 import { useLabelIndex } from '../labels/useLabelIndex'
+import { useRecompose } from '../display/useRecompose'
 import { failureReasonLabel } from '../transactions/failureReason'
 import { auditHref, type AuditFilters } from './auditFilters'
 import type { AuditEventView } from './contract'
@@ -33,14 +34,15 @@ export function AuditDossier({ event, filters, focusRef }: AuditDossierProps) {
   const t = m.audit
   const titleId = useId()
   const labels = useLabelIndex()
+  const card = useRecompose<HTMLElement>()
 
   if (event === undefined) {
     return (
-      <section className="ag-panel ag-dossier" aria-label={t.selectedOverline} aria-busy="true">
+      <section ref={card} className="ag-card ag-act-card ag-dossier" aria-label={t.selectedOverline} aria-busy="true">
         <div className="ag-dossier__skel" aria-hidden="true">
-          <span className="ag-skel__bar ag-skel__bar--title" />
-          <span className="ag-skel__bar ag-skel__bar--block" />
-          <span className="ag-skel__bar ag-skel__bar--facts" />
+          <span className="ag-sk ag-act-sk ag-act-sk--title" />
+          <span className="ag-sk ag-act-sk ag-act-sk--block" />
+          <span className="ag-sk ag-act-sk ag-act-sk--facts" />
         </div>
       </section>
     )
@@ -59,8 +61,8 @@ export function AuditDossier({ event, filters, focusRef }: AuditDossierProps) {
   const transition = event.fromState !== null && event.toState !== null ? { from: event.fromState, to: event.toState } : null
 
   return (
-    <section className="ag-panel ag-dossier" aria-labelledby={titleId}>
-      <div className="ag-dossier__scroll" tabIndex={0} role="group" aria-labelledby={titleId} ref={focusRef}>
+    <section ref={card} className="ag-card ag-act-card ag-dossier" aria-labelledby={titleId}>
+      <div className="ag-dossier__scroll ag-arrive" style={{ '--ag-i': 1 } as CSSProperties} tabIndex={0} role="group" aria-labelledby={titleId} ref={focusRef}>
         <p className="ag-overline">{t.selectedOverline}</p>
         <h2 className="ag-dossier__title" id={titleId}>
           {eventLabel(event.eventType, i18n)}
@@ -220,6 +222,7 @@ export function AuditDossier({ event, filters, focusRef }: AuditDossierProps) {
         </section>
 
         <TechnicalDetails rows={technical} />
+        <p className="ag-act-note">{t.immutable}</p>
       </div>
     </section>
   )

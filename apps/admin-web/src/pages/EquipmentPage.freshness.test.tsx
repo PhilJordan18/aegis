@@ -44,7 +44,7 @@ function renderEquipment(gateway: ReturnType<typeof server>['gateway']) {
   return renderWithProviders(<App />, { gateway: authGateway, catalogGateway: gateway, session, queryClient })
 }
 
-const row = () => plain((document.querySelector('.ag-list__items') as HTMLElement).textContent)
+const row = () => plain((document.querySelector('.ag-fleet__grid') as HTMLElement).textContent)
 const dossierFacts = () => plain(document.querySelector('.ag-dossier')?.textContent)
 const tabBack = () => document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
 /** Time passes for the cache (its staleness reads `Date.now()`); the timers of the page stay real. */

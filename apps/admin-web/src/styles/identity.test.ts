@@ -3,9 +3,10 @@ import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Identity v3 (issue #79): the entry screens and the shell carry no hub, cells, lit cell, orbit,
- * glass or blue-to-indigo gradient. Production sources only; the design-review preview is
- * restyled but never part of this contract.
+ * Identity of the production sources. #79 removed the hub, cells, lit cell, orbit, glass and the blue-to-indigo
+ * gradient; Manager V3 (#266, docs/design/identite/reference.md) brings back a steel-blue glass under a
+ * strict contract: one blur per layer kind, taken from a token, and gradients only in the files that own them.
+ * The hub wording, the orbit, the lit cell and indigo stay out. The design-review preview is never part of this.
  */
 const SRC = resolve(process.cwd(), 'src')
 
@@ -66,15 +67,19 @@ describe('identity v3 in production sources', () => {
   })
 
   it.each([
-    ['backdrop blur (glass)', /backdrop-filter/],
-    ['glass, atmosphere or cell class or token', /ag-(glass|atmos|cells?|decor)\b|--ag-(glass|atmos|cell)/],
+    ['atmosphere, decor or cell class or token', /ag-(atmos|cells?|decor)\b|--ag-(atmos|cell)/],
     ['indigo', /indigo/i],
     ['the former blue and indigo ramp values', /#(4B3BD9|6153F5|3B2DB0|1F4FE6|3366FF|8177FF|A9A2FF)/i],
-    ['a gradient on a surface or a button', /(linear|conic)-gradient/],
     ['orbit or lit cell wording', /\b(orbit|lit-cell|is-lit)\b/i],
   ])('has no %s', (_label, pattern) => {
     const hits = files.filter((file) => pattern.test(production(file)))
     expect(hits).toEqual([])
+  })
+
+  it('blurs only with the glass and scrim tokens, or turns it off', () => {
+    const values = files.flatMap((file) => [...production(file).matchAll(/backdrop-filter:\s*([^;}]+)/g)].map((match) => `${relative(file)}: ${(match[1] as string).trim()}`))
+    expect(values.length).toBeGreaterThan(0)
+    expect(values.filter((value) => !/: (var\(--ag-glass-blur(-pop)?\)|var\(--ag-scrim-blur\)|none)$/.test(value))).toEqual([])
   })
 
   it('has no hub wording outside the public landing', () => {
@@ -88,17 +93,24 @@ describe('identity v3 in production sources', () => {
     for (const catalog of CATALOG_FILES) expect(readFileSync(join(SRC, catalog), 'utf8')).toMatch(LANDING_GROUP)
   })
 
-  it('allows exactly one gradient rule besides the halo: the four-layer scroll shadow of the dossier', () => {
+  it('keeps every gradient in the files that own one', () => {
+    const owners = (kind: string) =>
+      files
+        .filter((file) => new RegExp(`${kind}-gradient`).test(production(file)))
+        .map(relative)
+        .sort()
+    // Linear: the glass and lead tokens, the glass hairline, the button sheen and busy line, the sign-in field icon
+    // tint. The scroll shadow of the Équipements dossier (review R3) is matched layer by layer and set aside above.
+    expect(owners('linear')).toEqual(['features/auth/sign-in.css', 'styles/glass.css', 'styles/tokens.css', 'ui/button.css'])
+    // Radial: the ambient glows and the heading halo, and the public landing's own staging.
+    expect(owners('radial')).toEqual(['pages/landing.css', 'styles/motion.css'])
+    expect(owners('conic')).toEqual([])
+  })
+
+  it('keeps the dossier scroll shadow as its four layers', () => {
     const css = readFileSync(join(SRC, SCROLL_SHADOW_FILE), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
     const rule = css.match(/\.ag-dossier__scroll\s*\{[^}]*\}/)?.[0] ?? ''
     for (const layer of SCROLL_SHADOW_LAYERS) expect(rule, layer).toContain(layer)
     expect(rule.match(/linear-gradient/g)).toHaveLength(4)
-    const linear = files.filter((file) => /linear-gradient/.test(readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')))
-    expect(linear.map((file) => file.slice(SRC.length + 1))).toEqual([SCROLL_SHADOW_FILE])
-  })
-
-  it('allows the one localized halo, a radial gradient, only on the promise surfaces', () => {
-    const radial = files.filter((file) => /radial-gradient/.test(readFileSync(file, 'utf8')))
-    expect(radial.map((file) => file.slice(SRC.length + 1)).sort()).toEqual(['features/auth/sign-in.css', 'pages/landing.css'])
   })
 })

@@ -226,7 +226,8 @@ test.describe('labels: the « Identifiant seulement » fallback on a narrow scre
       await expectNoHorizontalScroll(page)
       if (grid === '.ag-an-filters__grid') {
         // §8.6 (third QA review): below 560 px the severity chip reads « Moyenne », its full label stays for assistive technology.
-        const chip = page.locator('.ag-list .ag-chip').first()
+        // V3 reads the status chip first, then the severity chip.
+        const chip = page.locator('.ag-list .ag-chip').filter({ has: page.locator('.ag-chiplabel__short') }).first()
         await expect(chip.locator('.ag-chiplabel__short')).toBeVisible()
         await expect(chip.locator('.ag-chiplabel__short')).toHaveAttribute('aria-hidden', 'true')
         await expect(chip.locator('.ag-chiplabel__full')).toHaveText(/^Gravité /)

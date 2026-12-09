@@ -190,6 +190,31 @@ describe('Anomalies — acknowledgement outcomes', () => {
     expect(screen.getByRole('group', { name: 'Équipement attendu non observé' })).toBeDefined()
   })
 
+  it('folds the row under « Ouvertes » once the server confirmed, until the refreshed list drops it (#266)', async () => {
+    const user = userEvent.setup()
+    const releaseList: (() => void)[] = []
+    let release: ((value: Awaited<ReturnType<AnomalyGateway['acknowledge']>>) => void) | undefined
+    const { gateway, state } = scriptedServer(OPEN, { acknowledge: () => new Promise((resolve) => (release = resolve)) })
+    renderAnomalies(gateway)
+    const { dialog, note } = await openDialog(user)
+    await user.type(note, 'Inspection planifiée.')
+    await user.click(within(dialog).getByRole('button', { name: 'Reconnaître l’anomalie' }))
+    const row = () => document.querySelector('.ag-list__items > li') as HTMLElement | null
+    // No fold before the server answers.
+    expect(row()?.classList.contains('ag-fold')).toBe(false)
+
+    const listAnswer = gateway.listAnomalies.getMockImplementation()
+    gateway.listAnomalies.mockImplementation((...args) => new Promise((resolve) => void releaseList.push(() => void listAnswer?.(...args).then(resolve))))
+    state.current = ACKNOWLEDGED
+    release?.(ok(ACKNOWLEDGED))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    // Confirmed, the list's refresh still running: the row folds and leaves the tab order.
+    await waitFor(() => expect(row()?.classList.contains('ag-fold')).toBe(true))
+    expect(row()?.hasAttribute('inert')).toBe(true)
+    for (const answer of releaseList) answer()
+    await waitFor(() => expect(row()).toBeNull())
+  })
+
   it('disables a second submit while the request runs, and ignores Escape and the close button', async () => {
     const user = userEvent.setup()
     let release: (value: ReturnType<typeof ok<typeof ACKNOWLEDGED>>) => void = () => undefined

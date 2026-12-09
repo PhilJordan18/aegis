@@ -1,14 +1,18 @@
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
 import { Link } from '../app/Link'
 import { buttonClass, type ButtonLook as Look } from './buttonClass'
-import { Spinner } from './Icon'
 import './button.css'
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> &
   Look & {
     readonly ref?: Ref<HTMLButtonElement>
-    /** Busy: a trailing spinner (the slot of an arrow) and `aria-disabled`, focus kept, clicks ignored by the caller (handoff §6). */
+    /**
+     * Busy: a sheen and a bottom line over the readable label, `aria-disabled` and `aria-busy`, focus kept. A click
+     * while busy is swallowed here, so no caller can send a second request (#266).
+     */
     readonly busy?: boolean
+    /** Outcome written by the caller in the label: confirmed or refused (board « Boutons et mouvement »). */
+    readonly outcome?: 'ok' | 'ko'
     /** Inert but focusable (`aria-disabled`), styled as disabled; the caller ignores activation. */
     readonly inert?: boolean
     /**
@@ -26,9 +30,11 @@ export function Button({
   busy = false,
   inert = false,
   previewInert = false,
+  outcome,
   className,
   children,
   type = 'button',
+  onClick,
   ...rest
 }: ButtonProps) {
   const unavailable = busy || inert || previewInert
@@ -37,10 +43,21 @@ export function Button({
       {...rest}
       type={type}
       aria-disabled={unavailable || undefined}
-      className={buttonClass({ variant, size, block }, [busy && 'is-busy', inert && 'is-inert', className].filter(Boolean).join(' '))}
+      aria-busy={busy || undefined}
+      onClick={
+        busy
+          ? (event) => {
+              // A submit button would still submit its form: stop it as well.
+              event.preventDefault()
+            }
+          : onClick
+      }
+      className={buttonClass(
+        { variant, size, block },
+        [busy && 'is-busy', inert && 'is-inert', outcome === 'ok' && 'is-ok', outcome === 'ko' && 'is-ko', className].filter(Boolean).join(' '),
+      )}
     >
       {children}
-      {busy && <Spinner />}
     </button>
   )
 }

@@ -1,6 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
-import { PageHeading } from '../app/PageHeading'
 import { useLocation, useRouter } from '../app/router'
 import { pathOf } from '../app/routes'
 import { ManagerShell } from '../app/shell/ManagerShell'
@@ -19,14 +18,14 @@ import { useAuditTimeline } from '../features/audit/useAuditTimeline'
 import { LAB_TIME_ZONE } from '../features/catalog/assetPresentation'
 import { refreshLabelIndex, useLabelIndex } from '../features/labels/useLabelIndex'
 import { LabelIndexNotice } from '../features/labels/LabelIndexNotice'
-import { HelpButton, HelpPanel } from '../features/pageTools/PageHelp'
+import { HelpPanel } from '../features/pageTools/PageHelp'
 import { RefreshControl } from '../features/pageTools/RefreshControl'
 import { usePageHelp } from '../features/pageTools/usePageHelp'
+import { ActivityHead } from '../features/transactions/ActivityHead'
 import { useI18n } from '../i18n/useI18n'
-import { Icon } from '../ui/Icon'
 import '../app/page.css'
 import '../features/catalog/equipment.css'
-import { useRecordsLayout } from '../features/pageTools/useRecordsLayout'
+import { useActivityLayout } from '../features/transactions/useActivityLayout'
 import '../features/audit/audit.css'
 
 const LIST_TITLE_ID = 'audit-liste'
@@ -44,8 +43,8 @@ function isStackedLayout(): boolean {
  */
 export function AuditPage({ sessionProfile }: { readonly sessionProfile: UserProfile }) {
   const i18n = useI18n()
-  // Design §8.3: card rows beside the dossier from 1024 px, the table beside a 480 px dossier from 1280 px.
-  const layout = useRecordsLayout()
+  // #266 decision: glass table beside a narrower dossier from 1024 px (full columns from 1280 px); cards below.
+  const layout = useActivityLayout()
   const { m } = i18n
   const t = m.audit
   const router = useRouter()
@@ -177,43 +176,34 @@ export function AuditPage({ sessionProfile }: { readonly sessionProfile: UserPro
   const readAt = firstPage?.readAt ?? null
 
   return (
-    <ManagerShell currentPath={pathOf('audit')} profile={profile} onSignOut={signOut}>
-      <main id="contenu" className="ag-page" tabIndex={-1}>
-        <header className="ag-page__head">
-          <div className="ag-page__titles ag-au-titles">
-            <PageHeading className="ag-page__title">{m.shell.sections.audit}</PageHeading>
-            <p className="ag-au-lead">{t.lead}</p>
-            <p className="ag-au-immutable">
-              <span className="ag-readonly">
-                <Icon name="lock" />
-                {t.immutable}
-              </span>
-            </p>
-          </div>
-          <div className="ag-page__actions">
-            <HelpButton help={help} />
-            {!loading && <RefreshControl onRefresh={restartWalk} readAt={readAt} busy={restarting} announceSuccess={false} />}
-          </div>
-        </header>
+    <ManagerShell currentPath={pathOf('audit')} profile={profile} onSignOut={signOut} help={help}>
+      <main id="contenu" className="ag-page ag-act" tabIndex={-1}>
+        <ActivityHead
+          section="audit"
+          actions={loading ? undefined : <RefreshControl onRefresh={restartWalk} readAt={readAt} busy={restarting} announceSuccess={false} />}
+          help={
+            <HelpPanel help={help}>
+              <p>{t.lead}</p>
+              <p>{m.pageTools.labHours({ zone: LAB_TIME_ZONE })}</p>
+            </HelpPanel>
+          }
+          tools={
+            <AuditFilters
+              filters={filters}
+              unreadable={unreadable}
+              refused={failure?.kind === 'invalidFilter' ? refusedFields(failure.fields) : null}
+              onApply={apply}
+              onRemove={(field: FilterField) => apply({ ...filters, [field]: '' })}
+              onClear={() => apply(NO_FILTERS)}
+            />
+          }
+        />
 
         <div className="ag-sr-only" role="status">
           {announcement}
         </div>
 
-        <HelpPanel help={help}>
-          <p>{m.pageTools.labHours({ zone: LAB_TIME_ZONE })}</p>
-        </HelpPanel>
-
         <LabelIndexNotice health={labels.health} onRetry={labels.retry} />
-
-        <AuditFilters
-          filters={filters}
-          unreadable={unreadable}
-          refused={failure?.kind === 'invalidFilter' ? refusedFields(failure.fields) : null}
-          onApply={apply}
-          onRemove={(field: FilterField) => apply({ ...filters, [field]: '' })}
-          onClear={() => apply(NO_FILTERS)}
-        />
 
         <div className={`ag-eq${layout === 'cards' ? '' : ' ag-eq--table'}${showDossier ? '' : ' ag-eq--single'}`}>
           <div className="ag-au-listwrap" ref={listRef}>

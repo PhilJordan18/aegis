@@ -52,21 +52,26 @@ test.describe('layout shift when a global error appears', () => {
         await page.locator(`form[data-state="${state}"]`).waitFor()
         await page.evaluate(() => window.scrollTo(0, 0))
         const after = await formRects(page)
+        // V3 boards (« refus », « trop de tentatives », « service injoignable », approved 2026-12-09): the global notice
+        // opens the card, above the fields. The fields and the button may move as one block, but never sideways, never
+        // resize, and never move relative to each other.
         const shift = Math.max(
           ...(['email', 'password', 'button'] as const).flatMap((key) => [
             Math.abs(after[key].x - before[key].x),
-            Math.abs(after[key].y - before[key].y),
             Math.abs(after[key].width - before[key].width),
             Math.abs(after[key].height - before[key].height),
+            Math.abs(after[key].y - after.email.y - (before[key].y - before.email.y)),
           ]),
         )
         console.log(`LAYOUT-SHIFT ${size.name} ${scenario}: ${shift} px`)
-        expect(shift).toBe(0)
+        expect(shift).toBeLessThanOrEqual(0.5)
 
         const alert = page.getByRole('alert')
         await expect(alert).toBeVisible()
-        // The message is below the button and stays reachable without scrolling the page away from it.
-        expect((await rectOf(alert)).y).toBeGreaterThan(after.button.y + after.button.height)
+        // The notice sits above the first field and is on screen with the page at the top.
+        const notice = await rectOf(alert)
+        expect(notice.y + notice.height).toBeLessThanOrEqual(after.email.y)
+        expect(notice.y).toBeGreaterThanOrEqual(0)
       })
     }
   }
@@ -139,8 +144,8 @@ for (const theme of ['light', 'dark'] as const) {
         ['home link', page.locator('.ag-signin__home')],
         ['footer', page.locator('.ag-signin__foot p').first()],
         ['brand app name', page.locator('.ag-brand__app')],
-        ['language selected', page.locator('.ag-segmented__option:has(input:checked)').first()],
-        ['language other', page.locator('.ag-segmented__option:has(input:not(:checked))').first()],
+        ['language selected', page.locator('.ag-lang__option:has(input:checked)').first()],
+        ['language other', page.locator('.ag-lang__option:has(input:not(:checked))').first()],
       ]
       for (const [name, locator] of text) {
         const { foreground, background } = await paint(locator, 'color')

@@ -1,5 +1,5 @@
 import { createHttpClient, type HttpClientOptions } from '../../api/http'
-import type { AuthGateway } from './authGateway'
+import type { AuthGateway, PasswordChangeRequest, ServiceHealth } from './authGateway'
 import type { BrowserLoginRequest } from './contract'
 import { parseLoginResponse, parseUserProfile } from './contractParsers'
 
@@ -25,5 +25,20 @@ export function createHttpAuthGateway(options?: HttpClientOptions): AuthGateway 
     revokeSession(signal) {
       return http.send({ method: 'POST', path: '/auth/session/revoke', credentials: 'same-origin', signal, parse: () => true as const })
     },
+    changePassword(accessToken, { currentPassword, newPassword }, signal) {
+      // Exactly the two documented fields (09 §10.7): no target, no confirmation, no idempotency key.
+      const body: PasswordChangeRequest = { currentPassword, newPassword }
+      return http.send({ method: 'POST', path: '/auth/password', body, accessToken, signal, parse: () => true as const })
+    },
+    serviceHealth(signal) {
+      return http.send({ method: 'GET', path: '/system/health', signal, parse: parseServiceHealth })
+    },
   }
+}
+
+/** 09 §10.1: only `status` matters to the Manager; anything but « UP » reads as out of service. */
+function parseServiceHealth(body: unknown): ServiceHealth | null {
+  if (typeof body !== 'object' || body === null) return null
+  const status = (body as { status?: unknown }).status
+  return typeof status === 'string' ? { up: status === 'UP' } : null
 }

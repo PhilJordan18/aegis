@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
-import { PageHeading } from '../app/PageHeading'
 import { useLocation, useRouter } from '../app/router'
 import { pathOf } from '../app/routes'
 import { ManagerShell } from '../app/shell/ManagerShell'
+import { PageHead, SectionTabs, type SectionCount } from '../app/shell/PageHead'
 import { Link } from '../app/Link'
 import type { UserProfile } from '../features/auth/contract'
 import { useSignOut } from '../features/auth/useSignOut'
@@ -28,6 +28,7 @@ import { Button } from '../ui/Button'
 import { Icon } from '../ui/Icon'
 import '../app/page.css'
 import '../features/catalog/equipment.css'
+import '../features/catalog/fleet.css'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** The API reads `page` as a Java int (PageQuery): a larger index is a 400, not a page past the end. */
@@ -59,9 +60,9 @@ type EditIntent =
 // A closed session keeps its key: the dialog stays mounted with `open=false`, so it can give focus back to its opener.
 type Editing = EditIntent & { readonly session: number; readonly open: boolean }
 
-/** The dossier sits under the list below 1024 px, out of sight after a selection (handoff §5). */
+/** The dossier sits under the tiles at 1100 px and below (board V3Parc), out of sight after a selection (handoff §5). */
 function isStackedLayout(): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 1023px)').matches
+  return typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 1100px)').matches
 }
 
 function revealDossier(target: HTMLElement | null) {
@@ -108,7 +109,8 @@ export function EquipmentPage({ sessionProfile }: { readonly sessionProfile: Use
   const refresh = async () => {
     setOutcome('')
     const [read, detail] = await Promise.all([list.refetch(), selectedId === null ? undefined : asset.refetch()])
-    if (read.isSuccess) setOutcome(m.equipment.loaded({ count: read.data.totalItems, page: read.data.page + 1, pages: Math.max(read.data.totalPages, 1) }))
+    if (read.isSuccess)
+      setOutcome(m.equipment.loaded({ count: read.data.totalItems, page: read.data.page + 1, pages: Math.max(read.data.totalPages, 1) }))
     return read.isSuccess && (detail === undefined || detail.isSuccess)
   }
   const close = () => setEditing((current) => (current === null ? null : { ...current, open: false }))
@@ -119,11 +121,12 @@ export function EquipmentPage({ sessionProfile }: { readonly sessionProfile: Use
   useEffect(() => {
     if (modelsView) {
       if (lastModelPage !== null && location.page > lastModelPage) router.navigate(modelsHref({ page: lastModelPage }), { replace: true })
-    } else if (lastPage !== null && location.page > lastPage) router.navigate(equipmentHref({ page: lastPage, assetId: null, search: activeSearch }), { replace: true })
+    } else if (lastPage !== null && location.page > lastPage)
+      router.navigate(equipmentHref({ page: lastPage, assetId: null, search: activeSearch }), { replace: true })
   }, [modelsView, lastPage, lastModelPage, location.page, router, activeSearch])
 
   const items = modelsView ? [] : (page?.items ?? [])
-  const selectedId = modelsView ? null : location.assetId ?? items[0]?.id ?? null
+  const selectedId = modelsView ? null : (location.assetId ?? items[0]?.id ?? null)
   const listed = items.find((asset) => asset.id === selectedId)
   const asset = useAsset(selectedId, listed)
 
@@ -206,6 +209,19 @@ export function EquipmentPage({ sessionProfile }: { readonly sessionProfile: Use
         </Button>
       </>
     ) : undefined
+  // The Équipements tab counts the units only when the page reads them all anyway: not in the models view, not while searching.
+  const unitsCount: SectionCount | undefined =
+    modelsView || activeSearch !== null
+      ? undefined
+      : shownPage !== undefined
+        ? {
+            badge: { kind: 'count', n: shownPage.totalItems, partial: false },
+            tone: 'neutral',
+            speech: m.equipment.unitsCount({ count: shownPage.totalItems }),
+          }
+        : list.isError
+          ? { badge: { kind: 'unavailable' }, tone: 'neutral', speech: m.equipment.unitsCountUnavailable }
+          : undefined
   const announce = (message: string) => {
     setOutcome('')
     requestAnimationFrame(() => setOutcome(message))
@@ -214,28 +230,40 @@ export function EquipmentPage({ sessionProfile }: { readonly sessionProfile: Use
   return (
     <ManagerShell currentPath={pathOf('equipment')} profile={profile} onSignOut={signOut}>
       <main id="contenu" className="ag-page" tabIndex={-1}>
-        <header className="ag-page__head">
-          <div className="ag-page__titles">
-            <PageHeading className="ag-page__title">{m.equipment.heading}</PageHeading>
-            <nav className="ag-tabs" aria-label={m.equipment.viewsLabel}>
-              <Link className="ag-tabs__tab" to={equipmentHref({ page: 0, assetId: null })} aria-current={modelsView ? undefined : 'page'}>
-                {m.equipment.unitsTab}
-              </Link>
-              <Link className="ag-tabs__tab" to={modelsHref({ page: 0 })} aria-current={modelsView ? 'page' : undefined}>
-                {m.equipment.modelsTab}
-              </Link>
-            </nav>
-          </div>
-          <div className="ag-page__actions">
-            {!modelsView && (
-              <RefreshControl onRefresh={refresh} readAt={page === undefined || list.dataUpdatedAt === 0 ? null : list.dataUpdatedAt} stale={list.isRefetchError} announceSuccess={false} />
-            )}
-            <Button onClick={() => open({ kind: modelsView ? 'createModel' : 'createAsset' })}>
-              <Icon name="plus" />
-              {modelsView ? t.newModel : t.newAsset}
-            </Button>
-          </div>
-        </header>
+        <PageHead
+          title={m.bar.groups.fleet}
+          accent={m.equipment.headingAccent}
+          actions={
+            modelsView ? undefined : (
+              <RefreshControl
+                onRefresh={refresh}
+                readAt={page === undefined || list.dataUpdatedAt === 0 ? null : list.dataUpdatedAt}
+                stale={list.isRefetchError}
+                announceSuccess={false}
+              />
+            )
+          }
+        />
+        <SectionTabs currentPath={pathOf('equipment')} counts={unitsCount === undefined ? undefined : { equipment: unitsCount }}>
+          {!modelsView && (
+            <AssetSearch value={location.search} onSearch={(next) => router.navigate(equipmentHref({ page: 0, assetId: null, search: next }))} />
+          )}
+          <nav className="ag-fleet-views" aria-label={m.equipment.viewsLabel}>
+            <Link to={equipmentHref({ page: 0, assetId: null })} aria-current={modelsView ? undefined : 'page'}>
+              {m.equipment.unitsTab}
+            </Link>
+            <span className="ag-fleet-views__sep" aria-hidden="true">
+              ·
+            </span>
+            <Link to={modelsHref({ page: 0 })} aria-current={modelsView ? 'page' : undefined}>
+              {m.equipment.modelsTab}
+            </Link>
+          </nav>
+          <Button onClick={() => open({ kind: modelsView ? 'createModel' : 'createAsset' })}>
+            <Icon name="plus" />
+            {modelsView ? t.newModel : t.newAsset}
+          </Button>
+        </SectionTabs>
 
         <div className="ag-sr-only" role="status">
           {modelsView ? modelAnnouncement : listAnnouncement}
@@ -247,15 +275,8 @@ export function EquipmentPage({ sessionProfile }: { readonly sessionProfile: Use
           {outcome}
         </div>
 
-        {!modelsView && (
-          <AssetSearch
-            value={location.search}
-            onSearch={(next) => router.navigate(equipmentHref({ page: 0, assetId: null, search: next }))}
-          />
-        )}
-
         {modelsView ? (
-          <div className="ag-eq ag-eq--single">
+          <div className="ag-fleet ag-fleet--single">
             <ModelList
               page={modelPage}
               loading={models.isPending}
@@ -268,7 +289,7 @@ export function EquipmentPage({ sessionProfile }: { readonly sessionProfile: Use
             />
           </div>
         ) : (
-          <div className={showDossier ? 'ag-eq' : 'ag-eq ag-eq--single'}>
+          <div className={showDossier ? 'ag-fleet' : 'ag-fleet ag-fleet--single'}>
             <AssetList
               page={shownPage}
               selectedId={selectedId}
@@ -281,6 +302,7 @@ export function EquipmentPage({ sessionProfile }: { readonly sessionProfile: Use
               onSelect={select}
               onPage={(next) => router.navigate(equipmentHref({ page: next, assetId: null, search: activeSearch }))}
               search={activeSearch}
+              onAdd={() => open({ kind: 'createAsset' })}
             />
             {showDossier && (
               <CustodyDialogs asset={assetGone ? undefined : asset.data} onOutcome={announce}>
@@ -295,7 +317,11 @@ export function EquipmentPage({ sessionProfile }: { readonly sessionProfile: Use
                     onRetry={() => void asset.refetch()}
                     onBack={() => router.navigate(equipmentHref({ page: location.page, assetId: null, search: activeSearch }))}
                     actions={dossierActions(custody)}
-                    custody={asset.data !== undefined && !assetGone ? <CustodySection key={asset.data.id} asset={asset.data} onRevoke={custody?.revoke ?? null} /> : undefined}
+                    custody={
+                      asset.data !== undefined && !assetGone ? (
+                        <CustodySection key={asset.data.id} asset={asset.data} onRevoke={custody?.revoke ?? null} />
+                      ) : undefined
+                    }
                   />
                 )}
               </CustodyDialogs>
@@ -334,7 +360,9 @@ export function EquipmentPage({ sessionProfile }: { readonly sessionProfile: Use
           editing?.kind === 'archiveModel'
             ? archiveModel.mutateAsync({ modelId: editing.model.id, idempotencyKey }).then((model) => t.modelArchived({ name: model.name }))
             : editing?.kind === 'archiveAsset'
-              ? archiveAsset.mutateAsync({ assetId: editing.asset.id, idempotencyKey }).then((archived) => t.assetArchived({ code: archived.assetCode }))
+              ? archiveAsset
+                  .mutateAsync({ assetId: editing.asset.id, idempotencyKey })
+                  .then((archived) => t.assetArchived({ code: archived.assetCode }))
               : Promise.reject(new Error('No archive target'))
         }
         onClose={close}

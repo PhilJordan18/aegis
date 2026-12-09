@@ -1,38 +1,62 @@
+/*
+ * V3 button (#266, board « Boutons et mouvement »): a pill with seven states. Rest, hover (halo, 120 ms), press
+ * (96 %, 90 ms), busy (a sheen crossing in a 1.1 s loop and a bottom line; locked, a second activation does
+ * nothing), confirmed, refused and unavailable. The label is always readable: nothing replaces it.
+ */
 .ag-btn {
-  --h: var(--ag-control-h); --px: 18px; --fs: 1rem;
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: var(--h); padding: 0 var(--px); border-radius: var(--ag-r-control);
-  font-size: var(--fs); font-weight: 500; line-height: 1.2;
+  --h: var(--ag-control-h); --px: 18px; --fs: 0.875rem;
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: var(--h); padding: 0 var(--px); border-radius: var(--ag-r-pill);
+  font-size: var(--fs); font-weight: 500; line-height: 1.2; white-space: nowrap;
   border: 1px solid transparent; cursor: pointer; text-decoration: none; text-align: center;
-  transition: background-color var(--ag-motion-fast) var(--ag-ease-out);
+  transition: transform var(--ag-motion-press) var(--ag-ease-out), filter var(--ag-motion-fast) var(--ag-ease-out),
+    box-shadow var(--ag-motion-fast) var(--ag-ease-out), background-color var(--ag-motion-fast) var(--ag-ease-out);
 }
 .ag-btn .ag-icon { width: 18px; height: 18px; }
-.ag-btn--lg { --h: var(--ag-control-h-lg); --px: 20px; }
-.ag-btn--sm { --h: 36px; --px: 14px; --fs: 0.875rem; border-radius: 10px; }
+.ag-btn--lg { --h: 58px; --px: 22px; --fs: 1.0625rem; }
+.ag-btn--sm { --h: 36px; --px: 14px; --fs: 0.8125rem; }
 .ag-btn--block { width: 100%; justify-content: space-between; }
-.ag-btn--primary { background: var(--ag-accent); color: var(--ag-text-on-accent); }
-.ag-btn--primary:hover { background: var(--ag-accent-hover); }
-.ag-btn--primary:active { background: var(--ag-accent-pressed); }
-.ag-btn--secondary { background: var(--ag-surface); color: var(--ag-text); border-color: var(--ag-control-border); }
-.ag-btn--secondary:hover { background: var(--ag-field); }
-.ag-btn--ghost { background: transparent; color: var(--ag-accent-text); padding: 0 10px; }
-.ag-btn--ghost:hover { background: var(--ag-accent-soft); }
+.ag-btn--primary { background: var(--ag-btn); color: var(--ag-btn-ink); font-weight: 600; }
+.ag-btn--secondary {
+  background: var(--ag-glass); color: var(--ag-text); border-color: var(--ag-glass-border);
+  -webkit-backdrop-filter: var(--ag-glass-blur); backdrop-filter: var(--ag-glass-blur); box-shadow: var(--ag-glass-shadow);
+}
+.ag-btn--ghost { background: transparent; color: var(--ag-accent-text); padding: 0 12px; }
 .ag-btn--plain { background: var(--ag-disabled-bg); color: var(--ag-text-disabled); }
 
-/* Disabled, locked and inert share one look: tokens adopted for the locked button after a 429. */
-.ag-btn:disabled,
-.ag-btn.is-inert,
-.ag-btn.is-inert:hover {
-  background: var(--ag-disabled-bg); color: var(--ag-text-disabled);
-  border-color: var(--ag-border); cursor: not-allowed;
-}
-.ag-btn.is-busy { cursor: progress; }
-.ag-btn--primary.is-busy:hover { background: var(--ag-accent); }
+.ag-btn:not(:disabled, .is-inert, .is-busy):hover { filter: brightness(1.08); box-shadow: 0 0 0 4px var(--ag-glass-ic); }
+.ag-btn--ghost:not(:disabled, .is-inert, .is-busy):hover { filter: none; background: var(--ag-glass-ic); box-shadow: none; }
+.ag-btn:not(:disabled, .is-inert, .is-busy):active { transform: scale(0.96); filter: brightness(0.92); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.28); }
 
-.ag-spinner { width: 18px; height: 18px; animation: ag-spin 800ms linear infinite; }
-@keyframes ag-spin { to { transform: rotate(360deg); } }
+/* Busy: a sheen and a bottom line over the readable label. */
+.ag-btn.is-busy { overflow: hidden; cursor: progress; --sheen: var(--ag-sheen); }
+.ag-btn--secondary.is-busy, .ag-btn--ghost.is-busy { --sheen: var(--ag-sheen-soft); }
+.ag-btn.is-busy::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 38%; transform: skewX(-18deg); pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--sheen), transparent);
+  animation: ag-btn-sheen var(--ag-motion-busy) linear infinite;
+}
+.ag-btn.is-busy::before {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; pointer-events: none; opacity: 0.9;
+  background: linear-gradient(90deg, var(--ag-accent-text) 0 58%, transparent 58%);
+}
+@keyframes ag-btn-sheen { from { left: -40%; } to { left: 110%; } }
+/* Reduced: the sheen becomes a fixed line. */
+:root[data-motion='reduced'] .ag-btn.is-busy::after { animation: none; left: 34%; }
+@media (prefers-reduced-motion: reduce) { .ag-btn.is-busy::after { left: 34%; } }
+
+/* Confirmed and refused: the result is written in the label; the colour only repeats it. */
+.ag-btn.is-ok { background: var(--ag-ready-bg); color: var(--ag-ready-fg); border-color: transparent; }
+.ag-btn.is-ko { background: var(--ag-blocked-bg); color: var(--ag-blocked-fg); border-color: var(--ag-blocked-icon); animation: ag-btn-shake 300ms var(--ag-ease-out) 1; }
+@keyframes ag-btn-shake { 20%, 60% { transform: translateX(-3px); } 40%, 80% { transform: translateX(3px); } }
+:root[data-motion='reduced'] .ag-btn.is-ko { animation: none; }
+
+/* Unavailable: disabled, locked after a 429, inert. */
+.ag-btn:disabled,
+.ag-btn.is-inert { opacity: 0.45; cursor: not-allowed; filter: none; }
 
 @media (forced-colors: active) {
   .ag-btn { border-color: ButtonText; }
-  .ag-btn:disabled, .ag-btn:disabled:hover, .ag-btn.is-inert, .ag-btn.is-inert:hover { color: GrayText; border-color: GrayText; }
+  .ag-btn:disabled, .ag-btn.is-inert { color: GrayText; border-color: GrayText; opacity: 1; }
+  .ag-btn.is-busy::before { background: Highlight; forced-color-adjust: none; }
 }

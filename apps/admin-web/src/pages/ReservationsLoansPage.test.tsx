@@ -105,7 +105,7 @@ function renderPage(transactionGateway: TransactionGateway, { url = '/reservatio
   return renderWithProviders(<App />, { gateway: authGateway, transactionGateway, catalogGateway: catalog, custodyGateway: lockersWithOperationCell(), session, queryClient, locale })
 }
 
-/** Table rows from 1280 px; card rows (their links) below, under a stubbed `matchMedia`. */
+/** Table rows from 1024 px (#266 decision); card rows (their links) below, under a stubbed `matchMedia`. */
 const rows = (): HTMLElement[] => {
   const body = document.querySelector<HTMLElement>('.ag-list__items tbody')
   return body !== null ? [...body.querySelectorAll<HTMLElement>('tr')] : [...document.querySelectorAll<HTMLElement>('ul.ag-list__items > li > a')]
@@ -411,7 +411,7 @@ describe('Réservations et prêts: filters', () => {
     expect(await screen.findByText('Aucune réservation pour ces filtres.')).toBeDefined()
     expect(screen.queryByText('Aucune réservation enregistrée.')).toBeNull()
     expect(document.querySelector('.ag-dossier')).toBeNull()
-    const clear = within(document.querySelector('.ag-list__empty') as HTMLElement).getByRole('button', { name: 'Effacer les filtres' })
+    const clear = within(document.querySelector('.ag-list__empty') as HTMLElement).getByRole('button', { name: 'Tout afficher' })
     await user.click(clear)
     expect(window.location.search).toBe('')
   })
@@ -426,10 +426,15 @@ describe('Réservations et prêts: filters', () => {
 describe('Réservations et prêts: tables (contract §3.3)', () => {
   const headers = () => [...document.querySelectorAll('.ag-list__items thead th')].map((cell) => cell.textContent)
 
-  it('gives each tab its full columns from 1440 px, a hidden caption, no sort control and no labelled cell', async () => {
+  it('gives each tab its full columns from 1280 px, a hidden caption, no sort control and no labelled cell', async () => {
     renderPage(fakeGateway())
     await screen.findByRole('heading', { level: 2, name: '2 réservations' })
-    expect(headers()).toEqual(['Statut', 'Équipement', 'Titulaire', 'Période'])
+    expect(headers()).toEqual(['Statut', 'Équipement', 'Titulaire', 'Période', 'Action'])
+    // The action column is named for assistive technology only; its single link names the subject.
+    expect(document.querySelector('.ag-list__items thead th:last-child > .ag-sr-only')?.textContent).toBe('Action')
+    expect(rowLink(0).classList.contains('ag-tbl__link')).toBe(true)
+    expect(plain(rowLink(0).textContent)).toMatch(/^Ouvrir .+ · MM-001$/)
+    expect(rows()[0]!.querySelectorAll('a')).toHaveLength(1)
     expect(document.querySelector('.ag-list__items caption')?.className).toBe('ag-sr-only')
     expect([...document.querySelectorAll('.ag-list__items th')].every((cell) => cell.getAttribute('scope') === 'col')).toBe(true)
     expect(document.querySelector('.ag-list__items [aria-sort], .ag-list__items thead button')).toBeNull()
@@ -439,35 +444,34 @@ describe('Réservations et prêts: tables (contract §3.3)', () => {
     cleanup()
     renderPage(fakeGateway(), { url: '/reservations-prets?vue=prets' })
     await screen.findByRole('heading', { level: 2, name: '2 prêts' })
-    expect(headers()).toEqual(['Statut', 'Équipement', 'Titulaire', 'Retrait', 'Retour prévu ou effectif'])
+    expect(headers()).toEqual(['Statut', 'Équipement', 'Titulaire', 'Retrait', 'Retour prévu ou effectif', 'Action'])
     cleanup()
     renderPage(fakeGateway({ operations: ok(pageOf([operation()])) }), { url: '/reservations-prets?vue=operations' })
     await screen.findByRole('heading', { level: 2, name: '1 opération' })
-    expect(headers()).toEqual(['Statut', 'Opération', 'Utilisateur', 'Cellule', 'Créée'])
+    expect(headers()).toEqual(['Statut', 'Opération', 'Équipement', 'Utilisateur', 'Cellule', 'Créée', 'Action'])
   })
 
-  it('keeps the reduced columns from 1280 to 1439 px, the period on two lines', async () => {
-    installViewport(1300)
+  it('keeps every column from 1024 px, the dossier stacked under the table below 1280 px (V3Tableaux)', async () => {
+    installViewport(1100)
     try {
       renderPage(fakeGateway())
       await screen.findByRole('heading', { level: 2, name: '2 réservations' })
-      expect(headers()).toEqual(['Statut', 'Équipement', 'Période'])
-      expect([...(rows()[0]!.querySelector('.ag-tbl__lines')?.children ?? [])].map((line) => plain(line.textContent))).toEqual([expect.stringMatching(/^du /), expect.stringMatching(/^au /)])
+      expect(headers()).toEqual(['Statut', 'Équipement', 'Titulaire', 'Période', 'Action'])
       cleanup()
       renderPage(fakeGateway(), { url: '/reservations-prets?vue=prets' })
       await screen.findByRole('heading', { level: 2, name: '2 prêts' })
-      expect(headers()).toEqual(['Statut', 'Équipement', 'Retour prévu ou effectif'])
+      expect(headers()).toEqual(['Statut', 'Équipement', 'Titulaire', 'Retrait', 'Retour prévu ou effectif', 'Action'])
       cleanup()
       renderPage(fakeGateway({ operations: ok(pageOf([operation()])) }), { url: '/reservations-prets?vue=operations' })
       await screen.findByRole('heading', { level: 2, name: '1 opération' })
-      expect(headers()).toEqual(['Statut', 'Opération', 'Créée'])
+      expect(headers()).toEqual(['Statut', 'Opération', 'Équipement', 'Utilisateur', 'Cellule', 'Créée', 'Action'])
     } finally {
       Reflect.deleteProperty(window, 'matchMedia')
     }
   })
 
-  it('shows card rows below 1280 px, with no table', async () => {
-    installViewport(1100)
+  it('shows card rows below 1024 px, with no table', async () => {
+    installViewport(900)
     try {
       renderPage(fakeGateway())
       await screen.findByRole('heading', { level: 2, name: '2 réservations' })
@@ -553,6 +557,23 @@ describe('Réservations et prêts: loans', () => {
     expect(plain(second.textContent)).not.toContain('En retard')
     await waitFor(() => expect(dossier()).toBeDefined())
     expect(plain(dossier().textContent)).not.toContain('En retard depuis')
+  })
+
+  it('heads the loan dossier with the server instant of the return, never a computed duration', async () => {
+    renderPage(fakeGateway(), { url: `/reservations-prets?vue=prets&dossier=${L1.id}` })
+    await screen.findByRole('heading', { level: 2, name: '2 prêts' })
+    await waitFor(() => expect(dossier().querySelector('.ag-act-bigline')).not.toBeNull())
+    let line = dossier().querySelector('.ag-act-bigline') as HTMLElement
+    expect(line.querySelector('.ag-act-bigline__label')?.textContent).toBe('Retour prévu')
+    expect(line.querySelector('time')?.getAttribute('dateTime')).toBe(L1.dueAt)
+    expect(plain(line.textContent)).not.toMatch(/\b(jours?|heures?|min)\b/)
+    cleanup()
+    renderPage(fakeGateway(), { url: `/reservations-prets?vue=prets&dossier=${L2.id}` })
+    await screen.findByRole('heading', { level: 2, name: '2 prêts' })
+    await waitFor(() => expect(dossier().querySelector('.ag-act-bigline')).not.toBeNull())
+    line = dossier().querySelector('.ag-act-bigline') as HTMLElement
+    expect(line.querySelector('.ag-act-bigline__label')?.textContent).toBe('Retour confirmé')
+    expect(line.querySelector('time')?.getAttribute('dateTime')).toBe(L2.returnedAt)
   })
 
   it('links the checkout and the current operation of a loan to their file', async () => {
@@ -798,9 +819,10 @@ describe('Réservations et prêts: navigation, keyboard and language', () => {
     const user = userEvent.setup()
     renderPage(fakeGateway(), { url: '/equipements' })
     const sidebar = screen.getAllByRole('navigation', { name: 'Sections' })[0] as HTMLElement
-    await user.click(within(sidebar).getByRole('link', { name: 'Réservations et prêts' }))
+    // The « Activité » entry of the bar opens its first section, Réservations et prêts.
+    await user.click(within(sidebar).getByRole('link', { name: /^Activité/ }))
     expect(window.location.pathname).toBe('/reservations-prets')
-    await screen.findByRole('heading', { level: 1, name: 'Réservations et prêts' })
+    await screen.findByRole('heading', { level: 1, name: 'Activité réservations et prêts' })
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
   })
 
@@ -815,7 +837,7 @@ describe('Réservations et prêts: navigation, keyboard and language', () => {
 
   it('is fully translated in English, with the same structure and no French left', async () => {
     renderPage(fakeGateway(), { locale: 'en', url: '/reservations-prets?vue=prets' })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Reservations and loans' })).toBeDefined()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Activity reservations and loans' })).toBeDefined()
     expect(await screen.findByRole('heading', { level: 2, name: '2 loans' })).toBeDefined()
     expect(document.title).toBe('Reservations and loans — Aegis Manager')
     await waitFor(() => expect(plain(dossier().textContent)).toContain('the equipment stays borrowed'))

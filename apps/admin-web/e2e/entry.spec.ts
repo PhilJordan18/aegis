@@ -80,12 +80,12 @@ test.describe('flow:', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Équipements' })).toBeFocused()
   })
 
-  test('flow: sign-in tab order is the brand, « Accueil », the language switch, then the email field', async ({ page }) => {
+  test('flow: sign-in tab order is the brand, « Site public », the language switch, then the email field', async ({ page }) => {
     await page.goto('/connexion')
     await settle(page)
     await page.getByRole('link', { name: 'Aegis Manager, accueil' }).focus()
     await page.keyboard.press('Tab')
-    await expect(page.getByRole('link', { name: 'Accueil', exact: true })).toBeFocused()
+    await expect(page.getByRole('link', { name: 'Site public', exact: true })).toBeFocused()
     await page.keyboard.press('Tab')
     // One tab stop for the whole radio group: the checked option (French here, from the browser language).
     await expect(page.getByRole('radio', { name: 'Français' })).toBeFocused()
@@ -124,7 +124,7 @@ test.describe('flow:', () => {
     await page.emulateMedia({ colorScheme: 'light' })
     await page.goto('/apercu/equipements')
     await settle(page)
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: /Administrateur Démo/ }).click()
+    await page.getByRole('banner').getByRole('button', { name: /Administrateur Démo/ }).click()
     await page.getByRole('radio', { name: 'Sombre' }).check()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await page.keyboard.press('Escape')
@@ -179,31 +179,40 @@ test.describe('flow:', () => {
     const spinner = page.locator('.ag-spinner')
     await expect(spinner).toBeVisible()
     expect(await spinner.evaluate((element) => getComputedStyle(element).animationName)).toBe('none')
-    await expect(page.getByRole('button', { name: 'Connexion…' })).toHaveAttribute('aria-disabled', 'true')
+    await expect(page.getByRole('button', { name: 'Se connecter' })).toHaveAttribute('aria-disabled', 'true')
   })
 
-  test('flow: the compact drawer traps focus, closes with Escape and returns focus', async ({ page }) => {
+  test('flow: on a phone the entries open in a drawer, and the account panel closes with Escape and returns focus', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/apercu/equipements')
     await settle(page)
-    const trigger = page.getByRole('button', { name: 'Ouvrir le menu' })
-    await trigger.click()
-    const dialog = page.getByRole('dialog', { name: 'Menu' })
-    await expect(dialog).toBeVisible()
-    await expect(dialog.getByRole('link', { name: 'Équipements' })).toHaveAttribute('aria-current', 'page')
-    for (let index = 0; index < 12; index += 1) {
-      await page.keyboard.press('Tab')
-      expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true)
-    }
+    const nav = page.getByRole('navigation', { name: 'Sections' })
+    await expect(nav).toBeHidden()
+    const menu = page.getByRole('button', { name: 'Ouvrir le menu' })
+    await menu.click()
+    await expect(nav.getByRole('link')).toHaveText([/Aujourd.hui/, 'Parc', /Activité/])
+    await expect(nav.getByRole('link', { name: 'Parc' })).toHaveAttribute('aria-current', 'true')
     await page.keyboard.press('Escape')
-    await expect(dialog).toBeHidden()
+    await expect(nav).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Ouvrir le menu' })).toBeFocused()
+    await page.getByRole('button', { name: 'Ouvrir le menu' }).click()
+    await nav.getByRole('link', { name: /Activité/ }).click()
+    await expect(page).toHaveURL(/\/reservations-prets/)
+    await expect(nav).toBeHidden()
+
+    const trigger = page.getByRole('button', { name: /Administrat/ })
+    await trigger.click()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Escape')
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
     await expect(trigger).toBeFocused()
   })
 
   test('flow: the skip link is the first focus stop of the shell and reaches the main content', async ({ page }) => {
     await page.goto('/apercu/equipements')
     await settle(page)
-    await page.getByLabel('Thème').focus()
+    await page.locator('body').focus()
     await page.keyboard.press('Tab')
     const skip = page.getByRole('link', { name: 'Aller au contenu principal' })
     await expect(skip).toBeFocused()
@@ -350,14 +359,14 @@ test.describe('flow: casiers (production page, routed fakes)', () => {
   test('flow: the status is read from the API, shown in the shell, and the page asks nothing else', async ({ page }) => {
     const requests = await openLockerPage(page, 'nominal')
     await expect(page).toHaveTitle('Casiers — Aegis Manager')
-    await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Casiers' })).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByRole('navigation', { name: 'Parc' }).getByRole('link', { name: 'Casiers' })).toHaveAttribute('aria-current', 'page')
     await expect(page.getByRole('heading', { level: 2, name: /Laboratoire de démonstration · AEGIS-DEMO-01/ })).toBeVisible()
     const panel = page.getByRole('region', { name: /AEGIS-DEMO-01/ })
     await expect(panel).toContainText('En ligne')
-    await expect(panel).toContainText('Dernier signal')
-    await expect(panel).toContainText('Fermeture')
+    await expect(panel).toContainText('dernier signal')
+    await expect(panel).toContainText('ouvert jusqu’à')
     await expect(panel).toContainText('17 h 00 HNE')
-    await expect(panel.getByRole('row')).toHaveCount(3)
+    await expect(panel.locator('ul.ag-lk-cells > li')).toHaveCount(2)
     // Only reads: the catalog list that places the unit, then the locker status, nothing else.
     expect(requests.every((request) => /^GET \/api\/v1\/(admin\/assets\?|lockers\/[0-9a-f-]{36}\/status$)/.test(request))).toBe(true)
     expect(requests.some((request) => request.endsWith('/status'))).toBe(true)
@@ -365,8 +374,8 @@ test.describe('flow: casiers (production page, routed fakes)', () => {
 
   test('flow: the page offers no control that changes a state, forces a readiness, opens a compartment or sends a command', async ({ page }) => {
     await openLockerPage(page, 'nominal')
-    // The only action opens the schedule editor (CFG-02 #28); « Aide » and « Actualiser » (lot 1) only read; nothing else writes.
-    await expect(page.locator('main').getByRole('button')).toHaveText(['Aide', 'Actualiser', 'Modifier l’horaire'])
+    // The only action opens the schedule editor (CFG-02 #28); « Actualiser » only reads, and V3 moves « Aide » to the bar.
+    await expect(page.locator('main').getByRole('button')).toHaveText(['Actualiser', 'Modifier l’horaire'])
     await expect(page.locator('main').locator('input, select, textarea, form')).toHaveCount(0)
     await expect(page.locator('main')).toContainText("Aucune commande n'est envoyée au casier depuis cet écran.")
   })
@@ -378,11 +387,12 @@ test.describe('flow: casiers (production page, routed fakes)', () => {
     await expect(panel).toContainText("Le casier n'envoie plus de signal valide.")
     await expect(panel).not.toContainText('En ligne')
     // The status is a chip with a symbol, not a colour.
-    await expect(panel.locator('.ag-callout .ag-chip').first().locator('svg')).toHaveCount(1)
+    await expect(panel.locator('.ag-lk-card__top .ag-chip').first().locator('svg')).toHaveCount(1)
     // As the server sends it: the cells keep the last heartbeat values, shown as a memory and not as current health.
-    await expect(panel).toContainText('Dernier état connu, à la dernière observation')
-    await expect(panel.getByRole('table')).toContainText('Connectée')
-    await expect(panel.getByRole('table').locator('.ag-chip')).toHaveCount(0)
+    await expect(panel).toContainText('dernier état connu')
+    const cells = panel.locator('ul.ag-lk-cells')
+    await expect(cells).toContainText('Connectée')
+    await expect(cells.locator('.ag-chip')).toHaveCount(0)
   })
 
   test('flow: never seen shows « État inconnu » and no signal', async ({ page }) => {
@@ -398,18 +408,17 @@ test.describe('flow: casiers (production page, routed fakes)', () => {
     const panel = page.getByRole('region', { name: /AEGIS-DEMO-01/ })
     await expect(panel.getByRole('alert')).toContainText('Données non actualisées.')
     await expect(panel.getByRole('heading', { level: 2, name: /AEGIS-DEMO-01/ })).toBeVisible()
-    await expect(panel.getByRole('table')).toBeVisible()
+    await expect(panel.locator('ul.ag-lk-cells')).toBeVisible()
     const retry = panel.getByRole('button', { name: 'Réessayer' })
-    // From the page heading, the next stops are the controls of the page: « Aide » and « Actualiser » (lot 1), then, as
-    // the reported-errors section (#29) makes the list scroll at 1280 × 800, the named scrolling region, then the retry
-    // button, with no empty stop.
-    await page.getByRole('heading', { level: 1, name: 'Casiers' }).focus()
-    await page.keyboard.press('Tab')
-    await expect(page.getByRole('button', { name: 'Aide' })).toBeFocused()
+    // From the page heading (V3): « Actualiser », the Parc switch (Équipements, Casiers), then the retry button, with no
+    // empty stop; « Aide » now sits in the bar, before the heading.
+    await page.getByRole('heading', { level: 1 }).focus()
     await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: 'Actualiser' })).toBeFocused()
     await page.keyboard.press('Tab')
-    await expect(page.getByRole('group', { name: 'Casiers' })).toBeFocused()
+    await expect(page.locator('main').getByRole('link', { name: /^Équipements/ })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(page.locator('main').getByRole('link', { name: 'Casiers', exact: true })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(retry).toBeFocused()
     expect(await retry.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe('none')
@@ -418,21 +427,19 @@ test.describe('flow: casiers (production page, routed fakes)', () => {
     await expect.poll(() => requests.filter((request) => request.endsWith('/status')).length).toBeGreaterThan(before)
   })
 
-  test('flow: 404 says the locker is not found, and the sidebar still reaches the other sections', async ({ page }) => {
+  test('flow: 404 says the locker is not found, and the bar still reaches the other sections', async ({ page }) => {
     await openLockerPage(page, 'notFound')
     await expect(page.getByRole('alert')).toContainText('Casier introuvable.')
-    await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Équipements' })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: /Activité/ })).toBeVisible()
   })
 
   test('flow: on a phone the compartments stack as labelled lines, with no horizontal scroll', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 720 })
     await openLockerPage(page, 'long')
     await expectNoHorizontalScroll(page)
-    const rows = page.getByRole('row')
-    await expect(rows).toHaveCount(7)
-    // The column labels are repeated inside each row, hidden from the accessibility tree.
-    await expect(page.locator('.ag-lk-table__label').first()).toBeVisible()
-    await expect(page.locator('.ag-lk-table__label').first()).toHaveAttribute('aria-hidden', 'true')
+    // V3: one card per compartment in a labelled list, each line in words.
+    await expect(page.locator('ul.ag-lk-cells > li')).toHaveCount(6)
+    await expect(page.locator('ul.ag-lk-cells')).toHaveAttribute('aria-label', /.+/)
     const clipped = await page.evaluate(() =>
       // The visually hidden caption, header row and live regions are clipped on purpose.
       [...document.querySelectorAll<HTMLElement>('main .ag-lk *')].filter(
@@ -481,14 +488,14 @@ test.describe('flow: casiers (production page, routed fakes)', () => {
     }
   }
 
-  test('flow: a long list of cells makes the region scroll, and then it is reachable by keyboard with a name', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 640 })
-    await openLockerPage(page, 'long')
-    await expect(page.locator('.ag-lockers')).toHaveAttribute('tabindex', '0')
-    await expect(page.getByRole('group', { name: 'Casiers' })).toBeVisible()
-    // On a phone the page scrolls, not the region: the stop goes away.
-    await page.setViewportSize({ width: 390, height: 844 })
-    await expect(page.locator('.ag-lockers')).not.toHaveAttribute('tabindex', /.*/)
+  test('flow: a long list of cells scrolls the page, never an inner region, so there is no extra tab stop', async ({ page }) => {
+    // V3: the page owns the scroll at every width; the list is never a scrolling region of its own.
+    for (const size of [{ width: 1280, height: 640 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size)
+      await openLockerPage(page, 'long')
+      await expect(page.locator('.ag-lockers')).not.toHaveAttribute('tabindex', /.*/)
+      await expectNoHorizontalScroll(page)
+    }
   })
 
   test('flow: AEGIS-DEMO-01 stays on one line on a phone', async ({ page }) => {
@@ -511,10 +518,13 @@ test.describe('flow: casiers (production page, routed fakes)', () => {
     })
   }
 
-  test('flow: at desktop width the compartments are a real table with column headers', async ({ page }) => {
+  test('flow: at desktop width each compartment is a card naming its link, door, lock, expected unit and reader in words', async ({ page }) => {
     await openLockerPage(page, 'nominal')
-    const headers = page.getByRole('columnheader')
-    await expect(headers).toHaveText(['Cellule', 'Activée', 'Liaison', 'Lecteur RFID', 'Porte', 'Serrure', 'Équipement attendu', 'Dernière observation'])
-    await expect(page.locator('.ag-lk-table__label').first()).toBeHidden()
+    const cards = page.locator('ul.ag-lk-cells > li')
+    await expect(cards).toHaveCount(2)
+    await expect(cards.first().locator('.ag-lk-cell__code')).toHaveText('A1')
+    for (const words of ['Liaison', 'Connectée', 'Porte fermée', 'Verrouillée', 'Équipement attendu', 'lecteur RFID en service', 'cellule activée']) {
+      await expect(cards.first()).toContainText(words)
+    }
   })
 })

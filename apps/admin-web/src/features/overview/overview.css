@@ -1,176 +1,173 @@
 /*
- * Vue d'ensemble (#159): five independent blocks, in the order of sections.md §5.1, as docs/design/manager-console/
- * approved on 11 November 2026 shows them. Identity v3: opaque surfaces and hairlines, no chart, no gradient.
- * The grid follows contrat-web-manager §2.4: from 1280 px anomalies 7 and loans 5, the locker across, then operations
- * and reservations side by side; one column below. The summary band sits above, in the same scrolling region.
+ * Today (#159, restyled by #266 to boards V3, V3 Calme, V3 Dégradé, V3 Chargement): the figure and the lead card on
+ * top, the five-tile summary band, then the five independent blocks as glass cards. Glass, cards, chips, skeletons and
+ * motion come from styles/glass.css and styles/motion.css; this sheet only places them and draws what is the page's own.
  */
-.ag-ov__scroll { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 4px; }
-.ag-ov__scroll:focus-visible { outline-offset: -2px; }
-.ag-ov { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
-.ag-ov__banners { display: grid; gap: 10px; margin: 0 4px 12px; }
-.ag-ov__pageerr { max-width: 640px; margin: 0 4px; }
+.ag-page.ag-today { gap: 24px; }
+.ag-ov__banners { display: grid; gap: 10px; }
+.ag-ov__pageerr { max-width: 640px; }
 
-/* `.ag-panel` clips (overflow: hidden, min-height: 0): a block is as tall as its content and the page scrolls. */
-.ag-ov__mod { grid-column: span 12; overflow: visible; min-height: auto; }
-.ag-ov__mod .ag-ov__foot { margin-top: auto; }
-.ag-ov__mod--primary { border-color: var(--ag-control-border); }
-.ag-ov__head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding: 18px 20px 6px; }
-.ag-ov__title { font-size: var(--ag-type-title-md-size); line-height: var(--ag-type-title-md-lh); font-weight: var(--ag-type-title-md-weight); letter-spacing: var(--ag-type-title-md-track); }
-.ag-ov__title:focus-visible { outline-offset: 2px; }
-.ag-ov__count { font-size: 0.9375rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ag-text); }
-.ag-ov__count--none { font-weight: 500; color: var(--ag-text-2); }
-.ag-ov__body { padding: 4px 10px 6px; display: grid; gap: 4px; }
-.ag-ov__alert { padding: 4px 14px 14px; display: grid; gap: 10px; }
-.ag-ov__empty { padding: 4px 20px 14px; color: var(--ag-text-2); font-size: 0.9375rem; line-height: 1.45; }
-.ag-ov__note { padding: 0 20px 6px; font-size: 0.8125rem; line-height: 1.4; color: var(--ag-text-2); }
-.ag-ov__foot { padding: 8px 20px 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; font-size: var(--ag-type-small-size); color: var(--ag-text-2); }
-.ag-ov__foot .ag-link { font-size: 0.875rem; }
-.ag-ov__shown { font-variant-numeric: tabular-nums; }
+/* ---------- top: the figure (2fr) and the lead card (3fr) ---------- */
+.ag-today__top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; align-items: stretch; }
+.ag-today__hero { display: flex; align-items: flex-end; gap: 24px; padding: 8px 4px 4px; min-width: 0; }
+.ag-today__big { font-size: 10.5rem; font-weight: 500; letter-spacing: -0.07em; line-height: 0.8; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ag-today__big--calm { color: var(--ag-text-3); }
+.ag-today__words { display: flex; flex-direction: column; gap: 8px; padding-bottom: 6px; min-width: 0; }
+.ag-today__hl { font-size: 1.375rem; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; overflow-wrap: break-word; }
+.ag-today__sub { color: var(--ag-text-2); overflow-wrap: break-word; }
 
-/* Summary band (§2.1): five linked tiles. Not sticky: it scrolls with the modules. */
-.ag-band-wrap { display: grid; gap: 12px; margin-bottom: 20px; }
-.ag-band { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.ag-band__item { min-width: 0; }
-.ag-band__item:last-child { grid-column: 1 / -1; }
+.ag-today__leadslot { display: flex; min-width: 0; }
+.ag-today__leadslot > .ag-today__lead { flex: 1; }
+.ag-today__lead { gap: 18px; }
+.ag-today__leadtop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.ag-today__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ag-today__time { font-size: 0.8125rem; color: var(--ag-text-2); }
+.ag-today__leadbody { display: flex; align-items: flex-start; gap: 16px; min-width: 0; }
+.ag-today__mark { flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--ag-glass-ic); }
+.ag-today__mark .ag-icon { width: 26px; height: 26px; }
+.ag-card--sev-high .ag-today__mark { background: var(--ag-lead-high-mark-bg); color: var(--ag-lead-high-mark); }
+.ag-today__leadtext { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ag-today__kicker { font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.ag-today__title { font-size: 1.75rem; font-weight: 600; letter-spacing: -0.025em; line-height: 1.15; overflow-wrap: anywhere; }
+.ag-today__title--quiet { font-size: 1.625rem; }
+.ag-today__leadsub { color: var(--ag-text-2); overflow-wrap: anywhere; }
+.ag-today__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.ag-today__trace { font-size: 0.8125rem; color: var(--ag-text-2); }
+.ag-today__trace code, .ag-today__mono { font-family: var(--ag-font-mono); }
+
+/* Skeletons (board V3 Chargement): the shapes of what is coming, never a value. */
+.ag-today__skbig { width: 150px; height: 134px; border-radius: 28px; flex: none; }
+.ag-today__skhl { width: 190px; max-width: 100%; height: 24px; }
+.ag-today__sksub { width: 300px; max-width: 100%; height: 14px; }
+.ag-today__skchip { width: 170px; height: 26px; border-radius: 999px; }
+.ag-today__sktime { width: 110px; height: 14px; }
+.ag-today__skmark { width: 52px; height: 52px; border-radius: 50%; flex: none; }
+.ag-today__skkicker { width: 210px; max-width: 100%; height: 13px; }
+.ag-today__sktitle { width: 420px; max-width: 100%; height: 30px; }
+.ag-today__skbtn { width: 140px; height: 44px; border-radius: 999px; }
+.ag-today__lead .ag-today__leadtext { flex: 1; }
+
+/* ---------- summary band: five linked tiles ---------- */
+.ag-band-wrap { display: grid; gap: 12px; }
+.ag-band { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+.ag-band__item { min-width: 0; display: flex; }
 .ag-tile {
-  --role-fg: var(--ag-text-2); --role-ic: var(--ag-neutral-icon);
-  display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 120px; padding: 14px 16px;
-  overflow: visible; color: var(--ag-text); text-decoration: none;
+  flex: 1; min-width: 0; min-height: 204px; padding: 20px 20px 22px; border-radius: 28px;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+  color: var(--ag-text); text-decoration: none;
 }
-a.ag-tile:hover { background: var(--ag-field); }
-.ag-tile--anomaly { --role-fg: var(--ag-anomaly-fg); --role-ic: var(--ag-anomaly-icon); }
-.ag-tile--unknown { --role-fg: var(--ag-unknown-fg); --role-ic: var(--ag-unknown-icon); }
-.ag-tile--ready { --role-fg: var(--ag-ready-fg); --role-ic: var(--ag-ready-icon); }
-.ag-tile--blocked { --role-fg: var(--ag-blocked-fg); --role-ic: var(--ag-blocked-icon); }
-.ag-tile--progress { --role-fg: var(--ag-progress-fg); --role-ic: var(--ag-progress-icon); }
-.ag-tile--info { --role-fg: var(--ag-info-fg); --role-ic: var(--ag-info-icon); }
-.ag-tile__over { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 0.75rem; line-height: 1.3; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--role-fg); }
-.ag-tile__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--role-ic); }
+a.ag-tile:hover { border-color: var(--ag-control-border); }
+.ag-tile__top { display: flex; align-items: center; justify-content: space-between; margin-bottom: auto; }
+.ag-tile__ic, .ag-tile__go { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.ag-tile__ic { background: var(--ag-glass-ic); color: var(--ag-text); }
+.ag-tile__go { background: var(--ag-btn); color: var(--ag-btn-ink); }
+.ag-tile__ic .ag-icon, .ag-tile__go .ag-icon { width: 20px; height: 20px; }
+.ag-tile__label { padding-top: 16px; font-size: 0.9375rem; line-height: 1.3; }
+.ag-tile__body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .ag-tile__value {
-  font-size: var(--ag-type-title-xl-size); line-height: var(--ag-type-title-xl-lh); font-weight: var(--ag-type-title-xl-weight);
-  letter-spacing: var(--ag-type-title-xl-track); font-variant-numeric: tabular-nums; color: var(--ag-text); overflow-wrap: break-word;
+  height: 52px; display: flex; align-items: flex-end;
+  font-size: 3.25rem; font-weight: 500; letter-spacing: -0.04em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
-.ag-tile__detail { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: 0.875rem; line-height: 1.35; color: var(--ag-text-2); overflow-wrap: break-word; }
-.ag-tile__detail .ag-icon { width: 16px; height: 16px; }
+.ag-tile__value--word { font-size: 2.125rem; letter-spacing: -0.03em; white-space: normal; overflow-wrap: break-word; }
+.ag-tile__value--zero { color: var(--ag-text-3); }
+.ag-tile__detail { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 1.35em; font-size: 0.8125rem; line-height: 1.35; color: var(--ag-text-2); overflow-wrap: anywhere; }
 .ag-tile__detail--strong { font-weight: 600; color: var(--ag-text); }
-.ag-tile__read { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.75rem; line-height: 1.3; color: var(--ag-text-2); }
-.ag-tile__skel { display: block; padding: 6px 0; }
-.ag-tile__code { overflow-wrap: normal; word-break: normal; white-space: nowrap; }
-.ag-band__read { display: none; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; font-size: var(--ag-type-small-size); color: var(--ag-text-2); }
-.ag-ov__stalechip { display: none; }
-.ag-band__line { display: flex; }
-.ag-band__line .ag-chip { white-space: normal; }
+.ag-tile__code { font-family: var(--ag-font-mono); white-space: nowrap; }
+.ag-tile__skvalue { width: 64px; height: 46px; border-radius: 12px; }
+.ag-tile__skdetail { width: 120px; max-width: 100%; height: 13px; }
 
-@media (min-width: 1024px) {
-  .ag-band { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .ag-band__item { grid-column: span 2; }
-  .ag-band__item:nth-child(n + 4), .ag-band__item:last-child { grid-column: span 3; }
+/* ---------- blocks: glass cards, 3fr / 2fr, the locker beside anomalies and loans ---------- */
+.ag-ov {
+  display: grid; gap: 16px; align-items: start;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-areas: 'anomalies locker' 'loans locker' 'operations reservations';
 }
-@media (min-width: 1280px) {
-  .ag-band { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .ag-band__item, .ag-band__item:nth-child(n + 4), .ag-band__item:last-child { grid-column: auto; }
-}
-@media (forced-colors: active) {
-  .ag-tile__dot { forced-color-adjust: none; border: 1px solid CanvasText; }
-}
+.ag-ov__mod--anomalies { grid-area: anomalies; }
+.ag-ov__mod--loans { grid-area: loans; }
+.ag-ov__mod--locker { grid-area: locker; }
+.ag-ov__mod--operations { grid-area: operations; }
+.ag-ov__mod--reservations { grid-area: reservations; }
+.ag-ov__mod { gap: 0; padding: 22px 24px 18px; }
+.ag-ov__head { padding-bottom: 12px; }
+.ag-ov__headline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-width: 0; }
+.ag-ov__title:focus-visible { outline-offset: 2px; }
+.ag-ov__count { font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ag-text); }
+.ag-ov__count--none { font-weight: 400; color: var(--ag-text-2); }
+.ag-ov__headlink { font-size: 0.8125rem; font-weight: 500; }
+.ag-ov__content { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ag-ov__alert { display: grid; gap: 10px; }
+.ag-ov__empty, .ag-ov__note { font-size: 0.8125rem; line-height: 1.4; color: var(--ag-text-2); }
+.ag-ov__foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding-top: 4px; font-size: 0.8125rem; color: var(--ag-text-2); }
+.ag-ov__shown { font-variant-numeric: tabular-nums; }
+.ag-ov__stalechip { display: inline-flex; }
 
-/* Rows with an action beside the link (§2.3): the link stays the row, the button sits at its end. */
-.ag-ov__item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+/* Rows (board V3 « File d'attente »): a hairline above each, the link is the row, the action sits at its end. */
+.ag-ov__body { list-style: none; margin: 0; padding: 0; display: grid; }
+.ag-ov__line { border-top: 1px solid var(--ag-glass-border); }
+.ag-ov__line.ag-fold { max-height: 12rem; }
+.ag-ov__item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; }
 .ag-ov__item .ag-ov__row { min-width: 0; }
-.ag-ov__item > .ag-btn { margin-right: 10px; }
-.ag-ov__open { font-size: 0.8125rem; font-weight: 600; color: var(--ag-accent-text); text-decoration: underline; text-underline-offset: 3px; }
-
-.ag-ov__row { display: grid; gap: 4px; padding: 12px 14px; border-radius: var(--ag-r-item); border: 1px solid transparent; color: inherit; text-decoration: none; }
-a.ag-ov__row:hover { background: var(--ag-field); }
+.ag-ov__row { display: grid; gap: 6px; padding: 14px 0; color: inherit; text-decoration: none; border-radius: 12px; }
+a.ag-ov__row:hover .ag-ov__main { text-decoration: underline; text-underline-offset: 3px; }
 .ag-ov__chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.ag-ov__main { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; overflow-wrap: anywhere; }
-.ag-ov__code { font-size: 0.8125rem; font-weight: 500; letter-spacing: 0; color: var(--ag-text-2); font-variant-numeric: tabular-nums; }
+.ag-ov__main { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; overflow-wrap: anywhere; }
+.ag-ov__code { font-family: var(--ag-font-mono); font-size: 0.8125rem; font-weight: 500; letter-spacing: 0; color: var(--ag-text-2); }
 .ag-ov__meta { font-size: 0.8125rem; line-height: 1.4; color: var(--ag-text-2); overflow-wrap: anywhere; }
 .ag-ov__meta strong { font-weight: 600; color: var(--ag-text); }
+.ag-ov__open { font-weight: 600; color: var(--ag-accent-text); text-decoration: underline; text-underline-offset: 3px; }
+.ag-ov__skeleton { display: grid; }
+.ag-ov__skrow { display: grid; gap: 9px; padding: 14px 0; border-top: 1px solid var(--ag-glass-border); }
+.ag-ov__skchip { width: 160px; height: 24px; border-radius: 999px; }
+.ag-ov__skname { width: 280px; max-width: 100%; height: 17px; }
+.ag-ov__skmeta { width: 220px; max-width: 100%; height: 13px; }
 
-/* Locker */
-.ag-ov__lk { padding: 0 20px 14px; display: grid; gap: 8px; }
-.ag-ov__lk + .ag-ov__lk { border-top: 1px solid var(--ag-separator); padding-top: 14px; }
-.ag-ov__lkstatus, .ag-ov__lkcells { display: grid; gap: 8px; align-content: start; min-width: 0; }
-.ag-ov__lkline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 0.9375rem; }
-.ag-ov__lkcode { font-weight: 600; }
-.ag-ov__alert .ag-ov__lkcode { display: block; padding: 0 6px; }
-.ag-ov__lkstale { grid-column: 1 / -1; }
+/* Locker card: code and connection, then one small card per cell. */
+.ag-ov__lk { display: grid; gap: 10px; }
+.ag-ov__lkline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.ag-ov__lkcode { font-family: var(--ag-font-mono); font-weight: 600; overflow-wrap: anywhere; }
+.ag-ov__lkchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ag-ov__lkstatus { display: grid; gap: 4px; }
+.ag-ov__alert .ag-ov__lkcode { display: block; }
 .ag-ov__sub { font-size: 0.8125rem; color: var(--ag-text-2); line-height: 1.4; }
-.ag-ov__cells { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-.ag-ov__cells th, .ag-ov__cells td { padding: 8px 10px 8px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--ag-separator); overflow-wrap: anywhere; }
-.ag-ov__cells thead th { font-size: var(--ag-type-caption-size); font-weight: 500; color: var(--ag-text-2); }
-.ag-ov__cells tbody th { font-weight: 600; }
-.ag-ov__cells tbody tr:last-child th, .ag-ov__cells tbody tr:last-child td { border-bottom: 0; }
+.ag-ov__cells { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ag-ov__cell { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 18px; background: var(--ag-glass-ic); border: 1px solid var(--ag-glass-border); font-size: 0.875rem; min-width: 0; overflow-wrap: anywhere; }
+.ag-ov__cell--memory { background: transparent; border-style: dashed; border-color: var(--ag-control-border); }
+.ag-ov__cellcode { font-family: var(--ag-font-mono); font-weight: 700; }
+.ag-ov__cellasset, .ag-ov__cellwhen { color: var(--ag-text-2); }
+.ag-ov__cellwhen:empty { display: none; }
+.ag-ov__skcell { height: 92px; border-radius: 18px; }
 
-/* §2.4: the modules sit side by side only from 1280 px; below, each takes the full width. */
-@media (min-width: 1280px) {
-  .ag-ov__mod--operations, .ag-ov__mod--reservations { grid-column: span 6; }
-  .ag-ov__mod--anomalies { grid-column: span 7; }
-  .ag-ov__mod--loans { grid-column: span 5; }
-}
-@media (min-width: 1100px) {
-  .ag-ov__lk--wide { grid-template-columns: minmax(230px, 1fr) minmax(0, 2fr); gap: 8px 40px; align-items: start; }
+/* ---------- widths: approved boards V3_1024 and V3_390 (9 Dec. 2026) ---------- */
+@media (max-width: 1100px) {
+  /* V3_1024: the hero keeps 2 / 3 beside the band; tiles 3 + 2; the queue then the lockers, stacked. */
+  .ag-today__big { font-size: 7.5rem; }
+  .ag-band { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .ag-band__item { grid-column: span 2; }
+  .ag-band__item:nth-child(n + 4) { grid-column: span 3; }
+  .ag-ov { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'anomalies' 'loans' 'locker' 'operations' 'reservations'; }
 }
 @media (max-width: 1023px) {
-  .ag-ov__scroll { overflow: visible; padding: 0; }
-  .ag-ov__head { padding: 16px 16px 6px; }
-  .ag-ov__lk, .ag-ov__empty, .ag-ov__note { padding-left: 16px; padding-right: 16px; }
-  .ag-ov__foot { padding: 8px 16px 14px; }
+  .ag-today__top { grid-template-columns: minmax(0, 1fr); }
+  .ag-band { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ag-band__item, .ag-band__item:nth-child(n + 4) { grid-column: auto; }
+  .ag-band__item:last-child { grid-column: 1 / -1; }
 }
-@media (max-width: 559px) {
-  /* §8.1: one line per cell, « A1 · Ouverte · Déverrouillée · MM-001 », wrapping allowed; the column headers stay for
-     assistive technologies. */
-  .ag-ov__cells, .ag-ov__cells tbody, .ag-ov__cells tr { display: block; }
-  .ag-ov__cells thead { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .ag-ov__cells tbody tr { padding: 8px 0; border-bottom: 1px solid var(--ag-separator); }
-  .ag-ov__cells tbody tr:last-child { border-bottom: 0; }
-  .ag-ov__cells th, .ag-ov__cells td { display: inline; border-bottom: 0; padding: 0; overflow-wrap: break-word; }
-  .ag-ov__cells td::before { content: ' · '; color: var(--ag-text-2); }
-
-  /* §8.1: the band is compact; one detail line, one read line for the whole band, one stale notice under it. */
-  .ag-band-wrap { gap: 8px; margin-bottom: 16px; }
-  .ag-band { gap: 8px; }
-  .ag-tile { min-height: 88px; gap: 2px; padding: 10px 12px; }
-  .ag-tile__value { font-size: 1.5rem; line-height: 1.25; }
-  .ag-tile__read { display: none; }
-  /* §8.6: the locker detail holds one line; a tile too narrow for « Ouvert · fermeture 17 h 00 » drops « Ouvert · ». */
-  .ag-tile { container-type: inline-size; }
-  .ag-tile__detail:has(.ag-tile__lead) { white-space: nowrap; }
-  .ag-ov__stale { display: none; }
-  .ag-ov__stalechip { display: inline-flex; }
-  .ag-band__read { display: flex; }
-
-  /* §8.6: the two chips on one line and « Reconnaître » under the text, so the title keeps the row's width. */
+@media (max-width: 560px) {
+  /* V3_390: one column, tiles 2 + 2 + 1, the queue's action the full width under its row. */
+  .ag-today__hero { flex-wrap: nowrap; gap: 12px 20px; }
+  .ag-today__big { font-size: 6rem; }
+  .ag-today__lead { padding: 22px 20px; }
+  .ag-today__title { font-size: 1.5rem; }
+  .ag-ov__cells { grid-template-columns: minmax(0, 1fr); }
+  .ag-tile { min-height: 0; padding: 16px; }
+  .ag-ov__mod { padding: 20px 18px 16px; }
+  /* §8.6: « Reconnaître » under the text, so the title keeps the row's width. */
   .ag-ov__item { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .ag-ov__item > .ag-btn { justify-self: start; margin: -8px 0 8px 14px; }
-  .ag-ov__item .ag-ov__chips { flex-wrap: nowrap; }
-  /* §8.6 (Design, third QA review): an anomaly's detection time sits right of the chips, so the place line holds one
-     line; when the chips leave no room (320 px) it wraps under them, whole. The DOM keeps it after the place. */
-  .ag-ov__row:has(.ag-ov__when) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-  .ag-ov__row:has(.ag-ov__when) > .ag-ov__chips { order: 1; }
-  .ag-ov__row:has(.ag-ov__when) > .ag-ov__main { order: 3; flex-basis: 100%; }
-  .ag-ov__row:has(.ag-ov__when) > .ag-ov__meta { display: contents; }
-  .ag-ov__where { order: 4; flex-basis: 100%; }
-  .ag-ov__when { order: 2; margin-left: auto; }
-  .ag-ov__when-lead { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  /* §8.6: the « Non actualisé » chip of a stale module wraps under its title; the wrapped line adds no gap. */
-  .ag-ov__head, .ag-band__read { row-gap: 0; }
-  .ag-ov__lkline { row-gap: 2px; }
-}
-@media (max-width: 479px) {
-  .ag-ov__row { padding: 12px 10px; }
-  .ag-ov__item > .ag-btn { margin-left: 10px; }
-}
-@media (max-width: 359px) {
-  /* §8.6: 320 px tiles keep « fermeture 17 h 00 » on one line. */
-  .ag-tile { padding-inline: 10px; }
+  .ag-ov__item > .ag-btn { justify-self: stretch; margin: -4px 0 14px; }
+  .ag-ov__stale { display: none; }
 }
 @media (forced-colors: active) {
-  .ag-ov__mod--primary { border-color: CanvasText; }
-}
-@container (max-width: 210px) {
-  .ag-tile__lead { display: none; }
-  /* A window closing on another day (« fermeture jeu. 17 h 00 ») may not fit even reduced: it wraps, never overflows. */
-  .ag-tile__detail:has(.ag-tile__lead) { white-space: normal; }
+  .ag-tile, .ag-ov__cell { border: 1px solid CanvasText; }
+  .ag-tile__go { forced-color-adjust: none; background: ButtonText; color: ButtonFace; }
+  .ag-today__mark { border: 1px solid CanvasText; }
 }

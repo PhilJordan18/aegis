@@ -43,7 +43,7 @@ export function AnomalyFilterBar({ filters, labels, onApply, onClear }: AnomalyF
   const type = useSettledSelect(filters.type ?? '', (next) => set({ type: oneOf(next, ANOMALY_TYPES) }))
 
   return (
-    <div className="ag-an-filters" role="group" aria-label={t.filtersLabel}>
+    <div className="ag-an-filters ag-act-filters" role="group" aria-label={t.filtersLabel}>
       <div className="ag-an-filters__grid">
         <SelectField ref={statusRef} label={t.filterStatus} {...status}>
           <option value="">{t.filterAny}</option>

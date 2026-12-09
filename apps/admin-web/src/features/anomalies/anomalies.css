@@ -3,17 +3,6 @@
  * list and dossier sheets (equipment.css); only the rules this screen adds are here. Identity v3: opaque surfaces
  * and hairlines, no glass, no gradient, no chart. Prefix ag-an-.
  */
-.ag-an-lead { margin-top: 4px; max-width: 80ch; font-size: 0.9375rem; line-height: 1.5; color: var(--ag-text-2); }
-
-/* Permanent reminder: acknowledging is not resolving. */
-.ag-an-reminder {
-  display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; margin-bottom: 14px;
-  padding: 12px 14px; border-radius: var(--ag-r-control); background: var(--ag-info-bg); color: var(--ag-text);
-  font-size: 0.875rem; line-height: 1.45;
-}
-.ag-an-reminder > .ag-icon { margin-top: 1px; color: var(--ag-info-icon); }
-.ag-an-reminder strong { font-weight: 600; }
-
 /* Filters: a frameless toolbar like the catalog search, one line from 1100 px. */
 .ag-an-filters { margin-bottom: 12px; display: grid; grid-template-columns: minmax(0, 1fr); }
 .ag-an-filters__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 16px; align-items: start; }
@@ -64,5 +53,5 @@
 }
 
 @media (forced-colors: active) {
-  .ag-an-reminder, .ag-an-quote, .ag-an-evidence__item { border: 1px solid CanvasText; }
+  .ag-an-quote, .ag-an-evidence__item { border: 1px solid CanvasText; }
 }

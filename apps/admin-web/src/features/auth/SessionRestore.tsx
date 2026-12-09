@@ -6,7 +6,7 @@ import { Alert } from '../../ui/Alert'
 import { Brand } from '../../ui/Brand'
 import { ButtonLink, Button } from '../../ui/Button'
 import { Spinner } from '../../ui/Icon'
-import { LanguageSwitch } from '../language/LanguageSwitch'
+import { LanguagePill } from '../language/LanguagePill'
 import { useSession, useSessionStore, type RestoreFailure } from './session'
 import './sign-in.css'
 
@@ -17,7 +17,7 @@ function Frame({ children }: { readonly children: ReactNode }) {
       <header className="ag-signin__header">
         <Brand />
         <div className="ag-signin__tools">
-          <LanguageSwitch compact />
+          <LanguagePill />
         </div>
       </header>
       <div className="ag-signin__content ag-signin__content--single">

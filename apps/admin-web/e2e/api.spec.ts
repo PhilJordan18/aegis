@@ -54,10 +54,9 @@ test('an administrator signs in, reaches the Manager shell, and the token stays 
 
   await expect(page).toHaveURL(/\/equipements$/)
   await expect(page).toHaveTitle('Équipements — Aegis Manager')
-  await expect(page.getByRole('heading', { level: 1, name: 'Équipements' })).toBeFocused()
-  const sections = page.getByRole('navigation', { name: 'Sections' })
-  await expect(sections.getByRole('link', { name: 'Équipements' })).toHaveAttribute('aria-current', 'page')
-  await expect(sections.getByRole('button', { name: new RegExp(user.displayName) })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Parc équipements' })).toBeFocused()
+  await expect(page.getByRole('navigation', { name: 'Parc' }).getByRole('link', { name: 'Équipements' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('banner').getByRole('button', { name: new RegExp(user.displayName) })).toBeVisible()
 
   const meResponse = await me
   expect(meResponse.status()).toBe(200)
@@ -68,7 +67,7 @@ test('an administrator signs in, reaches the Manager shell, and the token stays 
   const storage = await page.evaluate(() => ({ local: { ...localStorage }, session: { ...sessionStorage }, cookie: document.cookie }))
   expect(storage).toEqual({ local: {}, session: {}, cookie: '' })
 
-  await sections.getByRole('button', { name: new RegExp(user.displayName) }).click()
+  await page.getByRole('banner').getByRole('button', { name: new RegExp(user.displayName) }).click()
   await page.getByRole('button', { name: 'Se déconnecter' }).click()
   await expect(page).toHaveURL(/\/connexion$/)
   await expect(page.getByRole('status').filter({ hasText: 'Vous êtes déconnecté.' })).toBeVisible()
@@ -161,7 +160,7 @@ test('an administrator opens Équipements, sees the units from the API and opens
   const requests = apiRequests(page)
   await signInWhenAllowed(page)
   await expect(page).toHaveURL(/\/equipements$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Équipements' })).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1, name: 'Parc équipements' })).toBeFocused()
 
   // The list comes from GET /admin/assets with the bearer token; the first unit is selected and read by id.
   await expect(page.getByRole('heading', { level: 2, name: /^\d+ exemplaires?$/ })).toBeVisible()
@@ -249,9 +248,9 @@ interface LiveStatus {
 const WORDS = {
   connection: { ONLINE: 'En ligne', OFFLINE: 'Hors ligne', UNKNOWN: 'État inconnu' },
   link: { CONNECTED: 'Connectée', DISCONNECTED: 'Déconnectée', UNKNOWN: 'Inconnue' },
-  reader: { HEALTHY: 'En bon état', FAULTED: 'En défaut', UNKNOWN: 'Inconnu' },
-  door: { OPEN: 'Ouverte', CLOSED: 'Fermée', UNKNOWN: 'Inconnue' },
-  lock: { LOCKED: 'Verrouillée', UNLOCKED: 'Déverrouillée', UNKNOWN: 'Inconnue' },
+  reader: { HEALTHY: 'lecteur RFID en service', FAULTED: 'lecteur RFID en défaut', UNKNOWN: 'lecteur RFID inconnu' },
+  door: { OPEN: 'Porte ouverte', CLOSED: 'Porte fermée', UNKNOWN: 'Porte inconnue' },
+  lock: { LOCKED: 'Verrouillée', UNLOCKED: 'Déverrouillée', UNKNOWN: 'Serrure inconnue' },
 } as const
 
 const word = (table: Record<string, string>, value: string): string => {
@@ -273,12 +272,13 @@ async function directStatus(request: APIRequestContext, lockerId: string, author
 async function expectPageShows(page: Page, status: LiveStatus) {
   const panel = page.getByRole('region', { name: new RegExp(status.code) })
   await expect(panel.getByRole('heading', { level: 2 })).toContainText(status.code)
-  const chip = panel.locator('.ag-diag .ag-chip')
+  const chip = panel.locator('.ag-lk-card__top .ag-chip')
   await expect(chip).toHaveText(word(WORDS.connection, status.connectionStatus))
   await expect(chip.locator('svg')).toHaveCount(1)
-  const signal = panel.locator('.ag-lk__signal')
+  // V3: the server's time of the last signal as the large line, with its label; never a computed duration (#266).
+  const signal = panel.locator('.ag-lk-card__signal')
   if (status.lastSeenAt === null) await expect(signal).toHaveText('Aucun signal reçu')
-  else await expect(signal).toContainText('Dernier signal')
+  else await expect(signal).toContainText('dernier signal')
 
   // The window is the server's verdict, shown as sent: no schedule says so, and no zone is invented.
   const { currentWindow } = status
@@ -290,12 +290,12 @@ async function expectPageShows(page: Page, status: LiveStatus) {
   }
   if (currentWindow.timeZone !== null) await expect(panel).toContainText(currentWindow.timeZone)
 
-  // While the locker is not ONLINE, an observed cell is its last known state: the note says so and the table points to it.
+  // While the locker is not ONLINE, an observed cell is its last known state: the note says so and the cell list points to it.
   const lastKnown = status.connectionStatus !== 'ONLINE' && status.compartments.some((compartment) => compartment.lastObservedAt !== null)
   const note = panel.locator('.ag-lk__lastknown')
   if (lastKnown) {
-    await expect(note).toContainText('Dernier état connu')
-    await expect(panel.locator('table.ag-lk-table')).toHaveAttribute('aria-describedby', (await note.getAttribute('id')) ?? 'missing')
+    await expect(note).toContainText('dernier état connu')
+    await expect(panel.locator('ul.ag-lk-cells')).toHaveAttribute('aria-describedby', (await note.getAttribute('id')) ?? 'missing')
   } else await expect(note).toHaveCount(0)
 
   // Reported device errors (#29, 09 §8.6): the same groups, in the server order, each with its code and count.
@@ -317,21 +317,20 @@ async function expectPageShows(page: Page, status: LiveStatus) {
     await expect(errors).toContainText(status.lastSeenAt === null ? 'Aucun signal reçu du casier' : 'Aucune erreur signalée depuis le dernier démarrage')
   }
 
-  const rows = panel.getByRole('row')
-  await expect(rows).toHaveCount(status.compartments.length + 1)
+  // V3: one card per compartment in the labelled list, identified by its code.
+  const cards = panel.locator('ul.ag-lk-cells > li')
+  await expect(cards).toHaveCount(status.compartments.length)
   for (const compartment of status.compartments) {
-    const row = rows.filter({ has: page.getByRole('rowheader', { name: compartment.code, exact: true }) })
-    await expect(row).toHaveCount(1)
-    const cells = row.getByRole('cell')
-    await expect(cells.nth(0)).toHaveText(new RegExp(compartment.enabled ? 'Oui$' : 'Non$'))
-    await expect(cells.nth(1)).toContainText(word(WORDS.link, compartment.connectionStatus))
-    await expect(cells.nth(2)).toContainText(word(WORDS.reader, compartment.rfidReaderStatus))
-    await expect(cells.nth(3)).toContainText(word(WORDS.door, compartment.doorState))
-    await expect(cells.nth(4)).toContainText(word(WORDS.lock, compartment.lockState))
-    if (compartment.lastObservedAt === null) await expect(cells.nth(5)).toContainText('Aucune observation')
-    else await expect(cells.nth(5)).not.toContainText('Aucune observation')
+    const card = cards.filter({ has: page.locator('.ag-lk-cell__code', { hasText: new RegExp(`^${compartment.code}$`) }) })
+    await expect(card).toHaveCount(1)
+    await expect(card).toContainText(compartment.enabled ? 'cellule activée' : 'cellule désactivée')
+    await expect(card.locator('.ag-lk-cell__head')).toContainText(word(WORDS.link, compartment.connectionStatus))
+    await expect(card).toContainText(word(WORDS.reader, compartment.rfidReaderStatus))
+    await expect(card).toContainText(word(WORDS.door, compartment.doorState))
+    await expect(card).toContainText(word(WORDS.lock, compartment.lockState))
     if (lastKnown && compartment.lastObservedAt !== null) {
-      for (const column of [1, 2, 3, 4]) await expect(cells.nth(column).locator('.ag-chip')).toHaveCount(0)
+      await expect(card).toHaveClass(/ag-lk-cell--stale/)
+      await expect(card.locator('.ag-chip')).toHaveCount(0)
     }
   }
 }
@@ -352,10 +351,10 @@ test('Casiers (catalog discovery): the chip and every compartment row match a di
   await expect(page).toHaveURL(/\/equipements$/)
   // Through the shell link, in the same session: no reload, so the in-memory token survives.
   const statusPromise = page.waitForRequest((candidate) => /\/api\/v1\/lockers\/[^/]+\/status$/.test(new URL(candidate.url()).pathname))
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Casiers' }).click()
+  await page.getByRole('navigation', { name: 'Parc' }).getByRole('link', { name: 'Casiers' }).click()
   await expect(page).toHaveURL(/\/casiers$/)
   await expect(page).toHaveTitle('Casiers — Aegis Manager')
-  await expect(page.getByRole('heading', { level: 1, name: 'Casiers' })).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1, name: 'Parc casiers' })).toBeFocused()
 
   // Which locker the page found is read from its own request: the catalog placements name it.
   const statusRequest = await statusPromise
@@ -389,7 +388,7 @@ test('Casiers (?casier=): the named locker is read directly and matches a direct
     window.history.pushState(null, '', `/casiers?casier=${lockerId}`)
     window.dispatchEvent(new PopStateEvent('popstate'))
   }, DEMO_LOCKER_ID)
-  await expect(page.getByRole('heading', { level: 1, name: 'Casiers' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Parc casiers' })).toBeVisible()
   const statusRequest = await statusPromise
   const authorization = (await statusRequest.headerValue('authorization')) ?? ''
   expect(authorization).toMatch(/^Bearer \S+$/)
@@ -586,7 +585,7 @@ test('CFG-02 schedule: an administrator edits the seven-day schedule of a locker
   const active = (await direct.json()) as { timeZone: string; windows: unknown[] }
   expect(active.timeZone).toBe('America/Toronto')
   expect(active.windows).toEqual(sent.windows)
-  await expect(page.locator('.ag-lk__window')).toContainText(/Fuseau du casier\s: America\/Toronto/)
+  await expect(page.locator('.ag-lk-card__window')).toContainText(/Fuseau du casier\s: America\/Toronto/)
 
   // Opening again reads the saved version back.
   const reread = page.waitForResponse((answer) => answer.request().method() === 'GET' && new URL(answer.url()).pathname === schedulePath)

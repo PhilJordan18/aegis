@@ -139,13 +139,8 @@ export const SCENARIOS: readonly Scenario[] = [
     state: 'menu-compte',
     path: '/apercu/equipements',
     reach: async (page) => {
-      const sidebar = page.getByRole('navigation', { name: 'Sections' })
-      if (await sidebar.isVisible()) {
-        await sidebar.getByRole('button', { name: /Administrateur Démo/ }).click()
-      } else {
-        await page.getByRole('button', { name: 'Ouvrir le menu' }).click()
-      }
-      await page.getByRole('radio', { name: 'Système' }).first().waitFor({ state: 'visible' })
+      await page.getByRole('banner').getByRole('button', { name: /Administrateur Démo/ }).click()
+      await page.getByRole('button', { name: 'Se déconnecter' }).waitFor({ state: 'visible' })
     },
   },
   ...catalogScenarios,

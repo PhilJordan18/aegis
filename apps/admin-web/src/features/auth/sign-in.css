@@ -1,69 +1,87 @@
 /*
- * Sign-in, v3 identity (docs/design/manager-v3/). Desktop: header (brand, language), the
- * typographic promise on the left and the sign-in card on the right, footer. Small screens:
- * the card first, the promise hidden. Opaque surfaces; the only light is one localized halo
- * behind the promise. The card is anchored at the top, and every global error is announced
- * below the button, so an error moves neither a field nor the button.
- * Also the frame of the not-found page.
+ * Sign-in, V3 glass identity (#266, boards « Connexion », « envoi en cours », « refus », « trop de tentatives »,
+ * « service injoignable », dark and light). Header: brand, « Site public », the FR | EN pill. The promise on the left,
+ * the glass card on the right; a global notice opens the card, above the fields. Small screens: the card first, the
+ * promise hidden. Also the frame of the not-found page and of the session restoration.
  */
-.ag-signin { flex: 1; display: flex; flex-direction: column; min-height: 100vh; }
+.ag-signin {
+  position: relative; isolation: isolate; flex: 1; display: flex; flex-direction: column; min-height: 100vh;
+  background: var(--ag-v3-canvas); color: var(--ag-text); overflow: hidden;
+}
+.ag-signin > .ag-ambient { z-index: -1; }
 
 .ag-signin__header {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  padding: 20px clamp(20px, 3vw, 40px); border-bottom: 1px solid var(--ag-border);
+  padding: 24px 40px 0;
 }
-.ag-signin__tools { display: flex; align-items: center; gap: 16px; }
-.ag-signin__home { padding: 6px 4px; gap: 8px; text-decoration: none; }
-.ag-signin__home:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ag-signin__tools { display: flex; align-items: center; gap: 14px; }
+.ag-signin__home {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 4px; border-radius: 999px;
+  font-size: 14px; color: var(--ag-text-2); text-decoration: none;
+}
+.ag-signin__home:hover { color: var(--ag-text); text-decoration: underline; text-underline-offset: 3px; }
 .ag-signin__home .ag-icon { width: 18px; height: 18px; }
 
 .ag-signin__content {
-  flex: 1; position: relative;
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, var(--ag-signin-w));
-  gap: clamp(32px, 5vw, 72px); align-items: start; align-content: start;
-  padding: clamp(40px, 9vh, 96px) clamp(24px, 4.5vw, 72px) 56px;
+  flex: 1; position: relative; width: 100%; max-width: 1200px; margin: 0 auto;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 480px);
+  gap: 72px; align-items: center; align-content: center;
+  padding: 40px 40px 48px;
 }
-.ag-signin__content--single { grid-template-columns: minmax(0, var(--ag-signin-w)); justify-content: center; }
-/* Localized light: it accompanies the promise and never reaches the card or a message. */
-.ag-signin__content::before {
-  content: ''; position: absolute; pointer-events: none; left: -8%; top: -4%; width: 62%; height: 78%;
-  background: radial-gradient(ellipse at 38% 42%, var(--ag-halo), transparent 68%);
-}
-.ag-signin__content--single::before { display: none; }
+.ag-signin__content--single { grid-template-columns: minmax(0, 480px); justify-content: center; }
 /* The card comes first in the document (heading, then form); the promise sits to its left. */
-.ag-signin__intro { grid-column: 1; grid-row: 1; position: relative; padding-top: 6px; }
+.ag-signin__intro { grid-column: 1; grid-row: 1; position: relative; }
+.ag-signin__intro .ag-promise__tagline { margin-bottom: 28px; font-family: var(--ag-font-mono); font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ag-text-2); }
+.ag-signin__intro .ag-promise__signature { font-size: clamp(56px, 7.2vw, 104px); font-weight: 500; letter-spacing: -0.055em; line-height: 0.98; }
+.ag-signin__intro .ag-promise__description { margin-top: 28px; max-width: 460px; font-size: 20px; line-height: 1.45; }
+.ag-signin__intro .ag-promise__rule { display: none; }
 .ag-signin__card {
-  grid-column: 2; grid-row: 1; position: relative; width: 100%; max-width: var(--ag-signin-w); justify-self: end;
-  padding: 32px; background: var(--ag-surface); border: 1px solid var(--ag-border); border-radius: var(--ag-r-card);
-  box-shadow: var(--ag-shadow-float);
+  grid-column: 2; grid-row: 1; position: relative; width: 100%; max-width: 480px; justify-self: end;
+  padding: 36px; border-radius: 32px; border: 1px solid var(--ag-glass-border); background: var(--ag-glass);
+  -webkit-backdrop-filter: var(--ag-glass-blur); backdrop-filter: var(--ag-glass-blur); box-shadow: var(--ag-glass-shadow);
 }
+/* Refused credentials: one short shake of the card (board « Connexion · refus »). Reduced motion: none. */
+.ag-signin__card--refused { animation: ag-signin-shake 360ms var(--ag-ease-out); }
+@keyframes ag-signin-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(3px); }
+}
+:root[data-motion='reduced'] .ag-signin__card--refused { animation: none; }
 .ag-signin__content--single .ag-signin__card { grid-column: 1; justify-self: stretch; }
-.ag-signin__eyebrow { margin-bottom: 10px; }
-.ag-signin__title {
-  font-size: var(--ag-type-title-card-size); line-height: var(--ag-type-title-card-lh);
-  font-weight: var(--ag-type-title-card-weight); letter-spacing: var(--ag-type-title-card-track);
-}
-.ag-signin__sub { margin-top: 6px; font-size: var(--ag-type-caption-size); line-height: 1.55; color: var(--ag-text-2); }
+.ag-signin__eyebrow { margin-bottom: 8px; font-family: var(--ag-font-mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ag-text-2); }
+.ag-signin__title { font-size: 34px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em; }
+.ag-signin__sub { margin-top: 8px; font-size: 16px; line-height: 1.45; color: var(--ag-text-2); }
 .ag-signin__body { margin-top: 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .ag-signin__form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 22px; min-width: 0; }
 .ag-signin__submit { margin-top: 10px; }
-.ag-signin__alert:not(:empty) { margin-top: 16px; }
+.ag-signin__submit .ag-btn { justify-content: space-between; padding: 0 22px; }
+.ag-signin__alert:not(:empty) { margin-bottom: 16px; }
+/* Board notices: a glass tint of the state colour; the icon and the title carry the meaning, not the colour. */
+.ag-signin__alert .ag-alert {
+  gap: 12px; padding: 14px 16px; border-radius: 18px; color: var(--fg);
+  border: 1px solid color-mix(in srgb, var(--ic) 42%, transparent);
+  background: linear-gradient(140deg, color-mix(in srgb, var(--ic) 24%, transparent), color-mix(in srgb, var(--ic) 9%, transparent));
+}
+.ag-signin__alert .ag-alert__title { font-size: 15px; }
+.ag-signin__alert .ag-alert__body { font-size: 14px; color: var(--fg); }
 .ag-signin__mention { display: flex; gap: 8px; align-items: flex-start; margin-top: 16px; font-size: var(--ag-type-caption-size); line-height: 1.5; color: var(--ag-text-2); }
-.ag-signin__mention .ag-icon { width: 16px; height: 16px; margin-top: 2px; color: var(--ag-text-3); }
+.ag-signin__mention .ag-icon { width: 16px; height: 16px; margin-top: 2px; color: var(--ag-text-2); }
 .ag-signin__who { font-size: var(--ag-type-caption-size); color: var(--ag-text-2); overflow-wrap: anywhere; }
 .ag-signin__who .ag-tnum { color: var(--ag-text); font-weight: 500; }
 .ag-signin__foot {
   display: flex; justify-content: space-between; align-items: center; gap: 8px 18px; flex-wrap: wrap;
-  padding: 20px clamp(20px, 3vw, 40px); border-top: 1px solid var(--ag-border);
-  font-size: var(--ag-type-caption-size); line-height: 1.5; color: var(--ag-text-2);
+  padding: 0 40px 32px; font-size: var(--ag-type-caption-size); line-height: 1.5; color: var(--ag-text-2);
 }
 
 /* Fields: persistent label above, no placeholder. One line of message is reserved under each, so a one-line error moves nothing. */
 .ag-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
-.ag-field__label { font-size: var(--ag-type-label-size); font-weight: var(--ag-type-label-weight); line-height: 1.3; color: var(--ag-text); }
+.ag-field__label { font-size: 15px; font-weight: 500; line-height: 1.3; color: var(--ag-text); }
 .ag-field__control {
-  display: flex; align-items: center; min-width: 0; min-height: var(--ag-control-h-lg); padding: 0 6px 0 14px;
-  border-radius: var(--ag-r-field); border: 1px solid var(--ag-control-border); background: var(--ag-field);
+  display: flex; align-items: center; min-width: 0; min-height: 58px; padding: 0 8px 0 18px;
+  border-radius: 18px; border: 1px solid var(--ag-control-border); background: var(--ag-glass-ic);
 }
 /* The input's intrinsic width overflows at 320 px without these three declarations. */
 .ag-field__control input {
@@ -71,9 +89,9 @@
   border: 0; background: transparent; padding: 0; font-size: 1rem; color: var(--ag-text); outline: none;
 }
 .ag-field__control:has(input:focus-visible) {
-  border-color: var(--ag-focus); outline: 2px solid var(--ag-focus); outline-offset: 2px; box-shadow: 0 0 0 5px var(--ag-focus-halo);
+  border-color: var(--ag-accent-text); outline: 2px solid var(--ag-focus); outline-offset: 2px; box-shadow: 0 0 0 3px var(--ag-surface-selected);
 }
-.ag-field__control[data-invalid] { border: 1.5px solid var(--ag-blocked-fg); padding-left: 13.5px; }
+.ag-field__control[data-invalid] { border: 1.5px solid var(--ag-blocked-fg); padding-left: 17.5px; }
 .ag-field__control[data-readonly] { background: var(--ag-canvas); }
 .ag-field__slot { min-height: 20px; }
 .ag-field__error {
@@ -82,25 +100,24 @@
 }
 .ag-field__error .ag-icon { width: 16px; height: 16px; margin-top: 2px; color: var(--ag-blocked-fg); }
 .ag-field__reveal {
-  flex: none; min-width: 44px; min-height: 36px; padding: 0 10px; border-radius: var(--ag-r-small); border: 0;
-  background: transparent; color: var(--ag-accent-text); font-size: var(--ag-type-caption-size); font-weight: 500; cursor: pointer;
+  flex: none; min-width: 44px; min-height: 40px; padding: 0 10px; border-radius: 999px; border: 0;
+  background: transparent; color: var(--ag-accent-text); font-size: 14px; font-weight: 500; cursor: pointer;
 }
 .ag-field__reveal:hover { background: var(--ag-accent-soft); }
 
-@media (max-width: 899px) {
-  .ag-signin__content { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 28px; padding: 48px 28px 40px; }
-  .ag-signin__card { padding: 26px; }
+@media (max-width: 1100px) {
+  .ag-signin__content { grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); gap: 40px; padding: 40px 28px; }
+  .ag-signin__card { padding: 28px; }
 }
 /* Small screen: the form comes first and the promise is not shown (v3 mock). */
 @media (max-width: 719px) {
   .ag-signin__content, .ag-signin__content--single { display: block; padding: 28px 20px 32px; }
-  .ag-signin__content::before { display: none; }
   .ag-signin__intro { display: none; }
-  .ag-signin__card { max-width: 440px; margin: 0 auto; padding: 24px; }
-  .ag-signin__header { padding: 16px 20px; }
-  .ag-signin__foot { flex-direction: column; align-items: flex-start; padding: 20px; }
+  .ag-signin__card { max-width: 440px; margin: 0 auto; padding: 24px; border-radius: 28px; }
+  .ag-signin__header { padding: 16px 20px 0; }
+  .ag-signin__foot { flex-direction: column; align-items: flex-start; padding: 0 20px 24px; }
 }
-/* The brand link already leads to the landing page; « Accueil » yields its room to « Manager » and the language switch. */
+/* The brand link already leads to the landing page; « Site public » yields its room to « Manager » and the language switch. */
 @media (max-width: 479px) {
   .ag-signin__home { display: none; }
 }
@@ -111,8 +128,8 @@
 }
 
 @media (forced-colors: active) {
-  .ag-signin__content::before { display: none; }
   .ag-signin__card { border-color: CanvasText; }
+  .ag-signin__alert .ag-alert { border-color: CanvasText; }
   .ag-field__control { border-color: CanvasText; }
   .ag-field__control:has(input:focus-visible) { outline-color: Highlight; }
   .ag-field__control[data-invalid] { border-width: 2px; }
@@ -123,3 +140,5 @@
 .ag-signin__restoring { display: flex; align-items: center; gap: 10px; margin-top: 22px; font-size: var(--ag-type-caption-size); color: var(--ag-text-2); }
 .ag-restoring__spinner { display: inline-flex; width: 18px; height: 18px; color: var(--ag-accent-text); }
 .ag-restoring__spinner .ag-spinner { width: 100%; height: 100%; }
+.ag-spinner { animation: ag-spin 800ms linear infinite; }
+@keyframes ag-spin { to { transform: rotate(360deg); } }

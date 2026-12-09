@@ -1,0 +1,187 @@
+/*
+ * Activité (#266 boards V3Prets, V3Activite, V3Audit): the three pages in glass cards. The list and dossier keep their
+ * structure (equipment.css, data-table.css); every rule here is scoped to `.ag-act`, the page root, because the same
+ * list and dossier classes serve Équipements and the Vue d'ensemble loads transactions.css too.
+ */
+.ag-page.ag-act { gap: 24px; }
+
+/* ---------- tools on the right of the sub-tabs ---------- */
+.ag-act .ag-v3-tools__end { justify-content: flex-end; }
+.ag-act-filters { flex: 1 1 620px; min-width: 0; max-width: 100%; }
+.ag-act .ag-filters, .ag-act .ag-an-filters { margin-bottom: 0; }
+.ag-act .ag-v3-tools__end .ag-ff__label { font-size: 0.8125rem; font-weight: 500; color: var(--ag-text-2); }
+.ag-act .ag-v3-tools__end .ag-ff__control {
+  min-height: 44px; padding: 0 16px; border-radius: 999px; font-size: 0.875rem;
+  background: var(--ag-glass); border-color: var(--ag-glass-border);
+}
+.ag-act .ag-v3-tools__end .ag-ff__control[aria-invalid='true'] { border-color: var(--ag-blocked-fg); }
+.ag-act .ag-v3-tools__end .ag-chips { margin-bottom: 0; }
+
+/* View switch of Réservations et prêts: links, the current one inverted with a dot, as the segmented pill group. */
+.ag-act-views { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 999px; }
+.ag-act-views a {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 999px;
+  font-size: 0.875rem; font-weight: 500; color: var(--ag-text-2); text-decoration: none; white-space: nowrap;
+  transition: background-color var(--ag-motion-fast) var(--ag-ease-out), color var(--ag-motion-fast) var(--ag-ease-out);
+}
+.ag-act-views a:hover { color: var(--ag-text); }
+.ag-act-views a[aria-current='page'] { background: var(--ag-btn); color: var(--ag-btn-ink); font-weight: 600; }
+.ag-act-views a[aria-current='page']::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/* Audit: the closed disclosure is a pill; open, its fields take the whole line in a glass panel. */
+.ag-act .ag-au-disclosure { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.ag-act .ag-au-disclosure > summary {
+  display: inline-flex; min-height: 44px; padding: 0 18px; border-radius: 999px; font-size: 0.875rem; font-weight: 500;
+  background: var(--ag-glass); border: 1px solid var(--ag-glass-border);
+}
+.ag-act .ag-au-disclosure[open] { flex: 1 1 100%; }
+.ag-act .ag-au-disclosure[open] > summary { margin-bottom: 10px; }
+.ag-act .ag-au-filters { margin: 0; padding: 16px 20px 12px; border-radius: 22px; background: var(--ag-glass); border: 1px solid var(--ag-glass-border); }
+
+/* ---------- the table and its dossier side by side from 1280 px; V3Prets_1024 stacks the dossier under the full table below ---------- */
+.ag-act .ag-eq { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
+.ag-act .ag-eq.ag-eq--table { grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); }
+.ag-act .ag-eq.ag-eq--single { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 1279px) {
+  .ag-act .ag-eq, .ag-act .ag-eq.ag-eq--table { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* A card holds its own padding in its blocks, so that the list scrolls edge to edge inside it. */
+.ag-card.ag-act-card { padding: 0; gap: 0; min-height: 0; overflow: hidden; }
+@media (max-width: 1023px) {
+  .ag-card.ag-act-card { overflow: visible; }
+}
+.ag-act-card .ag-list__head { padding: 24px 24px 14px; align-items: center; gap: 8px 16px; }
+.ag-act-card .ag-list__title { font-size: 1.25rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; }
+.ag-act-card .ag-list__meta { font-size: 0.8125rem; }
+.ag-act-card .ag-list__alerts { padding: 0 24px 14px; }
+.ag-act-card .ag-list__empty { padding: 14px 24px 24px; border-top: 1px solid var(--ag-glass-border); }
+.ag-act-card .ag-list__foot, .ag-act-card .ag-pager { padding-left: 24px; padding-right: 24px; border-top-color: var(--ag-glass-border); }
+
+/* Rows: a hairline above each, the selected one on its own rounded field (`.q`, `.q.sel`). */
+.ag-act-card .ag-list__items:not(.ag-tbl-wrap) { gap: 0; padding: 0 24px 8px; }
+.ag-act-card .ag-item {
+  padding: 14px 0; border: 0; border-top: 1px solid var(--ag-glass-border); border-radius: 0;
+  transition: background-color var(--ag-motion-fast) var(--ag-ease-out);
+}
+.ag-act-card a.ag-item:hover, .ag-act-card .ag-item[aria-current='true'] { margin: 0 -12px; padding-left: 12px; padding-right: 12px; border-radius: 14px; border-top-color: transparent; }
+.ag-act-card a.ag-item:hover { background: var(--ag-glass-ic); }
+.ag-act-card .ag-item[aria-current='true'] { background: var(--ag-surface-selected); border-color: transparent; }
+.ag-act-card .ag-item__name, .ag-act-card .ag-item__title { font-size: 1rem; letter-spacing: -0.01em; }
+.ag-act-card .ag-item__facts { font-size: 0.8125rem; }
+/* `.ag-fold` animates max-height to 0: a definite start height lets it shrink instead of snapping. */
+.ag-act-card .ag-list__items > li.ag-fold { max-height: 14rem; }
+.ag-act-note strong { font-weight: 600; color: var(--ag-text); }
+
+/*
+ * Glass tables from 1024 px (#266 decision, V3PretsTableau and V3AuditTableau `.tb`): small uppercase heads, a hairline
+ * above each row, the hovered and the selected row on their own rounded field. Separate borders: a collapsed table
+ * ignores the cells' radius.
+ */
+.ag-act-card .ag-tbl-wrap { padding: 4px 10px 8px; }
+.ag-act-card .ag-tbl { border-collapse: separate; border-spacing: 0; font-size: 0.875rem; }
+.ag-act-card .ag-tbl thead th {
+  padding: 0 12px 12px; border-bottom: 0; font-size: 0.75rem; font-weight: 500; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--ag-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ag-act-card .ag-tbl td { padding: 13px 12px; border-bottom: 0; border-top: 1px solid var(--ag-glass-border); vertical-align: middle; transition: background-color var(--ag-motion-fast) var(--ag-ease-out); }
+.ag-act-card .ag-tbl th:first-child, .ag-act-card .ag-tbl td:first-child { padding-left: 14px; }
+.ag-act-card .ag-tbl th:last-child, .ag-act-card .ag-tbl td:last-child { padding-right: 14px; }
+.ag-act-card .ag-tbl__row, .ag-act-card .ag-tbl__row:hover, .ag-act-card .ag-tbl__row[aria-current='true'] { background: none; box-shadow: none; }
+.ag-act-card .ag-tbl__row:hover > td { background: var(--ag-glass-ic); }
+.ag-act-card .ag-tbl__row[aria-current='true'] > td { background: var(--ag-surface-selected); }
+.ag-act-card .ag-tbl__row:is(:hover, [aria-current='true']) > td,
+.ag-act-card .ag-tbl__row:is(:hover, [aria-current='true']) + tr > td { border-top-color: transparent; }
+.ag-act-card .ag-tbl__row > td:first-child { border-radius: 14px 0 0 14px; }
+.ag-act-card .ag-tbl__row > td:last-child { border-radius: 0 14px 14px 0; }
+.ag-act-card .ag-tbl .ag-tbl__col--status { width: 156px; }
+.ag-act-card .ag-tbl .ag-tbl__col--open { width: 104px; }
+.ag-act-card .ag-tbl .ag-tbl__cell--open { text-align: right; }
+.ag-act-card .ag-tbl .ag-tbl__cell--period, .ag-act-card .ag-tbl .ag-tbl__cell--due, .ag-act-card .ag-tbl .ag-tbl__cell--checkout, .ag-act-card .ag-tbl .ag-tbl__cell--created { font-variant-numeric: tabular-nums; }
+.ag-act-card .ag-tbl .ag-tbl__cell--person { color: var(--ag-text-2); }
+/* The equipment (or the operation) over its code in mono. */
+.ag-act-asset { display: grid; gap: 2px; min-width: 0; }
+.ag-act-asset__name { font-weight: 600; overflow-wrap: break-word; }
+.ag-act-asset__code { font-family: var(--ag-font-mono); font-size: 0.8125rem; color: var(--ag-text-2); overflow-wrap: anywhere; }
+/* « Ouvrir »: the row's link, as the boards' secondary pill. */
+.ag-act-card .ag-act-open {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 16px; border-radius: 999px;
+  font-size: 0.8125rem; font-weight: 500; white-space: nowrap; color: var(--ag-text);
+  background: var(--ag-glass-ic); border: 1px solid var(--ag-glass-border);
+  transition: background-color var(--ag-motion-fast) var(--ag-ease-out);
+}
+.ag-act-card .ag-act-open:hover { border-color: var(--ag-control-border); }
+
+/* ---------- dossier ---------- */
+.ag-act-card .ag-dossier__scroll { padding: 24px; border-radius: 0; background: none; }
+.ag-act-card .ag-dossier__title { font-size: 1.5rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; }
+.ag-act-card .ag-dossier__skel, .ag-act-card .ag-dossier__alert { padding: 24px; }
+.ag-act-card .ag-diag--none { background: var(--ag-glass-ic); border-color: var(--ag-glass-border); }
+.ag-act-note { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--ag-glass-border); font-size: 0.8125rem; line-height: 1.45; color: var(--ag-text-2); }
+
+/* The loan's date in large type (`.bigline.dt`), as the server sent it. */
+.ag-act-bigline { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 18px; }
+.ag-act-bigline__label { font-size: 0.875rem; color: var(--ag-text-2); }
+.ag-act-bigline__value { font-size: 2.5rem; font-weight: 500; line-height: 1.05; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (max-width: 559px) {
+  .ag-act-bigline__value { font-size: 2rem; }
+}
+
+/* ---------- skeletons: the final shapes, never a zero ---------- */
+.ag-act-card .ag-skel { gap: 10px; padding: 14px 0; border-top: 1px solid var(--ag-glass-border); border-radius: 0; }
+.ag-act-card .ag-list__items[aria-hidden='true'] { padding: 0 24px 8px; gap: 0; }
+.ag-act-sk { height: 12px; border-radius: 6px; }
+.ag-act-sk--chip { width: 38%; height: 26px; border-radius: 999px; }
+.ag-act-sk--name { width: 62%; height: 16px; }
+.ag-act-sk--facts { width: 80%; }
+.ag-act-sk--title { width: 55%; height: 28px; border-radius: 10px; }
+.ag-act-sk--block { width: 100%; height: 88px; border-radius: 18px; }
+
+/* ---------- physical sequence of an operation (`.track`): dot, step, then its instant on the right ---------- */
+.ag-act-card .ag-tl__item { grid-template-columns: 22px minmax(0, 1fr) auto; gap: 0 12px; align-items: start; min-height: 38px; padding: 9px 0; }
+.ag-act-card .ag-tl__item::before { display: none; }
+.ag-act-card .ag-tl__dot { grid-column: 1; grid-row: 1; justify-self: center; width: 12px; height: 12px; margin-top: 5px; border-width: 0; }
+.ag-act-card .ag-tl__label { grid-column: 2; grid-row: 1; color: var(--ag-text-2); }
+.ag-act-card .ag-tl__item:last-child .ag-tl__label { color: var(--ag-text); font-weight: 600; }
+.ag-act-card .ag-tl__time { grid-column: 3; grid-row: 1; font-family: var(--ag-font-mono); font-size: 0.8125rem; text-align: right; padding-top: 2px; }
+.ag-act-card .ag-tl__item--absent .ag-tl__dot { border-width: 2px; }
+@media (max-width: 559px) {
+  .ag-act-card .ag-tl__item { grid-template-columns: 22px minmax(0, 1fr); }
+  .ag-act-card .ag-tl__time { grid-column: 2; grid-row: 2; text-align: left; }
+}
+
+/* ---------- Audit: the day as a small uppercase line with a hairline, the hour in mono (`.day`, `.ev`) ---------- */
+.ag-act-card .ag-au-cards .ag-au-day { display: flex; align-items: center; gap: 12px; margin: 0; padding: 14px 24px 8px; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ag-text-2); }
+.ag-act-card .ag-au-cards .ag-au-day::after { content: ''; flex: 1; height: 1px; background: var(--ag-glass-border); }
+.ag-act-card .ag-list__items.ag-au-cards { padding: 0 0 8px; }
+.ag-act-card .ag-au-cards__list { gap: 2px; padding: 0 12px; }
+.ag-act-card .ag-au-cards .ag-item { padding: 11px 12px; border-top: 0; border-radius: 14px; }
+.ag-act-card .ag-au-cards a.ag-item:hover, .ag-act-card .ag-au-cards .ag-item[aria-current='true'] { margin: 0; }
+.ag-act-card .ag-au-table .ag-au-dayrow th {
+  padding: 16px 14px 8px; border: 0; background: none; font-family: var(--ag-font-mono); font-size: 0.75rem; font-weight: 500;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ag-text-2);
+}
+.ag-act-card .ag-au-ev__time { font-family: var(--ag-font-mono); color: var(--ag-text-2); white-space: nowrap; }
+.ag-act-card .ag-au-table .ag-au-ev__name { font-weight: 600; }
+.ag-act-card .ag-au-table td .ag-chip { margin-top: 0; }
+.ag-act-card .ag-au-table .ag-au-ev__actor { color: var(--ag-text-2); }
+.ag-act-card .ag-au-table .ag-tbl__col--result { width: 168px; }
+/* The read-only mark of the audit dossier, as the boards' dashed pill (`.ro`). */
+.ag-act-card .ag-au-readonly .ag-readonly {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 12px; border-radius: 999px;
+  border: 1px dashed var(--ag-control-border); font-size: 0.8125rem; font-weight: 500; color: var(--ag-text-2);
+  text-transform: none; letter-spacing: 0;
+}
+.ag-act-card .ag-au-more { border-top-color: var(--ag-glass-border); }
+.ag-act-card .ag-au-more__row, .ag-act-card .ag-au-more__end { padding-left: 24px; padding-right: 24px; }
+
+@media (max-width: 559px) {
+  .ag-act-card .ag-list__head, .ag-act-card .ag-dossier__scroll, .ag-act-card .ag-dossier__skel, .ag-act-card .ag-dossier__alert { padding-left: 16px; padding-right: 16px; }
+  .ag-act-card .ag-list__items:not(.ag-tbl-wrap), .ag-act-card .ag-list__alerts, .ag-act-card .ag-list__empty { padding-left: 16px; padding-right: 16px; }
+}
+@media (forced-colors: active) {
+  .ag-act-views a[aria-current='page'] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .ag-act .ag-au-disclosure > summary, .ag-act .ag-au-filters { border-color: CanvasText; }
+  .ag-act-card .ag-item[aria-current='true'] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .ag-act-card .ag-act-open, .ag-act-card .ag-au-readonly .ag-readonly { border-color: CanvasText; }
+}

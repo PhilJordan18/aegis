@@ -5,6 +5,7 @@ import { Button } from '../../ui/Button'
 import { StatusChip } from '../../ui/StatusChip'
 import { LAB_TIME_ZONE } from '../catalog/assetPresentation'
 import { StaleNotice } from '../catalog/StaleNotice'
+import { useRecompose } from '../display/useRecompose'
 import { AnomalyAlert } from './AnomalyAlert'
 import type { AnomalyReadFailure } from './anomalyFailure'
 import { anomalyTypeLabel, instantLabel, severityChip, statusChip } from './anomalyPresentation'
@@ -13,6 +14,7 @@ import '../pageTools/data-table.css'
 import { ChipLabel } from './ChipLabel'
 import type { LabelIndex } from '../labels/labelIndex'
 import type { AnomalyPage, AnomalyView } from './contract'
+import { useNewArrivals } from './useNewArrivals'
 
 interface AnomalyListProps {
   readonly page: AnomalyPage | undefined
@@ -29,6 +31,10 @@ interface AnomalyListProps {
   readonly readAt: string | null
   /** At least one filter is active: an empty page then says so, and offers « Tout afficher ». */
   readonly filtered: boolean
+  /** Identifies the view on screen (filters and page): arrivals are counted per view. */
+  readonly viewKey: string
+  /** Rows acknowledged here that the server confirmed: they fold until the refreshed page drops them. */
+  readonly folded: ReadonlySet<string>
   readonly hrefFor: (anomaly: AnomalyView) => string
   readonly onRetry: () => void
   readonly onSelect: (anomaly: AnomalyView, event: MouseEvent<HTMLAnchorElement>) => void
@@ -37,14 +43,16 @@ interface AnomalyListProps {
   readonly labels: LabelIndex
 }
 
-export function AnomalyList({ page, selectedId, loading, refreshing, failure, stale, retrying, readAt, filtered, hrefFor, onRetry, onSelect, onPage, onClearFilters, labels }: AnomalyListProps) {
+export function AnomalyList({ page, selectedId, loading, refreshing, failure, stale, retrying, readAt, filtered, viewKey, folded, hrefFor, onRetry, onSelect, onPage, onClearFilters, labels }: AnomalyListProps) {
   const { m } = useI18n()
   const titleId = useId()
+  const card = useRecompose<HTMLElement>()
   const t = m.anomalies
   const items = page?.items ?? []
+  const arrivals = useNewArrivals(viewKey, refreshing ? undefined : page?.items)
 
   return (
-    <section className="ag-panel ag-list" aria-labelledby={titleId} aria-busy={loading || refreshing || undefined}>
+    <section ref={card} className="ag-card ag-act-card ag-list" aria-labelledby={titleId} aria-busy={loading || refreshing || undefined}>
       <div className="ag-list__head">
         {/* Focus target when a successful refresh removes the stale notice that had focus. */}
         <h2 className="ag-list__title" id={titleId} tabIndex={-1}>
@@ -87,12 +95,16 @@ export function AnomalyList({ page, selectedId, loading, refreshing, failure, st
       )}
 
       {items.length > 0 && (
-        <ul className="ag-list__items">
-          {items.map((anomaly) => (
-            <li key={anomaly.id}>
-              <AnomalyRow anomaly={anomaly} labels={labels} selected={anomaly.id === selectedId} href={hrefFor(anomaly)} onSelect={onSelect} />
-            </li>
-          ))}
+        <ul className="ag-list__items ag-arrive">
+          {items.map((anomaly) => {
+            const folding = folded.has(anomaly.id)
+            // A folding row is gone for the administrator: out of the tab order and of the accessibility tree.
+            return (
+              <li key={anomaly.id} className={folding ? 'ag-fold' : undefined} inert={folding || undefined}>
+                <AnomalyRow anomaly={anomaly} labels={labels} selected={anomaly.id === selectedId} arrived={arrivals.has(anomaly.id)} href={hrefFor(anomaly)} onSelect={onSelect} />
+              </li>
+            )
+          })}
         </ul>
       )}
 
@@ -107,18 +119,18 @@ export function AnomalyList({ page, selectedId, loading, refreshing, failure, st
   )
 }
 
-function AnomalyRow({ anomaly, labels, selected, href, onSelect }: { readonly anomaly: AnomalyView; readonly labels: LabelIndex; readonly selected: boolean; readonly href: string; readonly onSelect: AnomalyListProps['onSelect'] }) {
+function AnomalyRow({ anomaly, labels, selected, arrived, href, onSelect }: { readonly anomaly: AnomalyView; readonly labels: LabelIndex; readonly selected: boolean; readonly arrived: boolean; readonly href: string; readonly onSelect: AnomalyListProps['onSelect'] }) {
   const i18n = useI18n()
   const severity = severityChip(anomaly.severity, i18n)
   const status = statusChip(anomaly.status, i18n)
   return (
-    <Link className="ag-item" to={href} aria-current={selected ? 'true' : undefined} onClick={(event) => onSelect(anomaly, event)}>
+    <Link className={arrived ? 'ag-item ag-signal-new' : 'ag-item'} to={href} aria-current={selected ? 'true' : undefined} onClick={(event) => onSelect(anomaly, event)}>
       <span className="ag-item__chips">
-        <StatusChip role={severity.role} icon={severity.icon}>
-          <ChipLabel chip={severity} />
-        </StatusChip>
         <StatusChip role={status.role} icon={status.icon}>
           {status.label}
+        </StatusChip>
+        <StatusChip role={severity.role} icon={severity.icon}>
+          <ChipLabel chip={severity} />
         </StatusChip>
       </span>
       <span className="ag-item__name">{anomalyTypeLabel(anomaly, i18n)}</span>
@@ -150,9 +162,9 @@ function LoadingRows() {
     <div className="ag-list__items" aria-hidden="true">
       {[0, 1, 2].map((row) => (
         <div className="ag-skel" key={row}>
-          <span className="ag-skel__bar ag-skel__bar--chip" />
-          <span className="ag-skel__bar ag-skel__bar--name" />
-          <span className="ag-skel__bar ag-skel__bar--facts" />
+          <span className="ag-sk ag-act-sk ag-act-sk--chip" />
+          <span className="ag-sk ag-act-sk ag-act-sk--name" />
+          <span className="ag-sk ag-act-sk ag-act-sk--facts" />
         </div>
       ))}
     </div>

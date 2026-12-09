@@ -50,7 +50,7 @@ export function TransactionFilters({ view, values, onApply }: TransactionFilters
   const status = useSettledSelect(values.status ?? '', (next) => set({ status: next === '' ? null : next }))
 
   return (
-    <div className="ag-filters" role="group" aria-label={t.filtersLabel}>
+    <div className="ag-filters ag-act-filters" role="group" aria-label={t.filtersLabel}>
       <div className="ag-filters__grid">
         <SelectField ref={statusRef} name="statut" label={t.filterStatus} {...status}>
           <option value="">{t.filterAll}</option>
