@@ -157,6 +157,34 @@ struct OperationStep: Equatable, Sendable {
         self.awaitsDisplay = awaitsDisplay
     }
 
+    /// The time the service recorded for a phase, or nil when it recorded none.
+    static func recordedAt(phase: Int, in operation: LockerOperationView) -> Date? {
+        switch phase {
+        case 1: operation.createdAt
+        case 2: operation.localProofValidatedAt
+        case 3: operation.authorizedAt
+        case 4: operation.acknowledgedAt ?? operation.commandSentAt
+        case 5: operation.doorOpenedAt
+        case 6: operation.confirmedAt
+        default: nil
+        }
+    }
+
+    /// The state word after a done phase (« Demande · envoyée »), only when
+    /// the service recorded that phase's own state; otherwise the name alone.
+    /// « Vérification » has none: its end is the outcome above.
+    static func stateWord(phase: Int, in operation: LockerOperationView) -> String? {
+        switch phase {
+        // Every operation the service returns carries its creation time.
+        case 1: String(localized: "envoyée")
+        case 2: operation.localProofValidatedAt == nil ? nil : String(localized: "lu")
+        case 3: operation.authorizedAt == nil ? nil : String(localized: "accordée")
+        case 4: operation.commandSentAt == nil ? nil : String(localized: "transmise")
+        case 5: operation.doorOpenedAt == nil ? nil : String(localized: "ouverte")
+        default: nil
+        }
+    }
+
     static var phaseNames: [String] {
         [String(localized: "Demande"), String(localized: "Code du casier"), String(localized: "Autorisation"),
          String(localized: "Commande"), String(localized: "Porte"), String(localized: "Vérification")]

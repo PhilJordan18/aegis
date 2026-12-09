@@ -27,16 +27,18 @@ struct PasswordChangeView: View {
                 .submitLabel(.continue)
                 .onSubmit(proceed)
             }
-            .listRowBackground(Color.brandPanel)
+            .glassRow()
+            // One glass card of fields, as on the board: no hairlines.
+            .listRowSeparator(.hidden)
 
             Section {
                 Button(action: proceed) {
-                    Text("Continuer").frame(maxWidth: .infinity, minHeight: 44)
+                    Text("Continuer")
                 }
-                .foregroundStyle(Color.brandAccent)
+                .buttonStyle(GlassButtonStyle(kind: .solid))
                 .accessibilityIdentifier("password.continue")
             }
-            .listRowBackground(Color.brandPanel)
+            .pillRow()
         }
         .passwordFormStyle()
         .navigationDestination(isPresented: Binding(get: { model.step == .new },
@@ -120,7 +122,9 @@ private struct NewPasswordStep: View {
                 .submitLabel(.go)
                 .onSubmit(submit)
             }
-            .listRowBackground(Color.brandPanel)
+            .glassRow()
+            // One glass card of fields, as on the board: no hairlines.
+            .listRowSeparator(.hidden)
             // Rows rather than section footers, which do not follow every
             // Dynamic Type size. The consequence is read before the button,
             // which ends the form clear of the tab bar's fade.
@@ -130,7 +134,7 @@ private struct NewPasswordStep: View {
                     Text("Tous vos appareils seront déconnectés. Vos réservations et prêts sont conservés.")
                 }
                 .font(.footnote)
-                .foregroundStyle(Color.brandMuted)
+                .foregroundStyle(Glass.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
@@ -143,25 +147,25 @@ private struct NewPasswordStep: View {
                     } icon: {
                         Image(systemName: message == .notSent ? "wifi.slash" : "exclamationmark.circle.fill")
                     }
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.errorText)
+                    .bannerSurface()
                     .accessibilityIdentifier("password.message")
                 }
-                .listRowBackground(Color.errorFill)
+                .pillRow()
             }
 
             Section {
-                Button(action: submit) {
-                    HStack(spacing: 8) {
-                        if model.isSubmitting { ProgressView() }
-                        Text(model.isSubmitting ? "Modification…" : "Changer le mot de passe")
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                // The V3 pill: the sheen while the change runs, one send.
+                // Busy, it stays drawn as available and ignores taps; only
+                // the rate limit disables it.
+                GlassButton(kind: .solid, busy: model.isSubmitting, action: submit) {
+                    Text(model.isSubmitting ? "Modification…" : "Changer le mot de passe")
                 }
-                .foregroundStyle(Color.brandAccent)
-                .disabled(!model.canSubmit)
+                .disabled(!model.canSubmit && !model.isSubmitting)
                 .accessibilityIdentifier("password.submit")
             }
-            .listRowBackground(Color.brandPanel)
+            .pillRow()
         }
         .passwordFormStyle()
         .interactiveDismissDisabled(model.isSubmitting)
@@ -222,11 +226,12 @@ private struct PasswordField: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .focused(focus, equals: field)
+                .fieldSurface(focused: focus.wrappedValue == field, invalid: error != nil)
                 .accessibilityLabel(Text(title))
                 .accessibilityIdentifier(identifier)
             if let error {
                 Text(PasswordChangeView.text(error))
-                    .font(.footnote)
+                    .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color.errorText)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("\(identifier).error")
@@ -245,7 +250,8 @@ private struct AccountNameField: View {
             TextField("Adresse courriel", text: .constant(email), prompt: Text(verbatim: ""))
                 .textContentType(.username)
                 .disabled(true)
-                .foregroundStyle(Color.brandText)
+                .foregroundStyle(Glass.secondaryText)
+                .fieldSurface()
                 .accessibilityLabel(Text("Adresse courriel"))
                 .accessibilityIdentifier("password.email")
         }
@@ -264,21 +270,22 @@ private struct PasswordLabelled<Input: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(Color.brandText)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityHidden(true)
+            FieldLabel(text: title)
             input
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
     }
 }
 
 private extension View {
+    /// A button or banner on the canvas between the glass groups.
+    func pillRow() -> some View {
+        listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+    }
+
     func passwordFormStyle() -> some View {
-        scrollContentBackground(.hidden)
-            .background(Color.brandTop.ignoresSafeArea())
+        glassListCanvas()
             .navigationTitle("Mot de passe")
             .navigationBarTitleDisplayMode(.inline)
     }

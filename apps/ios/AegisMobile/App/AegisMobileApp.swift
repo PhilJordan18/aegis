@@ -123,17 +123,30 @@ struct SignedInView: View {
     }
 
     var body: some View {
+        // The system bar is hidden for the floating glass bar of the V3
+        // identity. As a bottom inset, the bar shifts the safe area of every
+        // tab, so the last row of a list always scrolls clear of it.
         TabView(selection: $tab) {
             CatalogScreen(model: catalog, makeSheet: makeSheet, reservations: reservations)
-                .tabItem { Label("Équipements", systemImage: "shippingbox") }
+                .toolbar(.hidden, for: .tabBar)
                 .tag(Tab.equipment)
             ActivityScreen(model: activity, browseEquipment: { tab = .equipment },
                            makeHistory: { HistoryViewModel(service: catalogService, session: session) })
-                .tabItem { Label("Mon activité", systemImage: "checklist") }
+                .toolbar(.hidden, for: .tabBar)
                 .tag(Tab.activity)
             AccountView(session: session, profile: profile, health: health)
-                .tabItem { Label("Compte", systemImage: "person.crop.circle") }
+                .toolbar(.hidden, for: .tabBar)
                 .tag(Tab.account)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            GlassTabBar(selection: $tab, items: [
+                .init(tab: .equipment, id: "equipment", title: "Équipements", symbol: "shippingbox"),
+                .init(tab: .activity, id: "activity", title: "Mon activité", symbol: "checklist"),
+                .init(tab: .account, id: "account", title: "Compte", symbol: "person.crop.circle"),
+            ])
+            .padding(.horizontal, 16)
+            .padding(.bottom, 4)
+            .frame(maxWidth: 560)
         }
         // Read once at sign-in, so the asset sheet can name the technician's own reservation.
         .task { await activity.loadIfNeeded() }

@@ -16,25 +16,25 @@ struct ActivityScreen: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 12) {
+                    ScreenTitle(text: "Mon activité")
                     if let feedback = model.feedback { FeedbackNote(feedback: feedback) }
                     reservationNotice
                     content
                     loanNotice
                     if makeHistory != nil { historyLink }
+                    readNote
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 24)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 16)
                 .frame(maxWidth: 640)
                 .frame(maxWidth: .infinity)
             }
-            .background(Color.brandTop.ignoresSafeArea())
-            .navigationTitle("Mon activité")
-            .refreshable {
-                let started = ContinuousClock.now
-                await Task { await model.refresh() }.value
-                try? await Task.sleep(until: started + Self.minimumRefresh, clock: .continuous)
-            }
+            .background { AmbientBackground() }
+            .overlay(alignment: .top) { StatusBarScrim() }
+            .toolbar(.hidden, for: .navigationBar)
+            .refreshable { await refresh() }
             .task { await model.loadIfNeeded() }
             .navigationDestination(for: HistoryRoute.self) { _ in
                 if let makeHistory { HistoryScreen(make: makeHistory) }
@@ -64,30 +64,50 @@ struct ActivityScreen: View {
         }
     }
 
+    private func refresh() async {
+        let started = ContinuousClock.now
+        await Task { await model.refresh() }.value
+        try? await Task.sleep(until: started + Self.minimumRefresh, clock: .continuous)
+    }
+
     /// Past records, read only: no fourth tab (#233).
     private var historyLink: some View {
         NavigationLink(value: HistoryRoute()) {
             HStack(spacing: 12) {
-                Image(systemName: "clock.arrow.circlepath")
-                    .foregroundStyle(Color.brandAccent)
-                    .accessibilityHidden(true)
                 Text("Historique")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Color.brandText)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .foregroundStyle(Color.brandMuted)
-                    .accessibilityHidden(true)
+                IconWell(symbol: "arrow.up.right", style: .badge)
             }
-            .padding(.horizontal, 18)
-            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-            .background(Color.brandPanel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.brandBorder))
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .padding(.leading, 18)
+            .padding(.trailing, 14)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+            .glassPanel()
+            .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
         .buttonStyle(.plain)
-        .padding(.top, 8)
         .accessibilityIdentifier("activity.history")
+    }
+
+    /// When the state shown was read, in the locker's time (artboard
+    /// « État lu à … »): the oldest of the two reads, so the line never claims
+    /// a fresher state than either card. The line is also the refresh
+    /// control, 44 pt high, as pull to refresh is.
+    @ViewBuilder
+    private var readNote: some View {
+        let times = [model.reservation.receivedAt, model.loan.receivedAt].compactMap(\.self)
+        if let oldest = times.min() {
+            Button { Task { await model.refresh() } } label: {
+                FootNote(text: Text("État lu à \(AegisTime.laboratoryTime(oldest)), heure du casier."))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text("Actualiser l’activité"))
+            .accessibilityIdentifier("activity.readAt")
+        }
     }
 
     @ViewBuilder
@@ -120,62 +140,70 @@ struct ActivityScreen: View {
                 .accessibilityLabel(Text("Chargement de votre activité"))
                 .accessibilityIdentifier("activity.loading")
         }
+        if let loan = model.loan.value, loan.overdue {
+            LoanCard(model: model, loan: loan, stale: model.loan.isStale)
+        }
         if let reservation = model.reservation.value {
             reservationCard(reservation)
         }
-        if let loan = model.loan.value {
+        if let loan = model.loan.value, !loan.overdue {
             LoanCard(model: model, loan: loan, stale: model.loan.isStale)
         }
         if model.isEmpty {
-            empty(String(localized: "Aucune réservation ni prêt en cours."))
-        } else if model.reservation.isKnown, model.reservation.value == nil, model.reservation.failure == nil,
-                  model.loan.value == nil {
-            // The loan could not be read: only the reservation is known to be absent.
-            empty(String(localized: "Aucune réservation en cours."))
+            NoReservationCard(message: String(localized: "Aucune réservation ni prêt en cours."), browse: browseEquipment)
+        } else if model.reservation.isKnown, model.reservation.value == nil, model.reservation.failure == nil {
+            NoReservationCard(message: String(localized: "Vous n’avez pas de réservation active."),
+                              browse: browseEquipment)
         }
     }
 
     private func reservationCard(_ reservation: ReservationView) -> some View {
         let stale = model.reservation.isStale
         let inProgress = model.isInProgress(reservation.currentOperationId)
-        return CatalogCard {
-            CardHeader(model: model, reading: model.reservation.receivedAt, stale: stale,
-                       identifier: "activity.refresh") {
+        return LeadCard(tone: .operation) {
+            HStack(alignment: .center, spacing: 10) {
                 if inProgress {
-                    OperationChip(kind: .checkout)
+                    LeadChip(text: String(localized: "Retrait en cours"), mark: .ring)
+                        .accessibilityIdentifier("activity.operation.status")
                 } else {
-                    StatusChip(status: .reservedForYou, stale: stale)
+                    LeadChip(text: stale ? String(localized: "Dernier état : \(AssetStatus.reservedForYou.label)")
+                                         : AssetStatus.reservedForYou.label)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(StatusChip.spoken(.reservedForYou, stale: stale))
+                        .accessibilityIdentifier("asset.status")
                 }
+                Spacer(minLength: 0)
             }
             AssetHeading(asset: reservation.asset)
-            Divider()
-            FactRow(label: String(localized: "Cellule"), value: AssetPresentation.compartment(reservation.asset.placement))
             Text("À retirer avant \(AegisTime.laboratoryTime(reservation.reservedUntil))")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(Color.brandText)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("activity.reservation.until")
+            CellLine(placement: reservation.asset.placement, purpose: .checkout)
             if inProgress {
                 Label("Suivi masqué. L’opération n’est pas annulée.", systemImage: "eye.slash")
                     .font(.subheadline)
-                    .foregroundStyle(Color.brandText)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("activity.operation.hidden")
             }
             checkoutSection(reservation, stale: stale)
             if model.isCancelling {
                 HStack(spacing: 8) {
-                    ProgressView()
-                    Text("Annulation…").foregroundStyle(Color.brandMuted)
+                    ProgressView().tint(.white)
+                    Text("Annulation…").leadSecondary()
                 }
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("activity.cancelling")
             } else if model.canCancel {
                 Button { cancelTarget = reservation } label: {
-                    Text("Annuler la réservation").frame(minHeight: 44)
+                    Text("Annuler la réservation")
+                        .underline()
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .font(.body.weight(.semibold))
-                .foregroundStyle(Color.brandAccent)
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("activity.cancel")
             }
         }
@@ -207,50 +235,24 @@ struct ActivityScreen: View {
                 .accessibilityIdentifier("activity.checkout.notice")
         }
         if resumable, let id = reservation.currentOperationId {
-            Button("Reprendre") { model.resumeOperation(id) }
-                .buttonStyle(PrimaryButtonStyle())
+            LeadButton(action: { model.resumeOperation(id) }) { Text("Reprendre") }
                 .accessibilityLabel(Text("Reprendre le retrait"))
                 .accessibilityIdentifier("activity.resume")
         } else if listed {
-            Button { Task { await model.prepareCheckout() } } label: {
-                HStack(spacing: 8) {
-                    if model.preparing == .checkout { ProgressView().tint(.white) }
-                    if model.finishedAttempt != nil || model.offlineAttemptAt != nil {
-                        Text("Nouvelle tentative de retrait")
-                    } else {
-                        Text("Préparer le retrait")
-                    }
+            LeadButton(busy: model.preparing == .checkout, action: { Task { await model.prepareCheckout() } }) {
+                if model.finishedAttempt != nil || model.offlineAttemptAt != nil {
+                    Text("Nouvelle tentative de retrait")
+                } else {
+                    Text("Préparer le retrait")
                 }
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(!model.canPrepareCheckout)
+            .disabled(!model.canPrepareCheckout && model.preparing != .checkout)
             .accessibilityIdentifier("activity.checkout")
         } else {
-            Button {} label: { Label("Préparer le retrait", systemImage: "lock.fill") }
-                .buttonStyle(PrimaryButtonStyle())
+            LeadButton(action: {}) { Label("Préparer le retrait", systemImage: "lock.fill") }
                 .disabled(true)
                 .accessibilityIdentifier("activity.checkout")
         }
-    }
-
-    private func empty(_ message: String) -> some View {
-        VStack(spacing: 14) {
-            Image(systemName: "checklist")
-                .font(.largeTitle)
-                .foregroundStyle(Color.brandMuted)
-                .accessibilityHidden(true)
-            Text(message)
-                .font(.headline)
-                .foregroundStyle(Color.brandText)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("activity.empty")
-            Button("Voir les équipements", action: browseEquipment)
-                .buttonStyle(SecondaryButtonStyle())
-                .accessibilityIdentifier("activity.browse")
-        }
-        .padding(.vertical, 32)
-        .frame(maxWidth: .infinity)
     }
 
     static func title(_ failure: CatalogFailure) -> String {
@@ -262,26 +264,98 @@ struct ActivityScreen: View {
     }
 }
 
+/// The reservation section when there is none (artboard « Réservation ·
+/// Aucune »): a glass card leading back to the equipment.
+private struct NoReservationCard: View {
+    let message: String
+    let browse: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                IconWell(symbol: "calendar")
+                Spacer()
+                GlassChip(text: String(localized: "Aucune"), mark: .bar, foreground: .statusNeutralText,
+                          fill: .statusNeutralFill, markColour: .neutralIcon)
+            }
+            Text("Réservation")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Color.brandText)
+                .accessibilityAddTraits(.isHeader)
+            Text(message)
+                .font(.subheadline)
+                .foregroundStyle(Glass.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("activity.empty")
+            GlassButton(kind: .ghost, action: browse) { Text("Parcourir les équipements") }
+                .padding(.top, 4)
+                .accessibilityIdentifier("activity.browse")
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 16)
+        .padding(.bottom, 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel()
+        .accessibilityElement(children: .contain)
+    }
+}
+
 private struct AssetHeading: View {
     let asset: AssetSummary
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: asset.model.name)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(Color.brandText)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: asset.model.name.unbroken)
+                .font(.title2.weight(.semibold))
+                .tracking(-0.3)
                 .accessibilityAddTraits(.isHeader)
+                .accessibilityLabel(Text(verbatim: asset.model.name))
                 .accessibilityIdentifier("activity.asset.name")
-            Text(verbatim: AssetPresentation.identityLine(code: asset.assetCode, model: asset.model))
-                .font(.body.monospacedDigit())
-                .foregroundStyle(Color.brandMuted)
+            Text(verbatim: AssetPresentation.identityLine(code: asset.assetCode, model: asset.model).unbroken)
+                .font(.subheadline.monospaced())
+                .leadSecondary()
+                .accessibilityLabel(Text(verbatim: AssetPresentation.identityLine(code: asset.assetCode,
+                                                                                  model: asset.model)))
         }
         .fixedSize(horizontal: false, vertical: true)
     }
 }
 
-/// An open loan (handoff §6): Return equipment follows `RETURN`; « Reprendre »
-/// appears whenever its return may be under way, since it only reads.
+/// « À retourner en cellule A1 · casier AEGIS-DEMO-01 »: the codes never
+/// break inside.
+private struct CellLine: View {
+    enum Purpose { case checkout, `return` }
+
+    let placement: PlacementSummary?
+    let purpose: Purpose
+
+    var body: some View {
+        Group {
+            if let placement {
+                Text(verbatim: line(placement.compartmentCode.unbroken, placement.lockerCode.unbroken))
+                    .accessibilityLabel(Text(verbatim: line(placement.compartmentCode, placement.lockerCode)))
+            } else {
+                Text(verbatim: AssetPresentation.compartment(nil))
+            }
+        }
+        .font(.callout)
+        .leadSecondary()
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityIdentifier("activity.cell")
+    }
+
+    private func line(_ cell: String, _ locker: String) -> String {
+        switch purpose {
+        case .checkout: String(localized: "À retirer en cellule \(cell) · casier \(locker)")
+        case .return: String(localized: "À retourner en cellule \(cell) · casier \(locker)")
+        }
+    }
+}
+
+/// An open loan (handoff §6): amber lead when overdue, blue otherwise.
+/// Return equipment follows `RETURN`; « Reprendre » appears whenever its
+/// return may be under way, since it only reads. The overdue card stays
+/// still: no pulse draws attention to it.
 private struct LoanCard: View {
     let model: ActivityViewModel
     let loan: LoanView
@@ -289,40 +363,29 @@ private struct LoanCard: View {
 
     var body: some View {
         let inProgress = model.isInProgress(loan.currentOperationId)
-        CatalogCard {
-            CardHeader(model: model, reading: model.loan.receivedAt, stale: stale,
-                       identifier: "activity.loan.refresh") {
-                if inProgress {
-                    OperationChip(kind: .return)
-                } else {
-                    StatusChip(status: .borrowedByYou, stale: stale)
-                }
+        LeadCard(tone: loan.overdue && !inProgress ? .overdue : .operation) {
+            SplitRow {
+                chip(inProgress: inProgress)
+            } trailing: {
+                due
             }
             AssetHeading(asset: loan.asset)
-            Divider()
-            FactRow(label: String(localized: "Cellule"), value: AssetPresentation.compartment(loan.asset.placement))
+            if loan.overdue, loan.status != .known(.returnPending) {
+                OverdueFigure(dueAt: loan.dueAt)
+            }
             Group {
                 if loan.status == .known(.returnPending) {
                     Text("Retour en attente de vérification.")
-                } else if loan.overdue {
-                    Label {
-                        Text("En retard depuis \(AegisTime.laboratoryTime(loan.dueAt)) — rapportez l’équipement.")
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.blockedIcon)
-                    }
-                } else {
+                } else if !loan.overdue {
                     Text("Retour prévu à \(AegisTime.laboratoryTime(loan.dueAt))")
                 }
             }
             .font(.body.weight(.semibold))
-            .foregroundStyle(Color.brandText)
             .fixedSize(horizontal: false, vertical: true)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("activity.loan.due")
+            CellLine(placement: loan.asset.placement, purpose: .return)
             if inProgress {
                 Label("Suivi masqué. L’opération n’est pas annulée.", systemImage: "eye.slash")
                     .font(.subheadline)
-                    .foregroundStyle(Color.brandText)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("activity.loan.operation.hidden")
             }
@@ -332,10 +395,37 @@ private struct LoanCard: View {
         .accessibilityIdentifier("activity.loan")
     }
 
+    @ViewBuilder
+    private func chip(inProgress: Bool) -> some View {
+        if inProgress {
+            LeadChip(text: String(localized: "Retour en cours"), mark: .ring)
+                .accessibilityIdentifier("activity.operation.status")
+        } else if loan.overdue {
+            LeadChip(text: stale ? String(localized: "Dernier état : Prêt en retard") : String(localized: "Prêt en retard"),
+                     mark: .diamond)
+                .accessibilityIdentifier("asset.status")
+        } else {
+            LeadChip(text: stale ? String(localized: "Dernier état : \(AssetStatus.borrowedByYou.label)")
+                                 : AssetStatus.borrowedByYou.label)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(StatusChip.spoken(.borrowedByYou, stale: stale))
+                .accessibilityIdentifier("asset.status")
+        }
+    }
+
+    /// « dû le 25 nov. 2026 à 17 h 15 HNE », from the server's `dueAt`.
+    private var due: some View {
+        Text("dû le \(AegisTime.laboratoryDateTime(loan.dueAt))")
+            .font(.subheadline)
+            .leadSecondary()
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("activity.loan.due")
+    }
+
     /// §6 « Prêt actif », « Retour indisponible » and « Retour en attente »:
     /// the notice that explains the button, then the button. A
     /// `RETURN_PENDING` loan offers a new return only when the server lists
-    /// `RETURN` (Q2, doc 09 §8.10); otherwise only the refresh control.
+    /// `RETURN` (Q2, doc 09 §8.10).
     @ViewBuilder
     private var returnSection: some View {
         let listed = !stale && loan.actions.contains(.return)
@@ -347,92 +437,73 @@ private struct LoanCard: View {
                 .accessibilityIdentifier("activity.return.notice")
         }
         if resumable, let id = loan.currentOperationId {
-            Button("Reprendre") { model.resumeOperation(id) }
-                .buttonStyle(PrimaryButtonStyle())
+            LeadButton(action: { model.resumeOperation(id) }) { Text("Reprendre") }
                 .accessibilityLabel(Text("Reprendre le retour"))
                 .accessibilityIdentifier("activity.loan.resume")
         } else if listed {
-            Button { Task { await model.prepareReturn() } } label: {
-                HStack(spacing: 8) {
-                    if model.preparing == .return { ProgressView().tint(.white) }
-                    Text("Retourner l’équipement")
-                }
+            LeadButton(busy: model.preparing == .return, action: { Task { await model.prepareReturn() } }) {
+                Text("Retourner l’équipement")
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(!model.canPrepareReturn)
+            .disabled(!model.canPrepareReturn && model.preparing != .return)
             .accessibilityIdentifier("activity.return")
         } else if active {
-            Button {} label: { Label("Retourner l’équipement", systemImage: "lock.fill") }
-                .buttonStyle(PrimaryButtonStyle())
+            LeadButton(action: {}) { Label("Retourner l’équipement", systemImage: "lock.fill") }
                 .disabled(true)
                 .accessibilityIdentifier("activity.return")
         }
     }
 }
 
-/// The top of a card: its status, the refresh control at the trailing edge,
-/// and the time of the last successful read below them. A read that just
-/// failed keeps that time as the last check: the card never says it is
-/// current when it is not.
-private struct CardHeader<Status: View>: View {
-    let model: ActivityViewModel
-    /// Reception time of the last successful read of this card's resource.
-    let reading: Date?
-    let stale: Bool
-    let identifier: String
-    @ViewBuilder let status: Status
+/// « 7 j 23 h de retard »: how long ago the server's `dueAt` passed, on the
+/// device clock, to the minute. The server alone says a loan is overdue.
+private struct OverdueFigure: View {
+    let dueAt: Date
+
+    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 52
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .top, spacing: 8) {
-                status
-                Spacer(minLength: 0)
-                RefreshControl(isLoading: model.isLoading) { Task { await model.refresh() } }
-                    .accessibilityIdentifier(identifier)
+        TimelineView(.everyMinute) { context in
+            let text = Self.duration(from: dueAt, to: context.date)
+            // Kept whole on one line where it fits, the unit after it; at the
+            // accessibility sizes the unit takes its own line.
+            AnyLayout(typeSize.isAccessibilitySize
+                      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                      : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))) {
+                figure(text)
+                unit
             }
-            if let reading {
-                Group {
-                    if stale {
-                        Text("Dernière vérification réussie à \(AegisTime.deviceTime(reading))")
-                    } else {
-                        Text("Vérifié à \(AegisTime.deviceTime(reading))")
-                    }
-                }
-                .font(.footnote)
-                .foregroundStyle(Color.brandMuted)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("\(identifier).checkedAt")
-            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("En retard de \(Self.spoken(from: dueAt, to: context.date))"))
+            .accessibilityIdentifier("activity.loan.overdue")
         }
     }
-}
 
-/// A 44 pt icon button. While a read is in flight it shows its progress in
-/// place and ignores taps; the model shares that read with a second call.
-private struct RefreshControl: View {
-    let isLoading: Bool
-    let action: () -> Void
+    private func figure(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.system(size: size, weight: .semibold))
+            .tracking(-2)
+            .fixedSize(horizontal: false, vertical: true)
+    }
 
-    var body: some View {
-        Button(action: action) {
-            ZStack {
-                if isLoading {
-                    ProgressView()
-                } else {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.body.weight(.semibold))
-                        .imageScale(.large)
-                }
-            }
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .foregroundStyle(Color.brandAccent)
-        .allowsHitTesting(!isLoading)
-        .accessibilityLabel(isLoading ? Text("Actualisation en cours") : Text("Actualiser l’activité"))
-        .accessibilityShowsLargeContentViewer {
-            Label("Actualiser l’activité", systemImage: "arrow.clockwise")
-        }
+    private var unit: some View {
+        Text("de retard")
+            .font(.callout)
+            .leadSecondary()
+    }
+
+    static func duration(from due: Date, to now: Date) -> String {
+        let minutes = max(0, Int(now.timeIntervalSince(due) / 60))
+        let days = minutes / 1440, hours = (minutes % 1440) / 60
+        if days > 0 { return "\(days)\u{00A0}j \(hours)\u{00A0}h" }
+        if hours > 0 { return "\(hours)\u{00A0}h \(minutes % 60)\u{00A0}min" }
+        return "\(minutes % 60)\u{00A0}min"
+    }
+
+    static func spoken(from due: Date, to now: Date) -> String {
+        let seconds = max(0, Int(now.timeIntervalSince(due) / 60) * 60)
+        return Duration.seconds(seconds).formatted(.units(allowed: [.days, .hours, .minutes], width: .wide,
+                                                          maximumUnitCount: 2))
     }
 }
 
@@ -464,26 +535,5 @@ private struct FeedbackNote: View {
         case let .cancelFailed(problem): (problem.message, true)
         case let .preparationFailed(problem, compartment): (problem.message(compartment: compartment), true)
         }
-    }
-}
-
-/// « Retrait en cours » / « Retour en cours »: the progress tone, symbol and
-/// text (handoff §2, §6).
-private struct OperationChip: View {
-    let kind: OperationStep.Kind
-
-    var body: some View {
-        Label {
-            kind == .checkout ? Text("Retrait en cours") : Text("Retour en cours")
-        } icon: {
-            Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(Color.statusProgressText)
-        }
-        .font(.subheadline.weight(.semibold))
-        .foregroundStyle(Color.statusProgressText)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(Color.statusProgressFill, in: Capsule())
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("activity.operation.status")
     }
 }

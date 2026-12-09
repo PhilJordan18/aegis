@@ -8,10 +8,10 @@ struct HealthView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 16) {
                 Text("Vérifie que l’application joint le service Aegis Control.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Glass.secondaryText)
 
                 HealthStatusCard(state: model.state)
 
@@ -20,7 +20,7 @@ struct HealthView: View {
                 if let host = model.serviceHost {
                     Label("Adresse : \(host)", systemImage: "server.rack")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Glass.secondaryText)
                         .accessibilityIdentifier("health.host")
                 }
             }
@@ -28,7 +28,7 @@ struct HealthView: View {
             .frame(maxWidth: 560, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .background { BrandBackground() }
+        .background { AmbientBackground() }
         .navigationTitle("Service Aegis")
         .task { await model.load() }
     }
@@ -43,8 +43,7 @@ struct HealthView: View {
                 Label("Réessayer", systemImage: "arrow.clockwise")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(GlassButtonStyle(kind: .solid))
             .accessibilityIdentifier("health.retry")
         case .loaded:
             Button {
@@ -53,8 +52,7 @@ struct HealthView: View {
                 Label("Actualiser", systemImage: "arrow.clockwise")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
+            .buttonStyle(GlassButtonStyle(kind: .ghost))
             .accessibilityIdentifier("health.refresh")
         case .idle, .loading, .failed:
             EmptyView()
@@ -86,7 +84,7 @@ private struct HealthStatusCard: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .glassPanel()
         .animation(.default, value: state)
     }
 
@@ -100,7 +98,7 @@ private struct HealthStatusCard: View {
             StatusHeadline(title: "État signalé : \(raw)", symbol: "exclamationmark.triangle.fill", tint: .unknownIcon)
                 .accessibilityIdentifier("health.status")
             Text("Le service répond mais ne se déclare pas opérationnel.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Glass.secondaryText)
         }
         VStack(alignment: .leading, spacing: 10) {
             Fact(label: "Service", value: Text(health.service))
@@ -124,7 +122,7 @@ private struct HealthStatusCard: View {
                 if let traceId {
                     Text("Identifiant de suivi : \(traceId)")
                         .font(.footnote.monospaced())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Glass.secondaryText)
                         .textSelection(.enabled)
                 }
             case .unexpectedResponse:
@@ -155,7 +153,7 @@ private struct Fact: View {
             Text(label)
             if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 12) }
             value
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Glass.secondaryText)
                 .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
         }
         .accessibilityElement(children: .combine)
@@ -175,26 +173,6 @@ private struct StatusHeadline: View {
             Image(systemName: symbol)
                 .foregroundStyle(tint)
         }
-    }
-}
-
-/// Decorative blue–indigo depth of treatment A. Content always sits on an
-/// opaque surface, and the glow disappears when transparency is reduced.
-private struct BrandBackground: View {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    var body: some View {
-        ZStack {
-            Color.canvas
-            if !reduceTransparency {
-                RadialGradient(colors: [Color.glowBlue.opacity(0.35), .clear],
-                               center: .topLeading, startRadius: 0, endRadius: 420)
-                RadialGradient(colors: [Color.glowIndigo.opacity(0.25), .clear],
-                               center: .topTrailing, startRadius: 0, endRadius: 360)
-            }
-        }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
     }
 }
 
