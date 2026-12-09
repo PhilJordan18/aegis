@@ -285,13 +285,84 @@ d'une opération.
   portable de démonstration avec l'ambiance en mouvement; sinon l'ambiance est
   livrée « Fixe » par défaut (#266).
 
-### Décisions ouvertes de cette révision
+### Décisions de cette révision
 
-- Les planches Web existent à 1440 px seulement; les largeurs Compact et Étroit
-  (§0.3 du contrat Web) demandent des images approuvées avant construction.
-- Les états d'erreur de la page de connexion (mot de passe refusé, trop de
-  tentatives) et l'en-tête du landing défilé ou sur mobile ne sont pas dessinés.
-- Les durées écrites sur certaines planches (« sans signal depuis 8 jours »,
-  « 7 j 23 h de retard », « échéance dans 148 jours ») ne peuvent pas être
-  calculées par le client : soit le serveur les fournit, soit l'image montre la
-  date seule. À trancher par Philippe (contrat Web, §9.7).
+Tranchées par Philippe le 9 décembre 2026 (corps de l'issue #266, section
+« Decisions of 2026-12-09 ») :
+
+- Durées : le client n'en calcule aucune. La grande ligne montre la date et
+  l'heure du serveur avec leur libellé (« Dernier signal · 25 nov. · 16 h 17 »,
+  « Due le · … », « Valide · jusqu'au 30 avr. »). Une durée n'apparaît que si
+  l'API la fournit.
+- Approuvés et construits : session expirée sur la page de connexion
+  (V3ConnexionExpiree), tiroir de navigation sous 560 px (V3Tiroir), dialogue
+  de formulaire sur verre (V3Dialogue), dont l'habillage vaut pour tous les
+  dialogues de formulaire.
+- Approuvés : états d'erreur de la page de connexion et en-tête du landing
+  défilé ou sur mobile.
+- Approuvés : puces d'état avec les icônes vérifiées de 18 px (V3Puces; la
+  marque de 9 px est abandonnée partout); listes longues en tableaux sur verre
+  au-dessus de 1024 px (Audit, Réservations, puis historique des prêts et
+  opérations sur le même modèle), cartes sous 1024 px. Les planches V3Prets et
+  V3Audit montrent désormais ces tableaux.
+
+### Approuvés le 9 décembre 2026 et construits sur la branche de #266
+
+Approuvés par Philippe (« Oui, je valide ») et consignés dans le corps de
+l'issue #266; plus aucune largeur ni aucun état de #266 n'est ouvert côté
+design :
+
+- V3Tableaux : tableau des prêts (Statut, Équipement, Titulaire, Retrait,
+  Retour prévu ou effectif), tableau des opérations physiques (Statut,
+  Opération, Équipement, Utilisateur, Cellule, Créée) avec pagination, état
+  filtré vide « Aucune opération pour ces filtres. » avec « Tout afficher ».
+  Toutes les colonnes dès 1024 px; cartes sans libellés de colonne dessous.
+- V3Dialogues : nouvelle unité, nouveau modèle, horaire du casier,
+  emplacement, identifiant, confirmations d'archivage et de révocation (focus
+  initial sur « Annuler »), refus du serveur avec erreur de champ, absence de
+  réponse du service avec « Réessayer ». Textes existants de l'application.
+- 1024 px (V3_1024, V3Parc_1024, V3Prets_1024, V3Menu_1024) : barre
+  inchangée, entrées dans la barre; tuiles 3 + 2; file puis casiers empilés;
+  Activité empile la liste puis le dossier et garde les tableaux complets
+  jusqu'à 1279 px; Parc garde liste et détail côte à côte.
+- 390 px (V3_390, V3Parc_390, V3Prets_390, V3Menu_390) : barre avec bouton de
+  menu (V3Tiroir) et avatar; une colonne; tuiles 2 + 2 + 1; actions de la file
+  sur toute la largeur sous chaque ligne; sous-onglets sur une ligne; panneau
+  du compte sur toute la largeur sous la barre (marges de 12 px, ancré à la
+  barre).
+
+### Ajustements à l'intégration Web (#266)
+
+Amendements apportés par Web sur la branche de #266, avec l'accord de Design
+(« amende-le sur la branche si une valeur te paraît fausse à l'intégration »).
+Ils sont montrés en image dans la PR et restent soumis à l'approbation de
+Philippe.
+
+**Teintes foncées pour le contraste sur le verre.** Le texte posé sur le verre
+est mesuré contre le pire composite (fond nu, fond sous chaque lueur
+d'ambiance, chaque arrêt du dégradé de verre) dans
+`apps/admin-web/src/styles/tokens.test.ts`. Pour atteindre 4,5:1 (3:1 pour les
+bordures de contrôle), six valeurs ont changé de clarté sans changer de teinte :
+
+| Jeton | Clair : avant → V3 | Sombre : avant → V3 |
+|---|---|---|
+| `--ag-text-2` | `#53647B` → `#445164` | `#ABB9CD` → `#B8C4D5` |
+| `--ag-text-3` | `#5B6B80` → `#465262` | inchangé |
+| `--ag-accent-text` | `#234BCE` → `#1E42B8` | inchangé |
+| `--ag-control-border` | `#7A8BA1` → `#5C6C82` | `#5B6F88` → `#6B819C` |
+
+Pour le Web, les jetons de `apps/admin-web/src/styles/tokens.css` font foi.
+
+**Ambiance et 50 images par seconde.** Mesure du 9 décembre 2026, Chromium
+sans GPU (conteneur infonuagique, 1440 × 900) : 60 i/s avec l'ambiance fixe,
+31 à 37 i/s avec la dérive (le flou du verre est recalculé à chaque image). Le
+critère est donc appliqué machine par machine : tant que personne n'a choisi
+l'ambiance, les deux premières secondes de dérive sont mesurées et l'ambiance
+passe à « Fixe » sous 50 i/s, pour la page seulement et sans rien mémoriser. Un
+choix explicite dans Affichage l'emporte toujours. La mesure sur le portable de
+démonstration reste à faire par Philippe.
+
+**Puces de statut.** Décision de Philippe du 9 décembre 2026 (planche
+« Puces ») : la puce V3 de 26 px garde l'icône de 18 px vérifiée de
+`StatusChip`, dans la pilule, les couleurs et le texte de la planche; la marque
+de 9 px des premières planches est abandonnée partout.
