@@ -283,7 +283,8 @@ d'une opération.
   QA.
 - Fluidité : 50 images par seconde au défilement de la page Aujourd'hui sur le
   portable de démonstration avec l'ambiance en mouvement; sinon l'ambiance est
-  livrée « Fixe » par défaut (#266).
+  livrée « Fixe » par défaut (#266). Décision du 9 décembre 2026 : livrée
+  « Fixe » par défaut (voir « Ambiance fixe par défaut » plus bas).
 
 ### Décisions de cette révision
 
@@ -335,8 +336,9 @@ design :
 
 Amendements apportés par Web sur la branche de #266, avec l'accord de Design
 (« amende-le sur la branche si une valeur te paraît fausse à l'intégration »).
-Ils sont montrés en image dans la PR et restent soumis à l'approbation de
-Philippe.
+Philippe a demandé le 9 décembre 2026 qu'ils soient montrés en image avant/après
+avec les ratios mesurés : `ajustements-web-266/contraste-avant-apres.png`,
+publiée aussi dans la PR #268.
 
 **Teintes foncées pour le contraste sur le verre.** Le texte posé sur le verre
 est mesuré contre le pire composite (fond nu, fond sous chaque lueur
@@ -353,14 +355,28 @@ bordures de contrôle), six valeurs ont changé de clarté sans changer de teint
 
 Pour le Web, les jetons de `apps/admin-web/src/styles/tokens.css` font foi.
 
-**Ambiance et 50 images par seconde.** Mesure du 9 décembre 2026, Chromium
-sans GPU (conteneur infonuagique, 1440 × 900) : 60 i/s avec l'ambiance fixe,
-31 à 37 i/s avec la dérive (le flou du verre est recalculé à chaque image). Le
-critère est donc appliqué machine par machine : tant que personne n'a choisi
-l'ambiance, les deux premières secondes de dérive sont mesurées et l'ambiance
-passe à « Fixe » sous 50 i/s, pour la page seulement et sans rien mémoriser. Un
-choix explicite dans Affichage l'emporte toujours. La mesure sur le portable de
-démonstration reste à faire par Philippe.
+**Ambiance fixe par défaut.** Mesure du 9 décembre 2026, Chromium sans GPU
+(conteneur infonuagique, 1440 × 900) : 60 i/s avec l'ambiance fixe, 31 à 37 i/s
+avec la dérive (le flou du verre est recalculé à chaque image). Décision de
+Philippe du 9 décembre 2026 : l'ambiance est livrée « Fixe »; la dérive ne
+démarre que si on choisit « En mouvement » dans Affichage, et ce choix est
+mémorisé. Aucune mesure de fréquence n'est faite dans le navigateur. La mesure
+sur le portable de démonstration reste à faire par Philippe s'il active la
+dérive.
+
+**Hauteur d'Aujourd'hui à 390 px.** Décision de Philippe du 9 décembre 2026 :
+la composition V3_390 est gardée telle qu'approuvée; le plafond de §8.10 du
+contrat devient 3600 px (4000 px quand une lecture n'est plus actualisée), sur le
+jeu de référence de §8.6. La hauteur est mesurée sur la colonne principale, qui
+est le conteneur de défilement depuis #249.
+
+**Erreurs de la page de connexion.** Les états d'erreur approuvés le 9 décembre
+2026 placent l'avis au-dessus des champs, dans la carte; les autres décisions de
+#79 restent (zone annoncée, aucun saut, erreur de champ sous chaque champ). La
+phrase « sous le bouton » de §9.5 du contrat est à mettre à jour par Design. Sur
+le thème clair, le titre et le texte de l'avis tirent `--fg` vers `--ag-text`
+(72 %) et le pied de page `--ag-text-2` vers `--ag-text` (60 %) : mesurés sur les
+pixels rendus, au moins 5,6:1 à 1024 et 390 px.
 
 **Puces de statut.** Décision de Philippe du 9 décembre 2026 (planche
 « Puces ») : la puce V3 de 26 px garde l'icône de 18 px vérifiée de
