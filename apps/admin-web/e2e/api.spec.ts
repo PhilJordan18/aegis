@@ -164,7 +164,7 @@ test('an administrator opens Équipements, sees the units from the API and opens
 
   // The list comes from GET /admin/assets with the bearer token; the first unit is selected and read by id.
   await expect(page.getByRole('heading', { level: 2, name: /^\d+ exemplaires?$/ })).toBeVisible()
-  const rows = page.locator('.ag-list__items a')
+  const rows = page.locator('.ag-fleet__grid a.ag-tile')
   await expect(rows.first()).toBeVisible()
   await expect(rows.first()).toHaveAttribute('aria-current', 'true')
   const listRequest = requests.find((candidate) => new URL(candidate.url()).pathname === '/api/v1/admin/assets')
@@ -909,8 +909,8 @@ test('search q (09 §22.3, ADR-014): the API agrees with the Web reading of ever
   expect(new URL(response.url()).searchParams.getAll('q')).toEqual([code.toLowerCase()])
   await expect(page).toHaveURL(new RegExp(`recherche=${code.toLowerCase()}`))
   await expect(page.getByRole('heading', { level: 2, name: '1 exemplaire' })).toBeVisible()
-  await expect(page.locator('.ag-list__items a')).toHaveCount(1)
-  await expect(page.locator('.ag-list__items a').first()).toContainText(code)
+  await expect(page.locator('.ag-fleet__grid a.ag-tile')).toHaveCount(1)
+  await expect(page.locator('.ag-fleet__grid a.ag-tile').first()).toContainText(code)
 
   // A refused search stays on the page: no request carries it.
   const before = requests.length
@@ -925,5 +925,5 @@ test('search q (09 §22.3, ADR-014): the API agrees with the Web reading of ever
   await expect(page).not.toHaveURL(/recherche=/)
   await expect(search.getByRole('searchbox')).toHaveValue('')
   await expect(search.getByRole('button', { name: 'Tout afficher' })).toHaveCount(0)
-  await expect(page.locator('.ag-list__items a').first()).toBeVisible()
+  await expect(page.locator('.ag-fleet__grid a.ag-tile').first()).toBeVisible()
 })

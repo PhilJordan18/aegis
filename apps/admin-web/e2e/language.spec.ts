@@ -173,9 +173,12 @@ test.describe('English accessibility matrix', () => {
             await expect(page.locator('html')).toHaveAttribute('lang', 'en-CA')
             await expect(page).toHaveTitle(scenario.title)
             await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
-            // In the shell the switch sits in the account menu, which is closed in the nominal state.
-            if ((!scenario.previewContent && !scenario.inShell) || scenario.state === 'account-menu') {
+            // Outside the shell the switch is a radio group; in the V3 account panel it is one button that names the
+            // current language and the one it switches to. The panel is closed in the nominal state.
+            if (!scenario.previewContent && !scenario.inShell) {
               await expect(page.getByRole('group', { name: 'Language' }).first()).toBeVisible()
+            } else if (scenario.state === 'account-menu') {
+              await expect(page.getByRole('button', { name: /^Language/ })).toBeVisible()
             }
 
             const text = await page.evaluate(() => document.body.innerText)
@@ -203,7 +206,7 @@ test.describe('flow: language', () => {
     test('flow: an English browser gets English, and nothing is stored until the user chooses', async ({ page }) => {
       await page.goto('/')
       await expect(page.locator('html')).toHaveAttribute('lang', 'en-CA')
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ready. Authorized. Proven.')
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Aegis. The tool locker that won’t lie to you.')
       expect(await page.evaluate(() => ({ ...window.localStorage }))).toEqual({})
     })
 
@@ -246,7 +249,7 @@ test.describe('flow: language', () => {
     test('flow: an unsupported browser language falls back to French', async ({ page }) => {
       await page.goto('/')
       await expect(page.locator('html')).toHaveAttribute('lang', 'fr-CA')
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Prêt. Autorisé. Prouvé.')
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Aegis. Le casier à outils qui ne vous ment pas.')
     })
   })
 
@@ -315,7 +318,7 @@ test.describe('flow: language', () => {
     await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LANGUAGE_KEY, 'en'] as const)
     await page.goto('/apercu/equipements')
     await settle(page)
-    await page.locator('body').focus()
+    await page.getByLabel('Thème').focus()
     await page.keyboard.press('Tab')
     const skip = page.getByRole('link', { name: 'Skip to main content' })
     await expect(skip).toBeFocused()
