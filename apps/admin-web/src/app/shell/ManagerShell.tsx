@@ -93,7 +93,8 @@ export function ManagerShell({ currentPath, profile, onSignOut, help, children }
 /**
  * The three entries. Under 560 px (board « Tiroir de navigation ») they move behind a menu button and open as a glass
  * drawer under the bar, over a dimmed page; the button, Escape, a tap outside or choosing an entry closes it (the
- * component is keyed by the path, so a new page starts closed). Above 560 px the button is not rendered visible.
+ * component is keyed by the path, so a new page starts closed). While open it is modal: the rest is inert and Tab
+ * wraps. Above 560 px the button is not rendered visible.
  */
 function GroupNav({ currentPath }: { readonly currentPath: string }) {
   const { m } = useI18n()
@@ -102,16 +103,40 @@ function GroupNav({ currentPath }: { readonly currentPath: string }) {
   const [open, setOpen] = useState(false)
   const navId = useId()
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const navRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     if (!open) return
+    const button = buttonRef.current
+    const nav = navRef.current
+    // The open drawer is modal (QA #268): everything but the menu button and the entries is inert, and Tab wraps
+    // between them instead of reaching the dimmed page or leaving for the browser chrome.
+    const shell = button?.closest('.ag-shell')
+    const outside = shell
+      ? [...shell.querySelectorAll<HTMLElement>(':scope > :not(.ag-bar):not(.ag-ambient), :scope > .ag-bar > *')].filter(
+          (element) => element !== button && element !== nav && !element.classList.contains('ag-drawer-scrim'),
+        )
+      : []
+    for (const element of outside) element.inert = true
     function onKeyDown(event: globalThis.KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      setOpen(false)
-      buttonRef.current?.focus()
+      if (event.defaultPrevented) return
+      if (event.key === 'Escape') {
+        setOpen(false)
+        button?.focus()
+        return
+      }
+      if (event.key !== 'Tab' || !button || !nav) return
+      const loop = [button, ...nav.querySelectorAll<HTMLElement>('a[href]')]
+      const index = loop.indexOf(document.activeElement as HTMLElement)
+      const next = index === -1 ? 0 : (index + (event.shiftKey ? -1 : 1) + loop.length) % loop.length
+      event.preventDefault()
+      loop[next]?.focus()
     }
     document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      for (const element of outside) element.inert = false
+    }
   }, [open])
 
   return (
@@ -128,7 +153,7 @@ function GroupNav({ currentPath }: { readonly currentPath: string }) {
         <Icon name={open ? 'close' : 'menu'} />
       </button>
       {open && <div className="ag-drawer-scrim" aria-hidden="true" onClick={() => setOpen(false)} />}
-      <nav id={navId} className={`ag-nav3${open ? ' ag-nav3--open' : ''}`} aria-label={m.shell.sectionsLabel}>
+      <nav ref={navRef} id={navId} className={`ag-nav3${open ? ' ag-nav3--open' : ''}`} aria-label={m.shell.sectionsLabel}>
         {GROUPS.map((group) => (
           <Link
             key={group.id}

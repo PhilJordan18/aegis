@@ -24,7 +24,7 @@
 .ag-lang__option input:checked + span { background: var(--ag-glass-border); color: var(--ag-text); font-weight: 600; }
 .ag-lang__option input:focus-visible + span { outline: 2px solid var(--ag-focus); outline-offset: 2px; }
 .ag-lang1 {
-  width: 40px; height: 40px; padding: 0; border-radius: 999px; display: inline-grid; place-items: center; cursor: pointer;
+  flex: none; width: 40px; min-width: 40px; height: 40px; padding: 0; border-radius: 999px; display: inline-grid; place-items: center; cursor: pointer;
   font: 600 13px/1 var(--ag-font-sans); letter-spacing: 0.04em; color: var(--ag-text);
   background: var(--ag-glass); border: 1px solid var(--ag-glass-border);
 }

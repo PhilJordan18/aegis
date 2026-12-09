@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { LANGUAGE_NAMES, LOCALES, parseLocale } from '../../i18n/locale'
 import { useI18n, useLocale } from '../../i18n/useI18n'
+import '../appearance/appearance-switch.css'
 import './language-switch.css'
 
 /**

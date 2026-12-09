@@ -91,12 +91,13 @@ describe('ManagerShell', () => {
     expect(localStorage.getItem('aegis.manager.appearance')).toBe('dark')
 
     await user.click(within(panel).getByRole('radio', { name: 'Réduites' }))
-    await user.click(within(panel).getByRole('radio', { name: 'Fixe' }))
+    expect(within(panel).getByRole('radio', { name: 'Fixe' })).toHaveProperty('checked', true)
+    await user.click(within(panel).getByRole('radio', { name: 'En mouvement' }))
     await user.click(within(within(panel).getByRole('group', { name: 'Recomposition au défilement' })).getByRole('radio', { name: 'Arrêtée' }))
     await user.click(within(within(panel).getByRole('group', { name: 'Transitions entre les pages' })).getByRole('radio', { name: 'Arrêtées' }))
     const root = document.documentElement.dataset
-    expect([root.motion, root.ambient, root.scrollMotion, root.transitions]).toEqual(['reduced', 'still', 'off', 'off'])
-    expect(JSON.parse(localStorage.getItem(DISPLAY_STORAGE_KEY) ?? '{}')).toEqual({ motion: 'reduced', ambient: 'still', scroll: 'off', transitions: 'off' })
+    expect([root.motion, root.ambient, root.scrollMotion, root.transitions]).toEqual(['reduced', 'moving', 'off', 'off'])
+    expect(JSON.parse(localStorage.getItem(DISPLAY_STORAGE_KEY) ?? '{}')).toEqual({ motion: 'reduced', ambient: 'moving', scroll: 'off', transitions: 'off' })
 
     await user.click(within(panel).getByRole('button', { name: 'Retour au compte' }))
     expect(document.activeElement?.textContent).toContain('Affichage')

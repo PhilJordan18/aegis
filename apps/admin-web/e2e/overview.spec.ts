@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
-import { expectNoAxeViolations, expectNoHorizontalScroll, PREVIEW_EMAIL, PREVIEW_PASSWORD } from './support.ts'
+import { expectNoAxeViolations, expectNoHorizontalScroll, pageHeight, PREVIEW_EMAIL, PREVIEW_PASSWORD } from './support.ts'
 
 /**
  * Lot 2 « Vue d'ensemble » (contrat-web-manager §2.6), offline on routed fakes: each tile lands on its filtered page,
@@ -310,8 +310,8 @@ test.describe('overview: lot 2 summary band', () => {
 test.describe('overview: compact below 560 px (contract §8.1)', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
-  const pageHeight = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight)
-  /** §8.10: fonts loaded, nothing loading, then `scrollHeight` unchanged across 250 ms. */
+  /** §8.10: fonts loaded, nothing loading, then the page height unchanged across 250 ms. The V3_390 ceilings
+   * (3600 / 4000 px) were set by Philippe on 9 December 2026 for #266, replacing 2600 / 2900. */
   async function settledHeight(page: Page) {
     await page.evaluate(() => document.fonts.ready)
     await expect(page.locator('.ag-sk')).toHaveCount(0)
@@ -335,7 +335,7 @@ test.describe('overview: compact below 560 px (contract §8.1)', () => {
     await expect(page.locator('.ag-tile__read').first()).toBeHidden()
   })
 
-  test('stays within 2600 px, 2900 px when stale, on the §8.6 reference set (§8.10)', async ({ page }) => {
+  test('stays within 3600 px, 4000 px when stale, on the §8.6 reference set (§8.10, V3_390 ceilings)', async ({ page }) => {
     await routeApi(page, { reference: true })
     await openOverview(page)
     const anomalies = page.getByRole('region', { name: 'Anomalies ouvertes' })
@@ -377,7 +377,7 @@ test.describe('overview: compact below 560 px (contract §8.1)', () => {
     await expect(page.getByRole('region', { name: 'Réservations actives' })).toContainText('Marie Tremblay')
     await expect(page.getByRole('region', { name: 'Réservations actives' })).toContainText('Thermomètre infrarouge')
     expect(await page.evaluate(() => window.devicePixelRatio)).toBe(1)
-    expect(await settledHeight(page)).toBeLessThanOrEqual(2600)
+    expect(await settledHeight(page)).toBeLessThanOrEqual(3600)
 
     // A refresh that fails everywhere: one stale notice under the band, a chip in each module heading.
     await page.unroute('**/api/v1/**')
@@ -386,7 +386,7 @@ test.describe('overview: compact below 560 px (contract §8.1)', () => {
     await expect(page.locator('.ag-refresh')).toContainText('Non actualisé')
     await expect(page.locator('.ag-ov__stalechip').first()).toBeVisible()
     await expect(page.locator('.ag-ov__stale:visible')).toHaveCount(0)
-    expect(await settledHeight(page)).toBeLessThanOrEqual(2900)
+    expect(await settledHeight(page)).toBeLessThanOrEqual(4000)
     await expectNoHorizontalScroll(page)
   })
 

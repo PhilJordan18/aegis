@@ -326,3 +326,22 @@ test.describe('flow: language', () => {
     await expect(page.locator('#contenu')).toBeFocused()
   })
 })
+
+test('flow: on a phone the landing language button never runs under the logo, in either language', async ({ page }) => {
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/')
+    await settle(page)
+    const word = page.locator('.lp-logo__word')
+    const language = page.locator('.lp-head__language')
+    for (const label of ['FR', 'EN']) {
+      await expect(language).toHaveText(label)
+      const logoBox = await word.boundingBox()
+      const languageBox = await language.boundingBox()
+      expect(logoBox!.x + logoBox!.width, `${width} px, ${label}`).toBeLessThanOrEqual(languageBox!.x)
+      expect(await language.evaluate((element) => element.scrollWidth <= element.clientWidth), `${label} is not clipped`).toBe(true)
+      if (label === 'FR') await language.click()
+    }
+    await language.click()
+  }
+})

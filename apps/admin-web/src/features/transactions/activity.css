@@ -185,3 +185,17 @@
   .ag-act-card .ag-item[aria-current='true'] { outline: 2px solid Highlight; outline-offset: -2px; }
   .ag-act-card .ag-act-open, .ag-act-card .ag-au-readonly .ag-readonly { border-color: CanvasText; }
 }
+
+/* Phone: the three views stay on one line (scrolling if a translation is longer) and the page tightens its rhythm, so
+   each list stays within the §8.3 heights at 390 px (#246, kept by the V3 contract §9.1). */
+@media (max-width: 560px) {
+  .ag-act-views { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .ag-act-views a { flex: none; padding: 0 10px; gap: 6px; font-size: 0.8125rem; }
+  .ag-page.ag-act { gap: 16px; }
+  .ag-act .ag-v3-tools { gap: 12px; }
+  .ag-act .ag-sec, .ag-act .ag-tech { margin-top: 16px; }
+  .ag-act .ag-dossier__scroll { padding-top: 16px; padding-bottom: 16px; }
+  .ag-act .ag-list__head { padding-top: 16px; }
+  .ag-act .ag-list__items .ag-item { padding-top: 10px; padding-bottom: 10px; }
+  .ag-act .ag-list__foot { padding-top: 8px; padding-bottom: 12px; }
+}

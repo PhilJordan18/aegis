@@ -43,7 +43,7 @@
         var p = stored && typeof stored === 'object' ? stored : {};
         var root = document.documentElement;
         root.setAttribute('data-motion', p.motion === 'reduced' ? 'reduced' : 'full');
-        root.setAttribute('data-ambient', p.ambient === 'still' ? 'still' : 'moving');
+        root.setAttribute('data-ambient', p.ambient === 'moving' ? 'moving' : 'still');
         root.setAttribute('data-scroll-motion', p.scroll === 'off' ? 'off' : 'on');
         root.setAttribute('data-transitions', p.transitions === 'off' ? 'off' : 'on');
       })();

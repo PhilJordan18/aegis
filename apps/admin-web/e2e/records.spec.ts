@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
-import { expectNoAxeViolations, expectNoHorizontalScroll, PREVIEW_EMAIL, PREVIEW_PASSWORD } from './support.ts'
+import { expectNoAxeViolations, expectNoHorizontalScroll, pageHeight, PREVIEW_EMAIL, PREVIEW_PASSWORD } from './support.ts'
 
 /**
  * Lot 3 « Dossiers et listes » (contrat-web-manager §3.8), offline on routed fakes: the tables and their counter, the
@@ -507,7 +507,7 @@ for (const [width, height] of [[1024, 768], [1280, 720]] as const) test.describe
       await go(page, url)
       await expect(rowLinks(page)).toHaveCount(rows)
       await expect(page.locator('.ag-dossier')).toBeVisible()
-      await expect(page.locator('.ag-dossier .ag-skel__bar')).toHaveCount(0)
+      await expect(page.locator('.ag-dossier .ag-sk')).toHaveCount(0)
       const fit = await page.evaluate(() => {
         const box = document.querySelector('.ag-list .ag-list__items')!.getBoundingClientRect()
         const first = document.querySelector('.ag-list .ag-list__items a')!.getBoundingClientRect()
@@ -606,8 +606,9 @@ for (const width of [390, 320] as const) {
         await expect(dossier.locator('.ag-sk')).toHaveCount(0)
         await expect(dossier.getByRole('alert')).toHaveCount(0)
         await expect(page.locator('.ag-list [aria-busy="true"], .ag-list[aria-busy="true"]')).toHaveCount(0)
-        // Two frames apart, the same height: nothing is still arriving.
-        const height = () => page.evaluate(() => document.documentElement.scrollHeight)
+        // Two frames apart, the same height: nothing is still arriving. The height includes the main column's own
+        // overflow (pageHeight), since the column, not the document, scrolls.
+        const height = () => pageHeight(page)
         await expect.poll(async () => {
           const first = await height()
           await page.waitForTimeout(250)

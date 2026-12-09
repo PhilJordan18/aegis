@@ -14,7 +14,7 @@ import { AuditGatewayContext } from './features/audit/AuditGatewayContext'
 import { createHttpAuditGateway } from './features/audit/httpAuditGateway'
 import { createAppearanceController } from './features/appearance/appearance'
 import { AppearanceContext } from './features/appearance/useAppearance'
-import { createDisplayController, probeAmbient } from './features/display/display'
+import { createDisplayController } from './features/display/display'
 import { DisplayContext } from './features/display/useDisplay'
 import type { AuthGateway } from './features/auth/authGateway'
 import { AuthGatewayContext } from './features/auth/AuthGatewayContext'
@@ -41,8 +41,6 @@ const router = createHistoryRouter(window)
 const session = createSessionStore()
 const appearance = createAppearanceController(window)
 const display = createDisplayController(window)
-// #266: the drift must hold 50 fps here, or it falls back to « Fixe » for this page (unless chosen in Affichage).
-probeAmbient(window, display)
 // Applies <html lang> before the first render; the explicit choice wins over the browser's languages.
 const locale = createLocaleController(window)
 const queryClient = createQueryClient()

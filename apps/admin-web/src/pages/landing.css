@@ -272,11 +272,16 @@
   .lp-log { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 767px) {
-  .lp-head__bar { gap: 12px; }
+  /* Equal side columns overflow on a phone: the tools ran under the logo at 360-390 px (QA #268). The sides take
+     their own width and the logo centres in what is left. */
+  .lp-head__bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; }
   .lp-head__tools { gap: 8px; }
   .lp-head__tools .lp-head__sign-in { padding: 0 14px; }
-  .lp-logo { min-width: 0; }
+  .lp-logo { min-width: 0; justify-self: center; }
   .lp-step { grid-template-columns: 40px minmax(0, 1fr); }
+}
+@media (max-width: 400px) {
+  .lp-head__bar { gap: 8px; }
 }
 @media (max-width: 359px) {
   .lp { --lp-gutter: 12px; }

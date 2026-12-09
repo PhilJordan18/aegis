@@ -50,3 +50,15 @@ export function afterSubmit(expectedState: string, { email = PREVIEW_EMAIL, pass
     await page.locator(`form[data-state="${expectedState}"]`).waitFor()
   }
 }
+
+/**
+ * The page's full height. The main column is the scroll container (#249), so the document is only the window: the
+ * column's own overflow is added back, which is the height a reader scrolls through.
+ */
+export function pageHeight(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const main = document.querySelector<HTMLElement>('.ag-shell__main')
+    const document_ = document.documentElement.scrollHeight
+    return main ? document_ - main.clientHeight + main.scrollHeight : document_
+  })
+}

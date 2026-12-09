@@ -61,19 +61,23 @@
 .ag-signin__alert:not(:empty) { margin-bottom: 16px; }
 /* Board notices: a glass tint of the state colour; the icon and the title carry the meaning, not the colour. */
 .ag-signin__alert .ag-alert {
-  gap: 12px; padding: 14px 16px; border-radius: 18px; color: var(--fg);
+  gap: 12px; padding: 14px 16px; border-radius: 18px;
+  /* The state tint lowers contrast under --fg; pulling toward --ag-text keeps 4.5:1 in both themes (QA #268). */
+  --ag-signin-alert-fg: color-mix(in srgb, var(--fg) 72%, var(--ag-text)); color: var(--ag-signin-alert-fg);
   border: 1px solid color-mix(in srgb, var(--ic) 42%, transparent);
   background: linear-gradient(140deg, color-mix(in srgb, var(--ic) 24%, transparent), color-mix(in srgb, var(--ic) 9%, transparent));
 }
-.ag-signin__alert .ag-alert__title { font-size: 15px; }
-.ag-signin__alert .ag-alert__body { font-size: 14px; color: var(--fg); }
+.ag-signin__alert .ag-alert__title { font-size: 15px; color: var(--ag-signin-alert-fg); }
+.ag-signin__alert .ag-alert__body { font-size: 14px; color: var(--ag-signin-alert-fg); }
 .ag-signin__mention { display: flex; gap: 8px; align-items: flex-start; margin-top: 16px; font-size: var(--ag-type-caption-size); line-height: 1.5; color: var(--ag-text-2); }
 .ag-signin__mention .ag-icon { width: 16px; height: 16px; margin-top: 2px; color: var(--ag-text-2); }
 .ag-signin__who { font-size: var(--ag-type-caption-size); color: var(--ag-text-2); overflow-wrap: anywhere; }
 .ag-signin__who .ag-tnum { color: var(--ag-text); font-weight: 500; }
 .ag-signin__foot {
   display: flex; justify-content: space-between; align-items: center; gap: 8px 18px; flex-wrap: wrap;
-  padding: 0 40px 32px; font-size: var(--ag-type-caption-size); line-height: 1.5; color: var(--ag-text-2);
+  padding: 0 40px 32px; font-size: var(--ag-type-caption-size); line-height: 1.5;
+  /* Caption text over the ambient light falls under 4.5:1 with --ag-text-2 alone (QA #268). */
+  color: color-mix(in srgb, var(--ag-text-2) 60%, var(--ag-text));
 }
 
 /* Fields: persistent label above, no placeholder. One line of message is reserved under each, so a one-line error moves nothing. */
@@ -141,4 +145,5 @@
 .ag-restoring__spinner { display: inline-flex; width: 18px; height: 18px; color: var(--ag-accent-text); }
 .ag-restoring__spinner .ag-spinner { width: 100%; height: 100%; }
 .ag-spinner { animation: ag-spin 800ms linear infinite; }
+:root[data-motion='reduced'] .ag-spinner { animation: none; }
 @keyframes ag-spin { to { transform: rotate(360deg); } }

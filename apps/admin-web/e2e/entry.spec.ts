@@ -201,9 +201,23 @@ test.describe('flow:', () => {
     await menu.click()
     await expect(nav.getByRole('link')).toHaveText([/Aujourd.hui/, 'Parc', /Activité/])
     await expect(nav.getByRole('link', { name: 'Parc' })).toHaveAttribute('aria-current', 'true')
+    // Modal while open (QA #268): the page is inert and Tab wraps between the menu button and the three entries.
+    const main = page.locator('.ag-shell__main')
+    await expect(main).toHaveJSProperty('inert', true)
+    const close = page.getByRole('button', { name: 'Fermer le menu' })
+    await close.focus()
+    for (const name of [/Aujourd.hui/, 'Parc', /Activité/]) {
+      await page.keyboard.press('Tab')
+      await expect(nav.getByRole('link', { name })).toBeFocused()
+    }
+    await page.keyboard.press('Tab')
+    await expect(close).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(nav.getByRole('link', { name: /Activité/ })).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(nav).toBeHidden()
     await expect(page.getByRole('button', { name: 'Ouvrir le menu' })).toBeFocused()
+    await expect(main).toHaveJSProperty('inert', false)
     // The preview session lives on this page only, so the entry's address is checked rather than followed.
     await page.getByRole('button', { name: 'Ouvrir le menu' }).click()
     await expect(nav.getByRole('link', { name: /Activité/ })).toHaveAttribute('href', '/reservations-prets')

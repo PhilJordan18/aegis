@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { installMatchMedia } from '../../test/matchMedia'
-import { DEFAULT_DISPLAY, DISPLAY_STORAGE_KEY, applyDisplay, createDisplayController, motionReduced, parseDisplayPreferences, probeAmbient, readStoredDisplay } from './display'
+import { DEFAULT_DISPLAY, DISPLAY_STORAGE_KEY, applyDisplay, createDisplayController, motionReduced, parseDisplayPreferences, readStoredDisplay } from './display'
 
 const root = document.documentElement
 const ATTRIBUTES = ['data-motion', 'data-ambient', 'data-scroll-motion', 'data-transitions', 'data-page-hidden']
@@ -28,12 +28,12 @@ afterEach(() => {
 })
 
 describe('display preferences', () => {
-  it('defaults to everything moving, and reads only the values it knows', () => {
+  it('defaults to full motion over a still ambient, and reads only the values it knows', () => {
     expect(parseDisplayPreferences(null)).toEqual(DEFAULT_DISPLAY)
     expect(parseDisplayPreferences('not json')).toEqual(DEFAULT_DISPLAY)
-    expect(parseDisplayPreferences('{"motion":"wild","ambient":"still","scroll":"off","transitions":1}')).toEqual({
+    expect(parseDisplayPreferences('{"motion":"wild","ambient":"moving","scroll":"off","transitions":1}')).toEqual({
       motion: 'full',
-      ambient: 'still',
+      ambient: 'moving',
       scroll: 'off',
       transitions: 'on',
     })
@@ -44,19 +44,19 @@ describe('display preferences', () => {
     let notified = 0
     controller.subscribe(() => notified++)
     controller.set('motion', 'reduced')
-    controller.set('ambient', 'still')
+    controller.set('ambient', 'moving')
     controller.set('scroll', 'off')
     controller.set('transitions', 'off')
     controller.set('transitions', 'off')
     expect(notified).toBe(4)
-    expect(attributes()).toMatchObject({ 'data-motion': 'reduced', 'data-ambient': 'still', 'data-scroll-motion': 'off', 'data-transitions': 'off' })
+    expect(attributes()).toMatchObject({ 'data-motion': 'reduced', 'data-ambient': 'moving', 'data-scroll-motion': 'off', 'data-transitions': 'off' })
     controller.dispose()
 
     // A reload: a new controller reads what was stored.
     for (const name of ATTRIBUTES) root.removeAttribute(name)
     const reloaded = createDisplayController(window)
-    expect(reloaded.getSnapshot()).toEqual({ motion: 'reduced', ambient: 'still', scroll: 'off', transitions: 'off' })
-    expect(root.getAttribute('data-ambient')).toBe('still')
+    expect(reloaded.getSnapshot()).toEqual({ motion: 'reduced', ambient: 'moving', scroll: 'off', transitions: 'off' })
+    expect(root.getAttribute('data-ambient')).toBe('moving')
     reloaded.dispose()
   })
 
@@ -69,8 +69,8 @@ describe('display preferences', () => {
       },
     }) as Window
     expect(readStoredDisplay(refusing)).toEqual(DEFAULT_DISPLAY)
-    applyDisplay(root, { ...DEFAULT_DISPLAY, ambient: 'still' })
-    expect(root.getAttribute('data-ambient')).toBe('still')
+    applyDisplay(root, { ...DEFAULT_DISPLAY, ambient: 'moving' })
+    expect(root.getAttribute('data-ambient')).toBe('moving')
   })
 
   it('marks a hidden tab so the ambient drift pauses, and unmarks it when it is seen again', () => {
@@ -139,51 +139,29 @@ describe('index.html display boot script', () => {
   )
 })
 
-describe('ambient frame-rate guard (#266: holds 50 fps, otherwise Still)', () => {
-  function fakeFrames(intervalMs: number) {
-    let now = 0
-    const queue: FrameRequestCallback[] = []
-    const win = Object.create(window, {
-      requestAnimationFrame: { value: (callback: FrameRequestCallback) => queue.push(callback) },
-      cancelAnimationFrame: { value: () => queue.splice(0) },
-    }) as Window
-    const run = (ms: number) => {
-      for (const end = now + ms; now < end && queue.length > 0; ) {
-        now += intervalMs
-        queue.shift()?.(now)
-      }
-    }
-    return { win, run }
-  }
-
-  it('falls back to « Fixe » below 50 fps, for this page only, without storing it', () => {
+describe('ambient default (Philippe, 9 December 2026: « Fixe » unless chosen)', () => {
+  it('starts still with nothing stored, and moves only after an explicit choice', () => {
     const controller = createDisplayController(window)
-    const { win, run } = fakeFrames(25)
-    probeAmbient(win, controller)
-    run(2500)
     expect(controller.getSnapshot().ambient).toBe('still')
     expect(root.getAttribute('data-ambient')).toBe('still')
-    expect(localStorage.getItem(DISPLAY_STORAGE_KEY)).toBeNull()
+    controller.set('ambient', 'moving')
+    expect(root.getAttribute('data-ambient')).toBe('moving')
+    expect(JSON.parse(localStorage.getItem(DISPLAY_STORAGE_KEY) ?? '{}')).toMatchObject({ ambient: 'moving' })
     controller.dispose()
   })
 
-  it('keeps the drift at 60 fps', () => {
-    const controller = createDisplayController(window)
-    const { win, run } = fakeFrames(1000 / 60)
-    probeAmbient(win, controller)
-    run(2500)
-    expect(controller.getSnapshot().ambient).toBe('moving')
-    controller.dispose()
+  it('reads an unknown ambient value as « Fixe »', () => {
+    expect(parseDisplayPreferences('{"ambient":"drifting"}').ambient).toBe('still')
   })
+})
 
-  it('never overrides an explicit choice', () => {
-    localStorage.setItem(DISPLAY_STORAGE_KEY, JSON.stringify({ ambient: 'moving' }))
-    const controller = createDisplayController(window)
-    const { win, run } = fakeFrames(40)
-    probeAmbient(win, controller)
-    run(2500)
-    controller.fallBackToStill()
-    expect(controller.getSnapshot().ambient).toBe('moving')
-    controller.dispose()
+describe('restoring spinner', () => {
+  const signIn = readFileSync(resolve(process.cwd(), 'src/features/auth/sign-in.css'), 'utf8')
+
+  it('stops under « Mouvement réduit » in Affichage, not only under the system preference', () => {
+    const selector = ":root[data-motion='reduced'] .ag-spinner"
+    const start = signIn.indexOf(selector)
+    expect(start, selector).toBeGreaterThanOrEqual(0)
+    expect(signIn.slice(start, signIn.indexOf('}', start))).toContain('animation: none')
   })
 })

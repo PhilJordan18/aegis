@@ -94,6 +94,12 @@ function ratio(a: [number, number, number], b: [number, number, number]): number
 async function paint(locator: Locator, property: 'color' | 'borderTopColor' | 'outlineColor') {
   return locator.evaluate((element, prop) => {
     const parse = (value: string): [number, number, number, number] => {
+      // color-mix() computes to `color(srgb r g b / a)` with channels from 0 to 1; read it rather than fall back to black.
+      const srgb = /color\(srgb ([^)]+)\)/.exec(value)
+      if (srgb) {
+        const parts = (srgb[1] as string).split(/[ /]+/).filter(Boolean).map(Number)
+        return [(parts[0] ?? 0) * 255, (parts[1] ?? 0) * 255, (parts[2] ?? 0) * 255, parts[3] ?? 1]
+      }
       const m = /rgba?\(([^)]+)\)/.exec(value)
       if (!m) return [0, 0, 0, 0]
       const parts = (m[1] as string).split(/[ ,/]+/).filter(Boolean).map(Number)
