@@ -4,6 +4,10 @@ Direction « Lumière du hub », révision v3 **sans illustration du matériel**
 retenue par Philippe le 21 octobre 2026, avec le logo provisoire Aegis Core. Les
 versions finales du logo viendront du designer de Philippe. Issue : #79.
 
+**Révision du 9 décembre 2026.** La section « Révision V3 : verre et mouvement »
+en fin de document (#266, #267) remplace les règles qu'elle nomme; le reste du
+document reste en vigueur tel quel.
+
 **Propriété.** Cette référence et le dossier `assets/` appartiennent à la
 session API/Web, pour Philippe, comme le [glossaire](../../localisation/glossaire.md) de la localisation.
 La session iOS propose ses ajouts ou corrections par message ou dans l'issue
@@ -178,3 +182,116 @@ Textes de marque retenus par Philippe le 21 octobre 2026 :
   signatures vectorisées, versions mono, claire et sombre, petite taille et
   règles d'espacement.
 - Imposer ou non les formats `fr-CA` et `en-CA` sur iOS.
+
+## Révision V3 : verre et mouvement (9 décembre 2026, #266 et #267)
+
+Décision de Philippe du 9 décembre 2026, consignée dans les issues
+[#266](https://github.com/PhilJordan18/aegis/issues/266) (Manager) et
+[#267](https://github.com/PhilJordan18/aegis/issues/267) (Aegis Mobile). La
+référence contraignante est la page canvas « D · V3 Manager » (et « D · V3
+Mobile (iOS) » pour iOS) de
+[Aegis Manager — Élévation du dashboard](https://claude.ai/artifact/37qPQPJ1oSytb1hwpo9nmi) :
+les planches sont reproduites fidèlement; tout écart, même petit, est d'abord
+montré en image rendue et approuvé par Philippe avant d'être construit. Cette
+section ne réécrit rien au-dessus d'elle : elle dit ce qu'elle remplace.
+
+### Ce que la révision remplace
+
+| Règle antérieure (sections ci-dessus) | Révision V3 |
+|---|---|
+| « Surfaces opaques »; aucun verre, aucun dégradé (règle reprise par le contrat Web, §0.1) | Les cartes, tuiles, pastilles de navigation, boutons secondaires et panneaux sont des **surfaces de verre** teintées du bleu acier du casier (valeurs ci-dessous). Les champs, puces de statut et cellules restent lisibles sur ce verre. |
+| « La lumière localisée accompagne la marque; elle n'éclaire ni le formulaire ni les messages d'erreur » (Hiérarchie, point 3) | Une **ambiance de fond** faite de trois lueurs radiales fixes ou en dérive lente, derrière toute la page. Elle n'éclaire toujours aucun message d'erreur : les erreurs restent sur des surfaces à contraste mesuré. Le halo du logo des écrans d'entrée disparaît au profit de cette ambiance. |
+| Bouton principal en accent (`#315EE8` / `#234BCE`, texte blanc) | Bouton principal **en encre**, pilule : fond `#F1F5FC` et texte `#070C13` en sombre; fond `#122339` et texte `#FFFFFF` en clair. L'accent reste celui des liens, de l'avatar, de la sélection, du focus et de la carte de tête d'une opération. |
+| Fond clair `#F5F7FB` | Fond clair **`#DCE5F3`** sur les pages de verre (le verre a besoin d'un fond teinté pour se lire); `#F5F7FB` reste la valeur du landing et des pages encore opaques. |
+| Rayons : panneau 20 px, carte 16 px, contrôle 12 px (jetons Web) | Carte et tuile **28 px**, cellule 18 px, panneau de compte 24 px, boutons et pastilles en **pilule** (999 px). |
+| « Aucune animation au-delà de 240 ms » (jetons de mouvement Web) | **Mouvement événementiel** : chaque animation suit un état confirmé par le serveur, jamais une supposition. Durées et comportements sur la planche « Boutons et mouvements », résumés ci-dessous. |
+| Web : barre latérale de six entrées | Web : **barre supérieure à trois entrées** (Aujourd'hui, Parc, Activité) avec sous-onglets; compte, langue, état du service, mot de passe, site public et déconnexion derrière l'avatar. |
+| iOS : « apparence du système, sans sélecteur de thème » | iOS : inchangé sur ce point. iOS suit « Réduire les animations » du système, n'a **ni panneau Affichage ni ambiance en mouvement permanent** (#267). |
+
+### Ce qui ne change pas
+
+- Le logo, ses règles d'usage et ses fichiers; la typographie (Geist sur le Web,
+  police du système sur iOS); les textes de marque; les palettes sémantiques et
+  les rôles de statut (`ready`, `blocked`, `unknown`, `progress`, `anomaly`,
+  `info`, `neutral`) et leurs formes : un statut n'est jamais porté par la
+  couleur seule.
+- Les règles de lecture : aucun zéro sur une lecture en échec, « N+ » sur une
+  lecture partielle, « Non actualisé » sur une donnée périmée, l'instant de la
+  dernière lecture réussie toujours visible. Aucun réglage d'affichage ne change
+  les données montrées.
+- Le client ne calcule rien que le serveur n'ait évalué : ni aptitude, ni
+  retard, ni durée écoulée depuis un instant serveur.
+- Le contraste WCAG 2.2 AA du texte sur le verre, mesuré sur les rendus dans
+  les deux thèmes (voir « Vérifications à produire »).
+
+### Valeurs de la planche (source : feuille de style de la page canvas)
+
+| Rôle | Sombre profond | Clair minéral |
+|---|---|---|
+| Fond de page des écrans de verre | `#070C13` | `#DCE5F3` |
+| Verre (fond des cartes, tuiles, pastilles, boutons secondaires) | `rgba(122, 146, 186, 0.13)` | dégradé 140° `rgba(255,255,255,0.74)` → `rgba(255,255,255,0.46)` à 45 % → `rgba(214,227,248,0.34)` |
+| Bordure du verre | `rgba(190, 210, 240, 0.17)` | `rgba(255, 255, 255, 0.90)` |
+| Reflet haut (ombre interne de 1 px) | `rgba(255, 255, 255, 0.07)` | `rgba(255, 255, 255, 0.95)` |
+| Verre intérieur (cellules, icônes rondes, rangs, champs, segments) | `rgba(255, 255, 255, 0.08)` | `rgba(18, 35, 57, 0.07)` |
+| Panneau de compte et Affichage | `rgba(14, 23, 36, 0.80)` | `rgba(248, 251, 255, 0.90)` |
+| Flou | `blur(22px) saturate(1.35)`; panneaux `blur(30px) saturate(1.4)` | idem |
+| Ombre portée des cartes | aucune | `0 10px 28px rgba(38,70,130,0.12), 0 1px 2px rgba(38,70,130,0.08)` |
+| Ambiance : lueur A (accent) | `rgba(49, 94, 232, 0.30)`, 640 × 460 px à 76 % / 30 % | `rgba(86, 134, 240, 0.50)` |
+| Ambiance : lueur B (acier) | `rgba(111, 134, 168, 0.22)`, 760 × 520 px à 14 % / 82 % | `rgba(96, 124, 170, 0.46)` |
+| Ambiance : lueur C (cyan du noyau, décoratif) | `rgba(100, 216, 235, 0.08)`, 520 × 380 px à 92 % / 88 % | `rgba(72, 200, 226, 0.34)` |
+| Carte de tête, gravité élevée | dégradé 120° `rgba(196,52,60,0.62)` → `rgba(150,48,78,0.34)` à 46 % → `rgba(122,146,186,0.16)`; bordure `rgba(255,150,150,0.30)`; texte blanc | dégradé 120° `rgba(246,176,174,0.85)` → `rgba(250,214,216,0.70)` à 46 % → `rgba(255,255,255,0.55)`; bordure `rgba(200,38,43,0.25)`; texte `#122339`, secondaire `#4A3038` |
+| Carte de tête, lecture en erreur (ambre) | dégradé 120° `rgba(190,130,20,0.42)` → `rgba(150,110,40,0.22)` à 50 % → `rgba(122,146,186,0.14)`; bordure `rgba(255,210,122,0.28)` | dégradé 120° `rgba(255,224,160,0.90)` → `rgba(255,240,209,0.70)` à 50 % → `rgba(255,255,255,0.55)`; bordure `rgba(168,100,0,0.25)` |
+| iOS, carte de tête d'une opération guidée (bleu) | dégradé 135° `rgba(49,94,232,0.85)` → `rgba(49,94,232,0.45)` à 55 % → `rgba(122,146,186,0.22)` | `#2F5BE0` → `rgba(41,84,214,0.92)` → `rgba(58,96,196,0.80)` |
+| iOS, succès (vert) et échec (rouge doux) | vert `rgba(18,130,77,0.88)` → `0.50` → acier; rouge comme la carte de gravité élevée | vert `#0F7A48` → `rgba(15,122,72,0.92)` → `rgba(30,120,96,0.80)`; rouge comme en clair ci-dessus |
+| iOS, barre d'onglets flottante | `rgba(16, 26, 40, 0.72)`, `blur(28px)` | `rgba(255, 255, 255, 0.62)` |
+
+Les couleurs de gravité et de résultat de ces cartes sont des **fonds de
+carte**, pas de nouveaux rôles de statut : la puce de statut, son icône et le
+texte écrit portent toujours le sens.
+
+### Mouvement (planche « Boutons et mouvements », Manager)
+
+| Comportement | Durée | Règle |
+|---|---|---|
+| Silhouettes de verre au chargement | dès 0 ms | Chaque carte prend sa forme finale, titres déjà écrits; aucun chiffre, aucun « rien à traiter » avant la première lecture réussie |
+| Remplissage en ordre | 60 ms d'écart | Chiffre, carte de tête, tuiles de gauche à droite, file, casiers |
+| Entrée d'un bloc | 280 ms | Monte de 12 px, de flou à net |
+| Grand chiffre | 600 ms | Compte de l'ancienne valeur à la nouvelle après une relecture |
+| Reconnaître | 320 ms | La ligne se replie, la file se resserre, le chiffre descend |
+| Nouvelle anomalie | 420 ms, une fois | La carte de tête glisse en place avec une lueur de sa couleur, puis reste fixe |
+| Cellule de casier | 200 ms | Fondu à chaque changement d'état; contour pointillé quand l'état n'est plus actualisé |
+| Lecture en erreur | 200 ms | La carte ambre remplace la carte de tête en fondu, sans secousse |
+| Changement de page | 260 ms | La pastille glisse, l'ancien contenu s'efface, le nouveau se recompose bloc par bloc |
+| Recomposition au défilement | liée au défilement | Décalage de 16 px, échelle 0,97 vers 1, fondu; rejouée à chaque retour à l'écran |
+| Panneau de compte | 180 ms | Fondu et léger agrandissement depuis l'avatar; Affichage glisse depuis la droite |
+| Ambiance du fond | cycle de 60 s | Les lueurs dérivent; en pause si l'onglet est caché ou si les animations sont réduites |
+| Bouton, survol / appui / en cours | 120 ms / 90 ms à 96 % / reflet en boucle de 1,1 s | Sept états : repos, survol, appui, en cours, confirmé (1,2 s puis repli), refusé (secousse courte, motif écrit dessous), indisponible. Le libellé reste lisible à chaque instant; aucune roue ne le remplace; un second clic ne part pas |
+
+`prefers-reduced-motion` l'emporte sur tout réglage : fondus simples ou
+instantané, aucun déplacement, ambiance fixe, reflet remplacé par un filet fixe.
+iOS : mêmes principes avec « Réduire les animations » (fondus, secousse retirée,
+motif écrit et retour haptique conservés), retours haptiques seulement à la fin
+d'une opération.
+
+### Vérifications à produire avant livraison
+
+- Contraste de chaque texte visible sur le verre, mesuré sur les pixels rendus
+  (méthode de `manager-v3/verify/contrast.mjs`), dans les deux thèmes, y compris
+  sur les lueurs d'ambiance et sur les cartes de tête dégradées; seuil 4,5:1
+  (3:1 à 24 px et plus) et 3:1 pour les bordures de contrôles.
+- Rendus sombre, clair et mouvement réduit comparés aux planches, revus par la
+  QA.
+- Fluidité : 50 images par seconde au défilement de la page Aujourd'hui sur le
+  portable de démonstration avec l'ambiance en mouvement; sinon l'ambiance est
+  livrée « Fixe » par défaut (#266).
+
+### Décisions ouvertes de cette révision
+
+- Les planches Web existent à 1440 px seulement; les largeurs Compact et Étroit
+  (§0.3 du contrat Web) demandent des images approuvées avant construction.
+- Les états d'erreur de la page de connexion (mot de passe refusé, trop de
+  tentatives) et l'en-tête du landing défilé ou sur mobile ne sont pas dessinés.
+- Les durées écrites sur certaines planches (« sans signal depuis 8 jours »,
+  « 7 j 23 h de retard », « échéance dans 148 jours ») ne peuvent pas être
+  calculées par le client : soit le serveur les fournit, soit l'image montre la
+  date seule. À trancher par Philippe (contrat Web, §9.7).
