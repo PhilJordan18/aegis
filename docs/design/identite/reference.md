@@ -266,6 +266,7 @@ texte écrit portent toujours le sens.
 | Panneau de compte | 180 ms | Fondu et léger agrandissement depuis l'avatar; Affichage glisse depuis la droite |
 | Ambiance du fond | cycle de 60 s | Les lueurs dérivent; en pause si l'onglet est caché ou si les animations sont réduites |
 | Bouton, survol / appui / en cours | 120 ms / 90 ms à 96 % / reflet en boucle de 1,1 s | Sept états : repos, survol, appui, en cours, confirmé (1,2 s puis repli), refusé (secousse courte, motif écrit dessous), indisponible. Le libellé reste lisible à chaque instant; aucune roue ne le remplace; un second clic ne part pas |
+| Squelette de chargement | aucun | Filet fixe, sans déplacement : un reflet mobile sous le verre faisait recalculer le flou de chaque carte à chaque image et privait la page de temps de calcul pendant le chargement (#268) |
 
 `prefers-reduced-motion` l'emporte sur tout réglage : fondus simples ou
 instantané, aucun déplacement, ambiance fixe, reflet remplacé par un filet fixe.
