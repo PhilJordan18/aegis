@@ -192,7 +192,22 @@ final class V3EvidenceUITests: XCTestCase {
         prepare(app)
         submit(app)
         XCTAssertTrue(element(app, "operation.countdown").waitForExistence(timeout: 15))
+        settle(app)
         capture(app, "ax5-operation-progress-dark")
+        app.terminate()
+
+        // English, the longest eyebrow (« COMPARTMENT »), then the phase
+        // list with its server times (QA of #267).
+        app = launch(scenario: "checkout", tab: "activity", arguments: Self.largest, language: "en")
+        prepare(app)
+        submit(app)
+        XCTAssertTrue(element(app, "operation.countdown").waitForExistence(timeout: 15))
+        settle(app)
+        capture(app, "ax5-en-operation-progress-dark")
+        let phases = element(app, "operation.phases")
+        for _ in 0..<6 where !(phases.exists && phases.isHittable) { app.swipeUp() }
+        settle(app)
+        capture(app, "ax5-en-operation-phases-dark")
         app.terminate()
 
         XCUIDevice.shared.appearance = .light
@@ -206,9 +221,11 @@ final class V3EvidenceUITests: XCTestCase {
     }
 
     @MainActor
-    private func launch(scenario: String, tab: String? = nil, arguments: [String] = []) -> XCUIApplication {
+    private func launch(scenario: String, tab: String? = nil, arguments: [String] = [],
+                        language: String = "fr") -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_CA"] + arguments
+        app.launchArguments += ["-AppleLanguages", "(\(language))", "-AppleLocale", language == "fr" ? "fr_CA" : "en_CA"]
+            + arguments
         app.launchEnvironment["AEGIS_UI_SCENARIO"] = scenario
         if let tab { app.launchEnvironment["AEGIS_START_TAB"] = tab }
         app.launch()
