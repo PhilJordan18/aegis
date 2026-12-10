@@ -34,7 +34,7 @@ function initials(displayName: string, upperCase: (value: string) => string): st
 
 /**
  * Manager V3 frame (#266, board « Aujourd'hui »): one bar with the logo (to Today), the three entries and, on the
- * right, the page help and the avatar that opens the account panel. The ambient layer sits behind everything; the
+ * right, the page help and the avatar that opens the account panel. App mounts the ambient layer behind it; the
  * main column is the scroll container (#249), so the bar stays in view.
  */
 export function ManagerShell({ currentPath, profile, onSignOut, help, children }: ShellProps) {
@@ -43,7 +43,6 @@ export function ManagerShell({ currentPath, profile, onSignOut, help, children }
   const signOutState = session.status === 'authenticated' ? session.signOut : 'idle'
   return (
     <div className="ag-shell">
-      <div className="ag-ambient" aria-hidden="true" />
       <a className="ag-skip" href="#contenu">
         {m.shell.skipLink}
       </a>
@@ -113,7 +112,7 @@ function GroupNav({ currentPath }: { readonly currentPath: string }) {
     // between them instead of reaching the dimmed page or leaving for the browser chrome.
     const shell = button?.closest('.ag-shell')
     const outside = shell
-      ? [...shell.querySelectorAll<HTMLElement>(':scope > :not(.ag-bar):not(.ag-ambient), :scope > .ag-bar > *')].filter(
+      ? [...shell.querySelectorAll<HTMLElement>(':scope > :not(.ag-bar), :scope > .ag-bar > *')].filter(
           (element) => element !== button && element !== nav && !element.classList.contains('ag-drawer-scrim'),
         )
       : []
