@@ -43,6 +43,30 @@ final class SurfaceContrastTests: XCTestCase {
         XCTAssertLessThan(ratio, 4.5)
     }
 
+    /// QA mutation of #267: a faint subtitle 2 pt under a strong title, and a
+    /// faint run 2 pt after a strong one on the same line, are not taken for
+    /// the strong ink's rim.
+    func testAFaintTextNearAStrongOneIsRejected() throws {
+        let faint = UIColor(red: 0x9A / 255, green: 0x9A / 255, blue: 0x9A / 255, alpha: 1)
+        let stacked = Self.render(size: CGSize(width: 360, height: 66)) { context, size in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            Self.draw("Multimètre 1", colour: .black, at: CGPoint(x: 10, y: 4), size: 22)
+            Self.draw("MM-001 · Fluke 117", colour: faint, at: CGPoint(x: 10, y: 4 + 22 * 1.2 + 2), size: 22)
+        }
+        XCTAssertLessThan(try XCTUnwrap(RenderedContrast.onSurfaces(of: stacked)), 4.5)
+        let inline = Self.render(size: CGSize(width: 360, height: 44)) { context, size in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            let strong = NSAttributedString(string: "Cellule", attributes: [.font: UIFont.systemFont(
+                ofSize: 22, weight: .semibold)])
+            Self.draw("Cellule", colour: .black, at: CGPoint(x: 10, y: 8), size: 22)
+            Self.draw("A1 · AEGIS-DEMO-01", colour: faint, at: CGPoint(x: 10 + strong.size().width + 2, y: 8),
+                      size: 22)
+        }
+        XCTAssertLessThan(try XCTUnwrap(RenderedContrast.onSurfaces(of: inline)), 4.5)
+    }
+
     /// « de retard » on the overdue card: on a tight crop the text is the
     /// most common exact colour, the card a gradient of brown shades.
     func testATextCommonerThanEachShadeOfItsSurfaceIsMeasured() throws {

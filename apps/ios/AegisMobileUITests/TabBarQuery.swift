@@ -25,7 +25,11 @@ extension XCUIApplication {
     func isTabBarLabelIssue(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         guard issue.auditType == .dynamicType || issue.auditType == .textClipped,
               let element = issue.element, element.exists else { return false }
+        // Only the bar's own tab labels: content scrolled under the bar is
+        // audited like any other.
         let bar = aegisTabBar
-        return bar.exists && bar.frame.insetBy(dx: -1, dy: -1).contains(element.frame)
+        guard bar.exists, bar.frame.insetBy(dx: -1, dy: -1).contains(element.frame) else { return false }
+        return bar.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'tab.'"))
+            .allElementsBoundByIndex.contains { $0.frame.insetBy(dx: -1, dy: -1).contains(element.frame) }
     }
 }

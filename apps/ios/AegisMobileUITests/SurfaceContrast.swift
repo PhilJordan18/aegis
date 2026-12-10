@@ -18,15 +18,20 @@ import Foundation
 /// among those larger than itself (an arrow drawn on a white badge, not on
 /// the glass around the badge), or against the background. The measure is
 /// the worst pair: the ink's shade nearest the surface against the
-/// surface's shade nearest the ink. A group that touches a stronger ink on
-/// the same side of its surface (lighter, or darker) is that ink's edge and
-/// not measured: the anti-aliased rim of a large glyph on a small crop, or
-/// the faint well around a symbol. An ink within 1.1:1 of its surface is
+/// surface's shade nearest the ink. Each pixel of an ink touches the first
+/// other group met in each direction. A group whose contacts reach a
+/// stronger ink on the same side of its surface (lighter, or darker) for at
+/// least `rimShare` of them is that ink's edge and not measured: the
+/// anti-aliased rim of a large glyph on a small crop, or the faint well
+/// around a symbol. An ink within 1.1:1 of its surface is
 /// part of it: no text is drawn that faint, and a crop without ink returns
 /// nil, which the callers fail on an element they must measure.
 enum SurfaceContrast {
     static let minimumShare = 0.005
     static let step = 1.1
+    /// The share of an ink's contacts that must reach a stronger ink for it
+    /// to count as that ink's rim.
+    static let rimShare = 0.2
     /// The margin left out along the edges of a crop, in points: a glass
     /// panel's 1 pt border and its anti-aliasing.
     static let edgePoints: CGFloat = 2
@@ -84,11 +89,20 @@ enum SurfaceContrast {
         for span in spans {
             for x in span.from...span.to {
                 guard let own = groupOf[pixels[span.row * width + x] & 0x00FF_FFFF], own != surfaceIndex else { continue }
-                for (dx, dy) in [(reach, 0), (-reach, 0), (0, reach), (0, -reach)] {
-                    let nx = x + dx, ny = span.row + dy
-                    guard columns.contains(nx), rows.contains(ny),
-                          let other = groupOf[pixels[ny * width + nx] & 0x00FF_FFFF], other != own else { continue }
-                    touches[own][other, default: 0] += 1
+                // The first other group met within `reach` in each direction:
+                // a rim meets its ink at once, a faint text set apart from a
+                // strong one meets the surface between them first.
+                for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                    var distance = 1
+                    while distance <= reach {
+                        let nx = x + dx * distance, ny = span.row + dy * distance
+                        guard columns.contains(nx), rows.contains(ny) else { break }
+                        if let other = groupOf[pixels[ny * width + nx] & 0x00FF_FFFF], other != own {
+                            touches[own][other, default: 0] += 1
+                            break
+                        }
+                        distance += 1
+                    }
                 }
             }
         }
@@ -100,10 +114,13 @@ enum SurfaceContrast {
                 .filter { found[$0.key].count > ink.count }
                 .max(by: { $0.value < $1.value })?.key ?? surfaceIndex
             let lighter = ink.low > found[base].high
-            let edgeOfStronger = touches[index].keys.contains { other in
+            let stronger = touches[index].filter { other, _ in
                 other != base && (lighter ? found[other].low > ink.high : found[other].high < ink.low)
-            }
-            if edgeOfStronger { continue }
+            }.values.reduce(0, +)
+            // A rim lies along its ink; a faint text set near a strong one
+            // touches it only on its near side, and is measured.
+            let onSurface = touches[index][base] ?? 0
+            if stronger > 0, Double(stronger) >= rimShare * Double(stronger + onSurface) { continue }
             worst = min(worst, nearest(ink, found[base]))
         }
         return worst.isFinite ? worst : nil
