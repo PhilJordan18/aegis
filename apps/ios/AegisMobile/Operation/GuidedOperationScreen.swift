@@ -299,8 +299,10 @@ private struct CellCode: View {
             Text(verbatim: String(localized: "Cellule").localizedUppercase)
                 .font(.footnote.weight(.semibold))
                 .tracking(1)
-                // One short word: always its full size, never constrained.
-                .fixedSize()
+                // One word on one line: it shrinks rather than overflow the
+                // card where it is wider (« COMPARTMENT » at AX5).
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .leadSecondary()
                 .accessibilityHidden(true)
             Text(verbatim: code.unbroken)
@@ -652,6 +654,7 @@ private struct PhaseRow: View {
     let time: String?
     let animated: Bool
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @SwiftUI.State private var drawn = false
     @SwiftUI.State private var glow = false
@@ -674,12 +677,20 @@ private struct PhaseRow: View {
         HStack(spacing: 12) {
             marker
                 .frame(width: 20)
-            // The name gets its full width first and wraps if it must.
-            label
-                .fixedSize(horizontal: false, vertical: true)
-                .layoutPriority(1)
-            Spacer(minLength: 0)
-            timeText
+            // The name gets its full width first and wraps if it must; at
+            // accessibility sizes the time goes under it, never squeezed.
+            let stacked = typeSize.isAccessibilitySize
+            let layout = stacked
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                : AnyLayout(HStackLayout(spacing: 12))
+            layout {
+                label
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
+                if !stacked { Spacer(minLength: 0) }
+                timeText
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(minHeight: 40)
         .padding(.vertical, 4)

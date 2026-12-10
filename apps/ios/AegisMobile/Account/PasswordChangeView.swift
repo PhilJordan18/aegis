@@ -227,6 +227,10 @@ private struct PasswordField: View {
                 .autocorrectionDisabled()
                 .focused(focus, equals: field)
                 .fieldSurface(focused: focus.wrappedValue == field, invalid: error != nil)
+                // The whole box is the field: before iOS 26 a tap on its
+                // padding did not reach the secure field.
+                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .onTapGesture { focus.wrappedValue = field }
                 .accessibilityLabel(Text(title))
                 .accessibilityIdentifier(identifier)
             if let error {
