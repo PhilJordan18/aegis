@@ -34,9 +34,10 @@ enum Glass {
     static let ink = Color(light: 0x122339, dark: 0xF1F5FC)
     static let onInk = Color(light: 0xFFFFFF, dark: 0x070C13)
     /// Outline of the ghost button: 3:1 against the glass in both themes.
-    /// Secondary text on glass: darker than the opaque panels' muted text in
-    /// light theme, since the ambient glow shows through the glass.
-    static let secondaryText = Color(light: 0x37445A, dark: 0xB4C2D6)
+    /// Secondary text on glass and on the canvas: darker than the opaque
+    /// panels' muted text in light theme, so it keeps 4.5:1 at a glow's
+    /// densest point (4.87:1), not only where a screen rests.
+    static let secondaryText = Color(light: 0x2F3B52, dark: 0xB4C2D6)
     static let control = Color(light: 0x6F8199, dark: 0x5B6F88)
 }
 

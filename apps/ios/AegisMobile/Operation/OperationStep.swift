@@ -117,7 +117,7 @@ struct OperationStep: Equatable, Sendable {
         case .anomaly:
             self.init(title: String(localized: "Intervention requise"),
                       instruction: String(localized: "Ne réessayez pas. Un administrateur doit vérifier la cellule \(compartment)."),
-                      phase: 6, tone: .failure, ending: .anomaly)
+                      phase: Self.anomalyPhase(operation), tone: .failure, ending: .anomaly)
         case nil:
             // §8.5: an unknown status implies no success, authorization or
             // physical action; following goes on until `terminalAt`. Doc 09 §3
@@ -131,6 +131,12 @@ struct OperationStep: Equatable, Sendable {
     /// Where a stopped operation stopped, from the evidence the server recorded
     /// (§8.5): a phase counts as done only once its evidence exists, so an
     /// authorization that expired before any command marks « Autorisation ».
+    /// An anomaly can come before the door (a cell offline after the command,
+    /// doc 05): « Porte » is done only if the service recorded the opening.
+    private static func anomalyPhase(_ operation: LockerOperationView) -> Int {
+        operation.doorOpenedAt == nil ? stoppedPhase(operation) : 6
+    }
+
     private static func stoppedPhase(_ operation: LockerOperationView) -> Int {
         if operation.authorizedAt == nil { return 2 }
         if operation.commandSentAt == nil { return 3 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct AegisMobileApp: App {
@@ -122,6 +123,8 @@ struct SignedInView: View {
         _tab = State(initialValue: initialTab)
     }
 
+    @State private var keyboardShown = false
+
     var body: some View {
         // The system bar is hidden for the floating glass bar of the V3
         // identity. As a bottom inset, the bar shifts the safe area of every
@@ -139,14 +142,24 @@ struct SignedInView: View {
                 .tag(Tab.account)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            GlassTabBar(selection: $tab, items: [
-                .init(tab: .equipment, id: "equipment", title: "Équipements", symbol: "shippingbox"),
-                .init(tab: .activity, id: "activity", title: "Mon activité", symbol: "checklist"),
-                .init(tab: .account, id: "account", title: "Compte", symbol: "person.crop.circle"),
-            ])
-            .padding(.horizontal, 16)
-            .padding(.bottom, 4)
-            .frame(maxWidth: 560)
+            // Under the keyboard, as the system bar: riding on it, the bar
+            // would cover search results and the password form.
+            if !keyboardShown {
+                GlassTabBar(selection: $tab, items: [
+                    .init(tab: .equipment, id: "equipment", title: "Équipements", symbol: "shippingbox"),
+                    .init(tab: .activity, id: "activity", title: "Mon activité", symbol: "checklist"),
+                    .init(tab: .account, id: "account", title: "Compte", symbol: "person.crop.circle"),
+                ])
+                .padding(.horizontal, 16)
+                .padding(.bottom, 4)
+                .frame(maxWidth: 560)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keyboardShown = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardShown = false
         }
         // Read once at sign-in, so the asset sheet can name the technician's own reservation.
         .task { await activity.loadIfNeeded() }

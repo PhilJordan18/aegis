@@ -294,16 +294,20 @@ private struct CellCode: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("CELLULE")
+            // The eyebrow of the code, as « Espace technicien » at sign-in;
+            // VoiceOver reads the whole « Cellule A1 » below.
+            Text(verbatim: String(localized: "Cellule").localizedUppercase)
                 .font(.footnote.weight(.semibold))
                 .tracking(1)
-                // Wraps at large sizes rather than being cut (« COMPARTMENT »).
-                .fixedSize(horizontal: false, vertical: true)
+                // One short word: always its full size, never constrained.
+                .fixedSize()
                 .leadSecondary()
+                .accessibilityHidden(true)
             Text(verbatim: code.unbroken)
                 .font(.system(size: size, weight: .bold, design: .rounded))
                 .tracking(-2)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
                 .blur(radius: arrived || reduceMotion ? 0 : 12)
                 .scaleEffect(arrived || reduceMotion ? 1 : 0.9, anchor: .bottomLeading)
                 .opacity(arrived ? 1 : 0)
@@ -652,20 +656,30 @@ private struct PhaseRow: View {
     @SwiftUI.State private var drawn = false
     @SwiftUI.State private var glow = false
 
+    private var label: some View {
+        Text(word.map { "\(name) · \($0)" } ?? name)
+            .font(state == .current || state == .failed ? .body.weight(.semibold) : .body)
+            .foregroundStyle(textColour)
+    }
+
+    @ViewBuilder private var timeText: some View {
+        if let time {
+            Text(verbatim: time)
+                .font(.footnote.monospacedDigit())
+                .foregroundStyle(Glass.secondaryText)
+        }
+    }
+
     var body: some View {
         HStack(spacing: 12) {
             marker
                 .frame(width: 20)
-            Text(word.map { "\(name) · \($0)" } ?? name)
-                .font(state == .current || state == .failed ? .body.weight(.semibold) : .body)
-                .foregroundStyle(textColour)
+            // The name gets its full width first and wraps if it must.
+            label
                 .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
             Spacer(minLength: 0)
-            if let time {
-                Text(verbatim: time)
-                    .font(.footnote.monospacedDigit())
-                    .foregroundStyle(Glass.secondaryText)
-            }
+            timeText
         }
         .frame(minHeight: 40)
         .padding(.vertical, 4)
