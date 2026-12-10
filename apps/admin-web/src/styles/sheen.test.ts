@@ -4,26 +4,29 @@ import { describe, expect, it } from 'vitest'
 
 const css = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8')
 
-function keyframes(source: string, name: string): string {
-  const start = source.indexOf(`@keyframes ${name}`)
-  expect(start, name).toBeGreaterThanOrEqual(0)
+function block(source: string, header: string): string {
+  const start = source.indexOf(header)
+  expect(start, header).toBeGreaterThanOrEqual(0)
   let depth = 0
   for (let i = source.indexOf('{', start); i < source.length; i++) {
     if (source[i] === '{') depth++
     if (source[i] === '}' && --depth === 0) return source.slice(start, i + 1)
   }
-  throw new Error(`unterminated @keyframes ${name}`)
+  throw new Error(`unterminated ${header}`)
 }
 
-// The loading sheens run for as long as a page waits. Animating a layout property re-ran
-// layout and paint on the main thread every frame: the route-change long tasks of #268 QA.
-describe('loading sheens animate on the compositor only', () => {
-  it.each([
-    ['src/styles/glass.css', 'ag-sheen'],
-    ['src/ui/button.css', 'ag-btn-sheen'],
-  ])('%s @keyframes %s changes transform and nothing else', (path, name) => {
-    const block = keyframes(css(path), name)
-    const properties = [...block.matchAll(/([a-z-]+)\s*:/g)].map((match) => match[1])
+// #268 QA, item 10. Animating a layout property re-ran layout and paint on every frame; a moving band inside the
+// glass made the compositor re-blur every card on every frame while a page loaded.
+describe('loading sheens', () => {
+  it('the skeleton band is static', () => {
+    const glass = css('src/styles/glass.css')
+    expect(block(glass, '.ag-sk::after')).not.toMatch(/animation/)
+    expect(glass).not.toContain('@keyframes ag-sheen')
+  })
+
+  it('the busy-button band moves by transform and nothing else', () => {
+    const keyframes = block(css('src/ui/button.css'), '@keyframes ag-btn-sheen')
+    const properties = [...keyframes.matchAll(/([a-z-]+)\s*:/g)].map((match) => match[1])
     expect(properties.length).toBeGreaterThan(0)
     expect(new Set(properties)).toEqual(new Set(['transform']))
   })

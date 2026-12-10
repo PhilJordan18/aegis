@@ -75,4 +75,3 @@
 .ag-crossfade { animation: ag-fade var(--ag-motion-base) var(--ag-ease-out) both; }
 
 /* Reduced: a busy sheen becomes a fixed line, a skeleton stays still. */
-:root[data-motion='reduced'] .ag-sk::after { animation: none; transform: translateX(-3%) skewX(-18deg); }
