@@ -145,12 +145,14 @@ test.describe('flow:', () => {
     expect(storage).toEqual({ local: {}, session: {}, cookie: '' })
   })
 
-  test('flow: fonts are served from the bundle, no CDN', async ({ page }) => {
+  test('flow: fonts are served from the bundle, no CDN', async ({ page, baseURL }) => {
+    // The app's own origin follows AEGIS_E2E_PORT (playwright.config.ts), so it is read from the config, not hardcoded.
+    const origin = new URL(baseURL!).origin
     const fonts: string[] = []
     const foreign: string[] = []
     page.on('request', (request) => {
       const url = new URL(request.url())
-      if (url.origin !== 'http://127.0.0.1:5180') foreign.push(request.url())
+      if (url.origin !== origin) foreign.push(request.url())
       if (request.resourceType() === 'font') fonts.push(url.pathname)
     })
     await page.goto('/connexion?apercu=erreur-service')
