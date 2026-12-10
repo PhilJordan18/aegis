@@ -32,18 +32,19 @@
 .ag-btn.is-busy { overflow: hidden; cursor: progress; --sheen: var(--ag-sheen); }
 .ag-btn--secondary.is-busy, .ag-btn--ghost.is-busy { --sheen: var(--ag-sheen-soft); }
 .ag-btn.is-busy::after {
-  content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 38%; transform: skewX(-18deg); pointer-events: none;
-  background: linear-gradient(90deg, transparent, var(--sheen), transparent);
+  /* Transform only, like the skeleton sheen (glass.css): no layout or paint per frame. */
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%) skewX(-18deg); pointer-events: none;
+  background: linear-gradient(90deg, transparent 31%, var(--sheen) 50%, transparent 69%);
   animation: ag-btn-sheen var(--ag-motion-busy) linear infinite;
 }
 .ag-btn.is-busy::before {
   content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; pointer-events: none; opacity: 0.9;
   background: linear-gradient(90deg, var(--ag-accent-text) 0 58%, transparent 58%);
 }
-@keyframes ag-btn-sheen { from { left: -40%; } to { left: 110%; } }
+@keyframes ag-btn-sheen { from { transform: translateX(-100%) skewX(-18deg); } to { transform: translateX(100%) skewX(-18deg); } }
 /* Reduced: the sheen becomes a fixed line. */
-:root[data-motion='reduced'] .ag-btn.is-busy::after { animation: none; left: 34%; }
-@media (prefers-reduced-motion: reduce) { .ag-btn.is-busy::after { left: 34%; } }
+:root[data-motion='reduced'] .ag-btn.is-busy::after { animation: none; transform: translateX(3%) skewX(-18deg); }
+@media (prefers-reduced-motion: reduce) { .ag-btn.is-busy::after { animation: none; transform: translateX(3%) skewX(-18deg); } }
 
 /* Confirmed and refused: the result is written in the label; the colour only repeats it. */
 .ag-btn.is-ok { background: var(--ag-ready-bg); color: var(--ag-ready-fg); border-color: transparent; }

@@ -106,12 +106,14 @@
 
 /* ---------- skeleton: final shapes, a sheen band, never a zero ---------- */
 .ag-sk { display: block; position: relative; overflow: hidden; border-radius: 10px; background: var(--ag-glass-ic); }
+/* The band moves by transform only: animating `left` re-ran layout and paint on every
+   frame for as long as a page waited, the route-change long tasks of #268 QA. */
 .ag-sk::after {
-  content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 34%; transform: skewX(-18deg);
-  background: linear-gradient(90deg, transparent, var(--ag-glass-border), transparent);
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%) skewX(-18deg);
+  background: linear-gradient(90deg, transparent 33%, var(--ag-glass-border) 50%, transparent 67%);
   animation: ag-sheen var(--ag-motion-busy) linear infinite;
 }
-@keyframes ag-sheen { from { left: -40%; } to { left: 110%; } }
+@keyframes ag-sheen { from { transform: translateX(-100%) skewX(-18deg); } to { transform: translateX(100%) skewX(-18deg); } }
 
 @media (forced-colors: active) {
   .ag-card, .ag-glass, .ag-subnav, .ag-seg { border-color: CanvasText; }
