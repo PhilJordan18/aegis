@@ -541,7 +541,7 @@ changent (`V3Landing`), et leurs versions claires.
 | §0.3 | Coque : barre latérale 280 px à partir de 1024 px, barre supérieure et tiroir en dessous | **Remplacé** : barre supérieure à trois entrées à toutes les largeurs; sous 1100 px, les pastilles passent sur une seconde ligne sous la marque et l'avatar (règle de la feuille de style de la planche). Les quatre noms de largeur et les largeurs de référence des rendus restent. |
 | §1.6 | Deux badges dans la barre latérale (Anomalies, Réservations et prêts) | **Déplacé** : l'entrée Activité porte le total des points à traiter (§9.3); les sous-onglets portent leurs compteurs (§9.2). Mêmes sources, même fraîcheur, mêmes règles « N+ » et point `unknown`. |
 | §2.1 à §2.5, §8.1, §8.6, §8.7, §8.9 (présentation) | Bande de cinq tuiles sous le titre, modules existants, rangées compactes | **Remplacé** par la page Aujourd'hui (§9.3). Les **sources**, les règles de lecture (§0.2), la ligne « rien à signaler » soumise aux lectures complètes, « Reconnaître » en place avec l'`AcknowledgeDialog` et sa clé d'idempotence, le lien de chaque tuile vers sa page filtrée et les critères d'honnêteté de §2.6 restent. |
-| §8.10 | Plafonds de hauteur à 390 px (2 600 / 2 900 px) et conditions de mesure | **Suspendu** : les planches V3 existent à 1440 px seulement. Les plafonds sont refixés par Philippe sur une image approuvée à 390 px avant toute construction sous 560 px (§9.7). Les conditions de mesure (fenêtre, langue, fuseau, polices, jeu de référence, `scrollHeight` stable) restent la méthode. |
+| §8.10 | Plafonds de hauteur à 390 px (2 600 / 2 900 px) et conditions de mesure | **Remplacé** par la décision de Philippe du 9 décembre 2026 sur l'image V3_390 approuvée : 3 600 px, 4 000 px quand une lecture n'est plus actualisée, sur le jeu de référence de §8.6. La hauteur est mesurée sur la colonne principale `.ag-shell__main`, conteneur de défilement depuis #249 : hauteur du document − `clientHeight` + `scrollHeight` de la colonne, stable. Les autres conditions de mesure (fenêtre, langue, fuseau, polices, jeu de référence) restent. |
 | §3.1 à §3.8 | Dossiers et listes du lot 3 | **Conservés** dans leur logique (tableaux, filtres immédiats, dossier à deux niveaux, aucun tri client); leur présentation suit les planches Parc et Activité (§9.4). Les planches montrent des listes en cartes, pas des tableaux : les pages Réservations, Prêts, Opérations et Audit gardent leurs tableaux au-delà de 1024 px **sauf** décision contraire de Philippe sur image (§9.7). |
 | §6 | Hors périmètre : refonte de l'identité, nouveaux jetons | **Levé** pour cette révision, dans les limites de #266. Landing : seuls le sélecteur de langue et « Se connecter » changent. iOS : #267, mandat distinct. API et base : toujours hors périmètre, aucun changement. |
 
@@ -705,9 +705,10 @@ dans Parc · Casiers).
   à libellés persistants (hauteur 58 px, « Afficher » dans le champ mot de passe),
   bouton principal pleine largeur « Se connecter » avec flèche, note « Compte
   fourni par votre administrateur. »; pied « Aegis Manager · Administration »
-  et « Technicien ? Utilisez Aegis Mobile sur iPhone. ». Les décisions de #79
-  sur les erreurs (sous le bouton, zone annoncée, aucun saut) restent; leurs
-  images V3 ne sont pas dessinées (§9.7).
+  et « Technicien ? Utilisez Aegis Mobile sur iPhone. ». Erreurs : selon les
+  états approuvés le 9 décembre 2026, l'avis se place au-dessus des champs, dans
+  la carte; les autres décisions de #79 restent (zone annoncée, aucun saut,
+  erreur de champ sous chaque champ).
 - **Landing** (`V3Landing`) : seuls le sélecteur de langue (pilule de verre
   « FR | EN ») et « Se connecter » (bouton principal V3 avec ses états) changent.
   Tout le reste de la page est inchangé, prouvé par comparaison de rendus.
@@ -733,7 +734,8 @@ sombre, clair et mouvement réduit comparés aux planches par la QA. Captures da
 1. **Largeurs Compact et Étroit** : aucune planche V3 sous 1440 px. Web présente
    une image rendue à 1024 et 390 px (Aujourd'hui, un Parc, une Activité, le
    panneau de compte) avant de construire ces largeurs; Philippe refixe ensuite
-   les plafonds de §8.10.
+   les plafonds de §8.10. **Tranché le 9 décembre 2026** pour les plafonds :
+   3 600 / 4 000 px (§9.1).
 2. **Durées calculées** : « sans signal depuis 8 jours », « 7 j 23 h de retard »,
    « échéance dans 148 jours » demandent une comparaison avec l'horloge du
    client, interdite (§0.1, §8.5). Proposition de Design : la grande ligne montre

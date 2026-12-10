@@ -372,8 +372,8 @@ est le conteneur de défilement depuis #249.
 
 **Erreurs de la page de connexion.** Les états d'erreur approuvés le 9 décembre
 2026 placent l'avis au-dessus des champs, dans la carte; les autres décisions de
-#79 restent (zone annoncée, aucun saut, erreur de champ sous chaque champ). La
-phrase « sous le bouton » de §9.5 du contrat est à mettre à jour par Design. Sur
+#79 restent (zone annoncée, aucun saut, erreur de champ sous chaque champ). §9.5 du
+contrat est mis à jour en conséquence (#268). Sur
 le thème clair, le titre et le texte de l'avis tirent `--fg` vers `--ag-text`
 (72 %) et le pied de page `--ag-text-2` vers `--ag-text` (60 %) : mesurés sur les
 pixels rendus, au moins 5,6:1 à 1024 et 390 px.
