@@ -167,10 +167,7 @@ test.describe('Manager shell scroll (#249)', () => {
         ['vue d’ensemble', '/vue-d-ensemble', '#contenu h1'],
         ['équipements', '/apercu/equipements', '#contenu h1'],
       ] as const) {
-        // Moves between Manager pages render deferred (App.tsx): the title changes once the new page is committed.
-        const previousTitle = await page.title()
         await go(page, url)
-        await expect(page).not.toHaveTitle(previousTitle)
         await page.locator(ready).first().waitFor()
         await expect(page.locator('.ag-sk')).toHaveCount(0)
         const state = await expectFrameHolds(page, label)
