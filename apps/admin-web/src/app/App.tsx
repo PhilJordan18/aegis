@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, type ComponentType } from 'react'
+import { lazy, Suspense, useDeferredValue, useEffect, type ComponentType } from 'react'
 import { SignInPage } from '../features/auth/SignInPage'
 import { AnomaliesPage } from '../pages/AnomaliesPage'
 import { AuditPage } from '../pages/AuditPage'
@@ -21,9 +21,17 @@ const PreviewStrip: ComponentType | null = __AEGIS_PREVIEW__ ? lazy(() => import
 // Q7 (handoff §14): the static equipment preview in design-review builds, the protected Équipements page otherwise.
 const AFTER_SIGN_IN_PATH = pathOf(__AEGIS_PREVIEW__ ? 'equipmentPreview' : 'equipment')
 
+const MANAGER_ROUTES: ReadonlySet<RouteId> = new Set<RouteId>(['overview', 'equipment', 'reservationsLoans', 'lockers', 'anomalies', 'audit', 'equipmentPreview'])
+
 export function App() {
   const { pathname } = useLocation()
-  const routeId = matchRoute(pathname, __AEGIS_PREVIEW__)
+  const deferredPathname = useDeferredValue(pathname)
+  const currentRouteId = matchRoute(pathname, __AEGIS_PREVIEW__)
+  const deferredRouteId = matchRoute(deferredPathname, __AEGIS_PREVIEW__)
+  // Between manager pages, the next page renders as a deferred value so React slices the work
+  // instead of blocking input for 100 ms or more on slower machines (#268 QA). Every other move,
+  // a sign-out or session expiry above all, stays synchronous: the protected page must go at once.
+  const routeId = MANAGER_ROUTES.has(currentRouteId) && MANAGER_ROUTES.has(deferredRouteId) ? deferredRouteId : currentRouteId
   const { m } = useI18n()
   const title = m.pageTitle[routeId]
 
