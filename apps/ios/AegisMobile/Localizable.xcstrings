@@ -281,16 +281,6 @@
         }
       }
     },
-    "Aucune réservation en cours." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No reservation in progress."
-          }
-        }
-      }
-    },
     "Aucune réservation ni prêt en cours." : {
       "localizations" : {
         "en" : {
@@ -907,16 +897,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In maintenance"
-          }
-        }
-      }
-    },
-    "En retard depuis %@ — rapportez l’équipement." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Overdue since %@. Please bring the equipment back."
           }
         }
       }
@@ -1862,16 +1842,6 @@
         }
       }
     },
-    "Retour guidé" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guided return"
-          }
-        }
-      }
-    },
     "Retour indisponible pour le moment. Actualisez pour vérifier à nouveau." : {
       "localizations" : {
         "en" : {
@@ -1928,16 +1898,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Checkout in progress"
-          }
-        }
-      }
-    },
-    "Retrait guidé" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guided checkout"
           }
         }
       }
@@ -2410,16 +2370,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Version"
-          }
-        }
-      }
-    },
-    "Voir les équipements" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Browse equipment"
           }
         }
       }
@@ -3580,36 +3530,6 @@
         }
       }
     },
-    "Vérifié à %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checked at %@"
-          }
-        }
-      }
-    },
-    "Dernière vérification réussie à %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last successful check at %@"
-          }
-        }
-      }
-    },
-    "Actualisation en cours" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Refreshing"
-          }
-        }
-      }
-    },
     "Actualiser l’activité" : {
       "localizations" : {
         "en" : {
@@ -3686,16 +3606,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "None"
-          }
-        }
-      }
-    },
-    "CELLULE" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "COMPARTMENT"
           }
         }
       }
@@ -3875,13 +3785,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Check out from compartment %1$@ · locker %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "À retirer en cellule %1$@ · casier %2$@"
+            "value" : "Check out from compartment %@ · locker %@"
           }
         }
       }
@@ -3891,13 +3795,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Return to compartment %1$@ · locker %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "À retourner en cellule %1$@ · casier %2$@"
+            "value" : "Return to compartment %@ · locker %@"
           }
         }
       }
