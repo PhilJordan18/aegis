@@ -100,6 +100,7 @@ const PATHS = {
       <path d="M3.5 10h17M8 3v4M16 3v4" {...line} />
     </>
   ),
+  door: <path d="M6 3h12v18H6zM14 12v1" {...line} />,
   locker: (
     <>
       <rect x="4" y="3.5" width="16" height="17" rx="2.5" {...line} />
@@ -134,6 +135,18 @@ const PATHS = {
   refresh: <path d="M20 11a8 8 0 0 0-14.3-4.2L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4.2L20 15M20 20v-5h-5" {...line} />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" {...line} />,
   close: <path d="M6 6l12 12M18 6L6 18" {...line} />,
+  /* V3 board icons (#266, canvas « D · V3 Manager »). */
+  help: <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.5" {...line} />,
+  globe: <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" {...line} />,
+  moon: <path d="M20 14a8 8 0 1 1-10-10 6.5 6.5 0 0 0 10 10z" {...line} />,
+  pulse: <path d="M3 12h4l2-6 4 12 2-6h6" {...line} />,
+  key: <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" {...line} />,
+  external: <path d="M14 5h5v5M19 5l-8 8M11 7H6v11h11v-5" {...line} />,
+  signout: <path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9" {...line} />,
+  go: <path d="M8 16l8-8M9 8h7v7" {...line} />,
+  search: <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4" {...line} />,
+  'chevron-right': <path d="M9.5 6l6 6-6 6" {...line} />,
+  'chevron-left': <path d="M14.5 6l-6 6 6 6" {...line} />,
 } satisfies Record<string, ReactNode>
 
 export type IconName = keyof typeof PATHS
@@ -153,7 +166,7 @@ export function Icon({ name, className, size }: { readonly name: IconName; reado
   )
 }
 
-/** Busy indicator: spins in 800 ms, static under reduced motion (state is carried by text). */
+/** Restoring a session only: spins in 800 ms, static under reduced motion (state is carried by text). Buttons never spin. */
 export function Spinner() {
   return (
     <svg className="ag-spinner" viewBox="0 0 24 24" aria-hidden="true" focusable="false">

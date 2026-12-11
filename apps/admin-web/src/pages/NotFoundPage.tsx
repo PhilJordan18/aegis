@@ -1,6 +1,6 @@
 import { PageHeading } from '../app/PageHeading'
 import { pathOf } from '../app/routes'
-import { LanguageSwitch } from '../features/language/LanguageSwitch'
+import { LanguagePill } from '../features/language/LanguagePill'
 import { useI18n } from '../i18n/useI18n'
 import { Brand } from '../ui/Brand'
 import { ButtonLink } from '../ui/Button'
@@ -15,7 +15,7 @@ export function NotFoundPage() {
       <header className="ag-signin__header">
         <Brand />
         <div className="ag-signin__tools">
-          <LanguageSwitch compact />
+          <LanguagePill />
         </div>
       </header>
       <div className="ag-signin__content ag-signin__content--single">

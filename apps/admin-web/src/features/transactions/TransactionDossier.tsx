@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react'
+import { useId, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type Ref } from 'react'
 import { Link } from '../../app/Link'
 import { useI18n, type I18n } from '../../i18n/useI18n'
 import { ButtonLink } from '../../ui/Button'
@@ -21,6 +21,7 @@ import { CurrentAttempt } from './CurrentAttempt'
 import { CellName } from '../labels/Labels'
 import { TechnicalDetails } from '../labels/TechnicalDetails'
 import { useLabelIndex } from '../labels/useLabelIndex'
+import { useRecompose } from '../display/useRecompose'
 
 interface TransactionDossierProps {
   readonly view: TransactionView
@@ -51,6 +52,7 @@ export function TransactionDossier({ view, record, loading, failure, stale, retr
   const alertRef = useRef<HTMLDivElement>(null)
   const focusLost = useRef(false)
   const label = i18n.m.reservations.selectedOverline[view]
+  const card = useRecompose<HTMLElement>()
 
   // The stale notice that had focus is gone: its target exists only after this commit (WCAG 2.4.3).
   useLayoutEffect(() => {
@@ -61,16 +63,16 @@ export function TransactionDossier({ view, record, loading, failure, stale, retr
 
   if (record === undefined) {
     return (
-      <section className="ag-panel ag-dossier" aria-label={label} aria-busy={loading || undefined}>
+      <section ref={card} className="ag-card ag-act-card ag-dossier" aria-label={label} aria-busy={loading || undefined}>
         {failure !== null ? (
           <div className="ag-dossier__alert" ref={alertRef} tabIndex={-1}>
             <TransactionAlert failure={failure} onRetry={onRetry} onBack={onBack} />
           </div>
         ) : (
           <div className="ag-dossier__skel" aria-hidden="true">
-            <span className="ag-skel__bar ag-skel__bar--title" />
-            <span className="ag-skel__bar ag-skel__bar--block" />
-            <span className="ag-skel__bar ag-skel__bar--facts" />
+            <span className="ag-sk ag-act-sk ag-act-sk--title" />
+            <span className="ag-sk ag-act-sk ag-act-sk--block" />
+            <span className="ag-sk ag-act-sk ag-act-sk--facts" />
           </div>
         )}
       </section>
@@ -80,9 +82,9 @@ export function TransactionDossier({ view, record, loading, failure, stale, retr
   const times = transactionTimes(i18n)
   const read = times.readAt(readAt)
   return (
-    <section className="ag-panel ag-dossier" aria-labelledby={titleId}>
+    <section ref={card} className="ag-card ag-act-card ag-dossier" aria-labelledby={titleId}>
       {/* Scrolls on its own at ≥ 1024 px: focusable so the keyboard can scroll it (WCAG 2.1.1). */}
-      <div id={groupId} className="ag-dossier__scroll" tabIndex={0} role="group" aria-labelledby={titleId} ref={focusRef}>
+      <div id={groupId} className="ag-dossier__scroll ag-arrive" style={{ '--ag-i': 1 } as CSSProperties} tabIndex={0} role="group" aria-labelledby={titleId} ref={focusRef}>
         {stale && (
           <div className="ag-dossier__stale">
             <StaleNotice evaluatedAt={read} retrying={retrying} onRetry={onRetry} returnFocus={() => (focusLost.current = true)} />
@@ -107,6 +109,18 @@ function Header({ overline, titleId, title, sub }: { readonly overline: string; 
       </h2>
       {sub !== '' && <p className="ag-dossier__sub">{sub}</p>}
     </>
+  )
+}
+
+/** V3PretsTableau: the loan's date in large type, as the server sent it; never a duration counted on this device. */
+function DueLine({ label, instant, times }: { readonly label: string; readonly instant: string; readonly times: TransactionTimes }) {
+  return (
+    <p className="ag-act-bigline">
+      <span className="ag-act-bigline__label">{label}</span>
+      <time className="ag-act-bigline__value" dateTime={instant}>
+        {times.day(instant)} · {times.clock(instant)}
+      </time>
+    </p>
   )
 }
 
@@ -280,6 +294,7 @@ function LoanBody({ loan: l, titleId, i18n, times }: BodyProps & { readonly loan
   return (
     <>
       <Header overline={t.selectedOverline.loans} titleId={titleId} title={assetTitle(l.asset)} sub={modelLine(l.asset)} />
+      <DueLine label={l.returnedAt !== null ? t.timeline.returned : t.timeline.due} instant={l.returnedAt ?? l.dueAt} times={times} />
       <Diagnostic
         tone={late ? 'warn' : l.status === 'RETURN_PENDING' ? 'info' : 'none'}
         chips={

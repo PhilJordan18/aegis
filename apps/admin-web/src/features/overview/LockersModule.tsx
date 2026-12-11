@@ -1,5 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { Link } from '../../app/Link'
 import { pathOf } from '../../app/routes'
 import { useI18n } from '../../i18n/useI18n'
@@ -9,7 +9,7 @@ import { UNRECOGNIZED } from '../catalog/contract'
 import { StaleNotice } from '../catalog/StaleNotice'
 import type { AdminLockerPage, AdminLockerView } from '../custody/contract'
 import type { LockerStatus } from '../lockers/contract'
-import { connectionChip, doorState, lockState, windowView } from '../lockers/lockerPresentation'
+import { connectionChip, doorLine, lockLine, windowView } from '../lockers/lockerPresentation'
 import { transactionTimes } from '../transactions/transactionPresentation'
 import { LAB_TIME_ZONE } from '../catalog/assetPresentation'
 import { ScheduleDialog } from '../schedule/ScheduleDialog'
@@ -22,6 +22,8 @@ interface LockersBlockProps {
   readonly statuses: ReadonlyMap<string, UseQueryResult<LockerStatus, Error>>
   readonly retrying: boolean
   readonly onRetry: () => void
+  /** Place in the page's arrival order (#266). */
+  readonly order: number
 }
 
 /**
@@ -29,27 +31,31 @@ interface LockersBlockProps {
  * equipment the locker list places in each cell. Nothing is derived: no cell is « free » or « occupied » from a missing
  * signal, and a reading authorizes no opening.
  */
-export function LockersBlock({ read, statuses, retrying, onRetry }: LockersBlockProps) {
+export function LockersBlock({ read, statuses, retrying, onRetry, order }: LockersBlockProps) {
   const { m } = useI18n()
   const t = m.overview
   const page = read.kind === 'ready' ? read.value : null
   return (
     <OverviewModule
-      title={t.locker}
+      title={t.lockersTitle}
       className="ag-ov__mod--locker"
+      order={order}
       read={read}
       retrying={retrying}
       onRetry={onRetry}
-      foot={
-        page === null ? undefined : (
-          <Link className="ag-link" to={pathOf('lockers')}>
-            {t.viewLocker}
-          </Link>
-        )
+      headEnd={
+        <Link className="ag-link ag-ov__headlink" to={pathOf('lockers')}>
+          {t.viewLocker}
+        </Link>
       }
     >
       {page !== null && page.items.length === 0 && <p className="ag-ov__empty">{t.noLockers}</p>}
-      {page?.items.map((locker) => <LockerSummary key={locker.id} locker={locker} status={statuses.get(locker.id)} />)}
+      {page?.items.map((locker, index) => (
+        <Fragment key={locker.id}>
+          {index > 0 && <hr className="ag-sep" />}
+          <LockerSummary locker={locker} status={statuses.get(locker.id)} />
+        </Fragment>
+      ))}
     </OverviewModule>
   )
 }
@@ -67,10 +73,13 @@ function LockerSummary({ locker, status }: { readonly locker: AdminLockerView; r
   if (read.kind === 'pending') {
     return (
       <div className="ag-ov__lk" aria-hidden="true">
-        <div className="ag-skel">
-          <span className="ag-skel__bar ag-skel__bar--chip" />
-          <span className="ag-skel__bar ag-skel__bar--name" />
-          <span className="ag-skel__bar ag-skel__bar--facts" />
+        <div className="ag-ov__lkline">
+          <span className="ag-sk ag-ov__skname" />
+          <span className="ag-sk ag-ov__skchip" />
+        </div>
+        <div className="ag-ov__cells">
+          <span className="ag-sk ag-ov__skcell" />
+          <span className="ag-sk ag-ov__skcell" />
         </div>
       </div>
     )
@@ -101,12 +110,12 @@ function LockerSummary({ locker, status }: { readonly locker: AdminLockerView; r
   const placed = new Map(locker.compartments.map((compartment) => [compartment.id, compartment.currentAsset?.assetCode ?? null]))
 
   return (
-    <div className="ag-ov__lk ag-ov__lk--wide">
-      <div className="ag-ov__lkstatus">
-        <div className="ag-ov__lkline">
-          <span className="ag-ov__lkcode" tabIndex={-1} ref={codeRef}>
-            {locker.code}
-          </span>
+    <div className="ag-ov__lk">
+      <div className="ag-ov__lkline">
+        <span className="ag-ov__lkcode" tabIndex={-1} ref={codeRef}>
+          {locker.code}
+        </span>
+        <span className="ag-ov__lkchips">
           <StatusChip role={chip.role} icon={chip.icon}>
             {chip.label}
           </StatusChip>
@@ -117,7 +126,9 @@ function LockerSummary({ locker, status }: { readonly locker: AdminLockerView; r
               </StatusChip>
             </span>
           )}
-        </div>
+        </span>
+      </div>
+      <div className="ag-ov__lkstatus">
         <p className="ag-ov__sub ag-tnum">{live.lastSeenAt === null ? m.lockers.neverSignal : m.lockers.lastSignal({ time: times.zoned(live.lastSeenAt) })}</p>
         <p className="ag-ov__sub">{windowText}</p>
         {!online && <p className="ag-ov__sub">{t.lastKnown}</p>}
@@ -154,33 +165,29 @@ function LockerSummary({ locker, status }: { readonly locker: AdminLockerView; r
           />
         )}
       </div>
-      <div className="ag-ov__lkcells">
-        <table className="ag-ov__cells">
-          <caption className="ag-sr-only">{m.lockers.compartmentsCaption({ code: locker.code })}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t.cell}</th>
-              <th scope="col">{t.door}</th>
-              <th scope="col">{t.lock}</th>
-              <th scope="col">{t.expectedAsset}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {live.compartments.map((cell) => {
-              const expected = placed.get(cell.id)
-              return (
-                <tr key={cell.id}>
-                  <th scope="row">{cell.code}</th>
-                  <td data-label={t.door}>{doorState(cell.doorState, i18n).label}</td>
-                  <td data-label={t.lock}>{lockState(cell.lockState, i18n).label}</td>
-                  <td data-label={t.expectedAsset}>{expected === undefined ? t.placementUnknown : (expected ?? t.noAsset)}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-        <p className="ag-ov__sub">{m.lockers.evaluatedNote({ time: times.zoned(live.evaluatedAt) })}</p>
-      </div>
+      {/* Board V3: one small card per cell. Online, each says when the server observed it; otherwise it is a memory. */}
+      <ul className="ag-ov__cells" aria-label={m.lockers.compartmentsCaption({ code: locker.code })}>
+        {live.compartments.map((cell) => {
+          const expected = placed.get(cell.id)
+          return (
+            <li key={cell.id} className={online ? 'ag-ov__cell' : 'ag-ov__cell ag-ov__cell--memory'}>
+              <span className="ag-ov__cellcode">
+                <span className="ag-sr-only">{t.cell} </span>
+                {cell.code}
+              </span>
+              <span>
+                {doorLine(cell.doorState, i18n)} · {lockLine(cell.lockState, i18n)}
+              </span>
+              <span className="ag-ov__cellasset">
+                <span className="ag-sr-only">{t.expectedAsset}, </span>
+                {expected === undefined ? t.placementUnknown : expected === null ? t.noAsset : <span className="ag-ov__code">{expected}</span>}
+              </span>
+              <span className="ag-ov__cellwhen ag-tnum">{!online ? t.cellLastKnown : cell.lastObservedAt === null ? null : t.cellObservedAt({ time: times.clock(cell.lastObservedAt) })}</span>
+            </li>
+          )
+        })}
+      </ul>
+      <p className="ag-ov__sub">{m.lockers.evaluatedNote({ time: times.zoned(live.evaluatedAt) })}</p>
       {read.stale && (
         <div className="ag-ov__lkstale ag-ov__stale">
           <StaleNotice

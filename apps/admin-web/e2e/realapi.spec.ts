@@ -95,12 +95,16 @@ function regionCounting(page: Page, count: number): Locator {
   return page.getByRole('region', { name: new RegExp(`^${count}\\b`) })
 }
 
-/** Reaches a screen by clicking its shell link, in the menu dialog below 1024 px and in the sidebar above. */
+/** Reaches a screen by clicking: its sub-tab when the current group shows it, otherwise each bar entry in turn. */
 async function openSection(walk: Walk, path: string) {
   const { page } = walk
-  const menu = page.locator('button[aria-haspopup="dialog"]')
-  if (await menu.isVisible()) await menu.click()
-  await page.locator(`a[href="${path}"]:visible`).click()
+  const target = page.locator(`a[href="${path}"]:visible`)
+  // Under 560 px the entries sit in the drawer behind the menu button.
+  const menu = page.locator('.ag-bar__menu:visible')
+  if ((await target.count()) === 0 && (await menu.count()) > 0) await menu.click()
+  const entries = page.getByRole('navigation', { name: /Sections/ }).first().getByRole('link')
+  for (let index = 0; (await target.count()) === 0 && index < (await entries.count()); index += 1) await entries.nth(index).click()
+  await target.first().click()
   await expect(page).toHaveURL(new RegExp(`${path}(\\?|$)`))
 }
 

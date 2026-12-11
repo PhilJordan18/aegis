@@ -43,7 +43,7 @@ test('the API sets the HttpOnly cookie, a reload and a direct link restore the s
   await page.goto('/connexion')
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD)
   await expect(page).toHaveURL(/\/equipements$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Équipements' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Parc équipements' })).toBeVisible()
 
   expect(await cookieOf(context)).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Strict', path: '/api/v1/auth/session' })
   expect(await page.evaluate(() => ({ local: { ...localStorage }, session: { ...sessionStorage }, cookie: document.cookie }))).toEqual({ local: {}, session: {}, cookie: '' })
@@ -52,12 +52,12 @@ test('the API sets the HttpOnly cookie, a reload and a direct link restore the s
   await page.reload()
   expect((await refresh).status()).toBe(200)
   await expect(page).toHaveURL(/\/equipements$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Équipements' })).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: /Administrateur/ })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Parc équipements' })).toBeVisible()
+  await expect(page.getByRole('banner').getByRole('button', { name: /Administrateur/ })).toBeVisible()
 
   await page.goto('/casiers')
   await expect(page).toHaveURL(/\/casiers$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Casiers' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Parc casiers' })).toBeVisible()
 
   for (const call of calls) {
     const path = new URL(call.url()).pathname
@@ -75,7 +75,7 @@ test('an explicit sign-out revokes the session on the server: the same cookie no
   const issued = await cookieOf(context)
   expect(issued).toBeDefined()
 
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: /Administrateur/ }).click()
+  await page.getByRole('banner').getByRole('button', { name: /Administrateur/ }).click()
   const revoked = page.waitForResponse((response) => response.url().endsWith('/api/v1/auth/session/revoke'))
   await page.getByRole('button', { name: 'Se déconnecter' }).first().click()
   expect((await revoked).status()).toBe(204)
@@ -103,9 +103,9 @@ test('a confirmed sign-out in one tab sends the other tab to sign-in, and its re
   await signIn(a, ADMIN_EMAIL, ADMIN_PASSWORD)
   await expect(a).toHaveURL(/\/equipements$/)
   await b.goto('/equipements')
-  await expect(b.getByRole('heading', { level: 1, name: 'Équipements' })).toBeVisible()
+  await expect(b.getByRole('heading', { level: 1, name: 'Parc équipements' })).toBeVisible()
 
-  await a.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: /Administrateur/ }).click()
+  await a.getByRole('banner').getByRole('button', { name: /Administrateur/ }).click()
   const revoked = a.waitForResponse((response) => response.url().endsWith('/api/v1/auth/session/revoke'))
   await a.getByRole('button', { name: 'Se déconnecter' }).first().click()
   expect((await revoked).status()).toBe(204)

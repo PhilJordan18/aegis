@@ -1,5 +1,5 @@
 .ag-preview-strip {
-  position: relative; z-index: 50; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
+  position: relative; z-index: 50; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
   min-height: 36px; padding: 5px var(--ag-gutter);
   background: var(--ag-mock-bg); color: var(--ag-mock-fg); border-bottom: 1px dashed var(--ag-mock-border);
   font-size: 0.8125rem; font-weight: 600; line-height: 1.3;

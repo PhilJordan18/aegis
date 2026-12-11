@@ -5,14 +5,15 @@ import { Button } from '../../ui/Button'
 import { StatusChip } from '../../ui/StatusChip'
 import { LAB_TIME_ZONE } from '../catalog/assetPresentation'
 import { StaleNotice } from '../catalog/StaleNotice'
+import { useRecompose } from '../display/useRecompose'
 import { AuditAlert } from './AuditAlert'
 import type { AuditFailure } from './auditFailure'
 import { auditHref, type AuditFilters } from './auditFilters'
-import { actorView, clockOf, eventLabel, groupByDay, resultChip, stateLabel } from './auditPresentation'
+import { actorView, clockOf, eventLabel, groupByDay, resultChip } from './auditPresentation'
 import { SubjectName } from './SubjectName'
 import { useLabelIndex } from '../labels/useLabelIndex'
 import '../pageTools/data-table.css'
-import { useRecordsLayout } from '../pageTools/useRecordsLayout'
+import { useActivityLayout } from '../transactions/useActivityLayout'
 import type { AuditEventView } from './contract'
 
 interface AuditListProps {
@@ -57,11 +58,12 @@ export function AuditList(props: AuditListProps) {
   const { titleId, events, filters, filtered, selectedId, loading, failure, nextFailure, stale, restarting, readAt, hasMore, loadingMore, noticeRef } = props
   const shown = events ?? []
   const readTime = readAt === null ? null : format.time(new Date(readAt), LAB_TIME_ZONE)
-  const layout = useRecordsLayout()
+  const layout = useActivityLayout()
   const wide = layout === 'wide'
+  const card = useRecompose<HTMLElement>()
 
   return (
-    <section className="ag-panel ag-list" aria-labelledby={titleId} aria-busy={loading || restarting || undefined}>
+    <section ref={card} className="ag-card ag-act-card ag-list" aria-labelledby={titleId} aria-busy={loading || restarting || undefined}>
       <div className="ag-list__head">
         {/* Focus target when a successful refresh removes the stale notice that had focus. */}
         <h2 className="ag-list__title" id={titleId} tabIndex={-1}>
@@ -93,9 +95,9 @@ export function AuditList(props: AuditListProps) {
         <div className="ag-list__items" aria-hidden="true">
           {[0, 1, 2, 3].map((row) => (
             <div className="ag-skel" key={row}>
-              <span className="ag-skel__bar ag-skel__bar--chip" />
-              <span className="ag-skel__bar ag-skel__bar--name" />
-              <span className="ag-skel__bar ag-skel__bar--facts" />
+              <span className="ag-sk ag-act-sk ag-act-sk--chip" />
+              <span className="ag-sk ag-act-sk ag-act-sk--name" />
+              <span className="ag-sk ag-act-sk ag-act-sk--facts" />
             </div>
           ))}
         </div>
@@ -122,7 +124,7 @@ export function AuditList(props: AuditListProps) {
 
       {shown.length > 0 && layout !== 'cards' && (
         // Design §8.2: a fixed table grouped by laboratory day, newest first as the server sends it; no column sort.
-        <div className="ag-list__items ag-tbl-wrap">
+        <div className="ag-list__items ag-tbl-wrap ag-arrive">
           <table className="ag-tbl ag-au-table">
             <caption className="ag-sr-only">{m.shell.sections.audit}</caption>
             <thead>
@@ -131,15 +133,17 @@ export function AuditList(props: AuditListProps) {
                   {t.colTime}
                 </th>
                 <th scope="col">{t.colEvent}</th>
-                {wide && <th scope="col">{t.colActor}</th>}
                 <th scope="col">{t.colSubject}</th>
-                {wide && <th scope="col">{t.colTransition}</th>}
+                {wide && <th scope="col">{t.colActor}</th>}
+                <th scope="col" className="ag-tbl__col--result">
+                  {t.factResult}
+                </th>
               </tr>
             </thead>
             {groupByDay(shown, i18n).map((group) => (
               <tbody key={group.day}>
                 <tr className="ag-au-dayrow">
-                  <th scope="colgroup" colSpan={wide ? 5 : 3} className="ag-au-day" id={`${titleId}-${group.day}`}>
+                  <th scope="colgroup" colSpan={wide ? 5 : 4} className="ag-au-day" id={`${titleId}-${group.day}`}>
                     {group.heading}
                   </th>
                 </tr>
@@ -152,8 +156,8 @@ export function AuditList(props: AuditListProps) {
         </div>
       )}
       {shown.length > 0 && layout === 'cards' && (
-        // Design §8.3: below 1280 px, card rows under each laboratory day.
-        <div className="ag-list__items ag-au-cards">
+        // #266 decision: below 1024 px, card rows under each laboratory day.
+        <div className="ag-list__items ag-au-cards ag-arrive">
           {groupByDay(shown, i18n).map((group) => (
             <section key={group.day} aria-labelledby={`${titleId}-${group.day}`}>
               <h3 className="ag-au-day" id={`${titleId}-${group.day}`}>
@@ -218,7 +222,7 @@ function EventRow({
   const t = i18n.m.audit
   const actor = actorView(event.actor, i18n)
   const labels = useLabelIndex()
-  const chip = event.result === 'ACCEPTED' ? null : resultChip(event.result, i18n)
+  const chip = resultChip(event.result, i18n)
   return (
     <tr
       className="ag-tbl__row ag-au-ev"
@@ -242,32 +246,20 @@ function EventRow({
         <Link className="ag-tbl__link ag-au-ev__name" to={auditHref(filters, event.id)} aria-current={selected ? 'true' : undefined} data-event-id={event.id} onClick={(click) => onSelect(event, click)}>
           <span>{eventLabel(event.eventType, i18n)}</span>
         </Link>
-        {chip !== null && (
-          <StatusChip role={chip.role} icon={chip.icon}>
-            {chip.label}
-          </StatusChip>
-        )}
       </td>
-      {wide && <td>{actor.name}</td>}
       <td>
         <SubjectName subjectType={event.subjectType} subjectId={event.subjectId} labels={labels} />
       </td>
-      {wide && (
-        <td>
-          {event.fromState !== null && event.toState !== null ? (
-            <>
-              {stateLabel(event.fromState, i18n)}
-              <span className="ag-au-arrow" aria-hidden="true">
-                {' → '}
-              </span>
-              <span className="ag-sr-only"> {t.toState} </span>
-              {stateLabel(event.toState, i18n)}
-            </>
-          ) : (
-            <span className="ag-tbl__sub">{t.noTransition}</span>
-          )}
-        </td>
-      )}
+      {wide && <td className="ag-au-ev__actor">{actor.name}</td>}
+      <td className="ag-au-ev__result">
+        {chip !== null ? (
+          <StatusChip role={chip.role} icon={chip.icon}>
+            {chip.label}
+          </StatusChip>
+        ) : (
+          <span className="ag-tbl__sub">{t.noResult}</span>
+        )}
+      </td>
     </tr>
   )
 }

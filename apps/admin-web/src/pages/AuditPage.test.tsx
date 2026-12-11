@@ -59,8 +59,7 @@ const dossierGroup = (): HTMLElement => {
 describe('Audit (#53, 09 §19.1) — nominal', () => {
   it('shows the read-only notice, the events with a label from their code, and the first one in the dossier', async () => {
     const { auditGateway } = renderAudit([pageOk(auditPage([COMMAND, REFUSED, UPDATED]))])
-    expect(await screen.findByRole('heading', { level: 1, name: 'Audit' })).toBeTruthy()
-    expect(screen.getByText('Historique non modifiable : aucun événement ne peut être modifié ni supprimé.')).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Activité audit' })).toBeTruthy()
     expect(document.title).toBe('Audit — Aegis Manager')
 
     const list = await timeline()
@@ -70,17 +69,22 @@ describe('Audit (#53, 09 §19.1) — nominal', () => {
     expect(plain(rows[0]?.closest('tr')?.textContent)).toContain('Commande acquittée par la cellule')
     expect(plain(rows[0]?.closest('tr')?.textContent)).toContain('Système')
     expect(plain(rows[0]?.closest('tr')?.textContent)).toMatch(/Opération · 7c9e6679…/)
-    expect(plain(rows[0]?.closest('tr')?.textContent)).toMatch(/Commande transmise\s*→\s*vers Commande acquittée/)
+    // The table carries the result (#266 table board); the transition moved to the dossier.
+    expect(plain(rows[0]?.closest('tr')?.textContent)).toContain('Accepté')
+    expect(plain(rows[0]?.closest('tr')?.textContent)).not.toContain('Commande transmise')
     expect(plain(rows[1]?.closest('tr')?.textContent)).toContain('Code du casier refusé')
     expect(plain(rows[1]?.closest('tr')?.textContent)).toContain('Refusé')
     expect(plain(rows[1]?.closest('tr')?.textContent)).toContain('Administrateur de démonstration')
     expect(rows[0]?.getAttribute('aria-current')).toBe('true')
 
     const dossier = screen.getByRole('group', { name: 'Commande acquittée par la cellule' })
+    // The read-only notice closes each dossier (V3Audit board).
+    expect(within(dossier).getByText('Historique non modifiable : aucun événement ne peut être modifié ni supprimé.')).toBeTruthy()
     // The event type and the state it moved to share one code: both are shown, as sent.
     expect(within(dossier).getAllByText('COMMAND_ACKNOWLEDGED', { selector: 'code' })).toHaveLength(2)
     expect(within(dossier).getByText('LOCKER_OPERATION', { selector: '.ag-tech dd' })).toBeTruthy()
     expect(within(dossier).getByText('COMMAND_SENT', { selector: 'code' })).toBeTruthy()
+    expect(plain(within(dossier).getByText(/Commande transmise →/).textContent)).toMatch(/Commande transmise\s*→\s*Commande acquittée/)
     expect(within(dossier).getByText("Aucun utilisateur n'est associé à cet événement.")).toBeTruthy()
     expect(within(dossier).getByText('lecture seule')).toBeTruthy()
 
@@ -92,7 +96,7 @@ describe('Audit (#53, 09 §19.1) — nominal', () => {
     renderAudit([pageOk(auditPage([COMMAND, REFUSED]))])
     await timeline()
     const table = document.querySelector('table.ag-au-table') as HTMLElement
-    expect([...table.querySelectorAll('thead th')].map((cell) => cell.textContent)).toEqual(['Heure', 'Événement', 'Acteur', 'Sujet', 'Transition'])
+    expect([...table.querySelectorAll('thead th')].map((cell) => cell.textContent)).toEqual(['Heure', 'Événement', 'Sujet', 'Acteur', 'Résultat'])
     expect(table.querySelector('caption')?.className).toBe('ag-sr-only')
     expect(table.querySelectorAll('th[scope="colgroup"]').length).toBeGreaterThan(0)
     expect(table.querySelector('[aria-sort], thead button')).toBeNull()
@@ -105,8 +109,9 @@ describe('Audit (#53, 09 §19.1) — nominal', () => {
     const main = screen.getByRole('main')
     // « Copier » in « Détails techniques » only reads an identifier to the clipboard.
     const names = within(main).getAllByRole('button').map((button) => button.textContent?.trim()).filter((name) => name !== 'Copier')
-    // The label index has no gateway here: its « Réessayer » reads it again.
-    expect(names).toEqual(['Aide', 'Actualiser', 'Réessayer', 'Aujourd\'hui', '7 jours', '30 jours'])
+    // The label index has no gateway here: its « Réessayer » reads it again. « Aide » is the « ? » of the bar, outside main.
+    expect(names).toEqual(['Actualiser', 'Aujourd\'hui', '7 jours', '30 jours', 'Réessayer'])
+    expect(screen.getByRole('button', { name: 'Aide' })).toBeTruthy()
   })
 
   it('selects another event in the dossier and announces it', async () => {

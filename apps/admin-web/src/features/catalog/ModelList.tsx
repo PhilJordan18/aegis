@@ -25,7 +25,7 @@ export function ModelList({ page, loading, refreshing, failure, onRetry, onPage,
   const items = page?.items ?? []
 
   return (
-    <section className="ag-panel ag-list ag-models" aria-labelledby={titleId} aria-busy={loading || refreshing || undefined}>
+    <section className="ag-card ag-list ag-models" aria-labelledby={titleId} aria-busy={loading || refreshing || undefined}>
       <div className="ag-list__head">
         <h2 className="ag-list__title" id={titleId} tabIndex={-1}>
           {page ? t.modelsTitle({ count: page.totalItems }) : m.equipment.modelsTab}
@@ -40,12 +40,9 @@ export function ModelList({ page, loading, refreshing, failure, onRetry, onPage,
       )}
 
       {loading && (
-        <div className="ag-list__items" aria-hidden="true">
+        <div className="ag-models__sk" aria-hidden="true">
           {[0, 1, 2].map((row) => (
-            <div className="ag-skel" key={row}>
-              <span className="ag-skel__bar ag-skel__bar--name" />
-              <span className="ag-skel__bar ag-skel__bar--facts" />
-            </div>
+            <span className="ag-sk" key={row} />
           ))}
         </div>
       )}
@@ -58,7 +55,7 @@ export function ModelList({ page, loading, refreshing, failure, onRetry, onPage,
       )}
 
       {items.length > 0 && (
-        <ul className="ag-list__items">
+        <ul className="ag-list__items ag-arrive">
           {items.map((model) => (
             <li key={model.id}>
               <ModelRow model={model} onEdit={onEdit} onArchive={onArchive} />

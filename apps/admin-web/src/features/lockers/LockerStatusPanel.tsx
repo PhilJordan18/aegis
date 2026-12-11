@@ -1,15 +1,18 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { PlacementLabel } from '../labels/labelIndex'
 import { useCellPlacements } from '../labels/useLabelIndex'
+import type { Messages } from '../../i18n/messages'
 import { useI18n } from '../../i18n/useI18n'
+import { Icon, type IconName } from '../../ui/Icon'
 import { ReadOnlyMark } from '../../ui/ReadOnlyMark'
 import { StatusChip } from '../../ui/StatusChip'
 import { classifyCatalogFailure } from '../catalog/catalogFailure'
 import { StaleNotice } from '../catalog/StaleNotice'
 import { LAB_TIME_ZONE } from '../catalog/assetPresentation'
+import { useRecompose } from '../display/useRecompose'
 import { ScheduleDialog } from '../schedule/ScheduleDialog'
 import { Button, ButtonLink } from '../../ui/Button'
-import { Callout, DossierActions } from '../../ui/Callout'
+import { DossierActions } from '../../ui/Callout'
 import { DEVICE_ERRORS_LIMIT, type CompartmentStatus, type DeviceError, type LockerStatus } from './contract'
 import { NO_FILTERS, transactionHref } from '../transactions/transactionHref'
 import { LockerAlert } from './LockerAlert'
@@ -18,28 +21,33 @@ import {
   chipRole,
   connectionChip,
   connectionNote,
+  doorLine,
   doorState,
-  enabledState,
   errorCodeLabel,
   errorPlace,
   evaluatedTimeLabel,
   hasUnrecognizedValue,
   linkState,
+  lockLine,
   lockState,
+  readerLine,
   readerState,
   severityChip,
+  signalHeadline,
   technicalInstantLabel,
   windowView,
   type StateView,
+  type WindowView,
 } from './lockerPresentation'
 import { useLockerStatus } from './useLockerStatus'
 
 /**
  * Status of one locker (PHY-01 #29, 09 §8.6, §16.1): connection, operating window and compartments, exactly as the
- * server evaluated them. The only write is the operating schedule (CFG-02 #28, 09 §13), through its editor. There is
- * no control that changes a state, forces a readiness, opens a compartment or sends a command (09 §17, §25).
+ * server evaluated them, as a V3 card (board V3ParcCasiers). The only write is the operating schedule (CFG-02 #28,
+ * 09 §13), through its editor. There is no control that changes a state, forces a readiness, opens a compartment or
+ * sends a command (09 §17, §25).
  */
-export function LockerStatusPanel({ lockerId }: { readonly lockerId: string }) {
+export function LockerStatusPanel({ lockerId, index = 0 }: { readonly lockerId: string; readonly index?: number }) {
   const i18n = useI18n()
   const { m } = i18n
   const query = useLockerStatus(lockerId)
@@ -50,11 +58,12 @@ export function LockerStatusPanel({ lockerId }: { readonly lockerId: string }) {
   const locker = gone ? undefined : query.data
   const stale = query.isRefetchError && !gone
 
-  // The panel itself is the stable place focus goes to when the control that had it leaves the page: the retry button of a
+  // The card itself is the stable place focus goes to when the control that had it leaves the page: the retry button of a
   // first-load alert (the skeleton replaces it while it runs), or a stale notice whose refresh is answered 403 or 404.
-  const sectionRef = useRef<HTMLElement>(null)
+  // The same element recomposes when it scrolls into view.
+  const sectionRef = useRecompose<HTMLElement>()
   // The stale notice that had focus is gone: its target exists only after this commit, the title when the locker is still
-  // shown and the panel when the answer took the data away.
+  // shown and the card when the answer took the data away.
   const focusLost = useRef(false)
   useLayoutEffect(() => {
     if (!focusLost.current) return
@@ -68,10 +77,21 @@ export function LockerStatusPanel({ lockerId }: { readonly lockerId: string }) {
 
   // Announced once, then only when the connection state changes: the same text on a refresh is not read again.
   const connectionLabel = locker === undefined ? null : connectionChip(locker.connectionStatus, i18n).label
-  const announcement = locker !== undefined && connectionLabel !== null ? m.lockers.announce({ code: locker.code, connection: connectionLabel }) : query.isPending ? m.lockers.loadingStatus : ''
+  const announcement =
+    locker !== undefined && connectionLabel !== null
+      ? m.lockers.announce({ code: locker.code, connection: connectionLabel })
+      : query.isPending
+        ? m.lockers.loadingStatus
+        : ''
 
   return (
-    <section ref={sectionRef} tabIndex={-1} className="ag-panel ag-lk" {...(locker === undefined ? { 'aria-label': m.lockers.statusLabel } : { 'aria-labelledby': titleId })} aria-busy={query.isPending || undefined}>
+    <section
+      ref={sectionRef}
+      tabIndex={-1}
+      className="ag-card ag-lk-card ag-lk"
+      {...(locker === undefined ? { 'aria-label': m.lockers.statusLabel } : { 'aria-labelledby': titleId })}
+      aria-busy={query.isPending || undefined}
+    >
       <p className="ag-sr-only" role="status">
         {announcement}
       </p>
@@ -81,36 +101,53 @@ export function LockerStatusPanel({ lockerId }: { readonly lockerId: string }) {
             <LockerAlert failure={failure} onRetry={retryFromAlert} />
           </div>
         ) : (
-          <div className="ag-lk__skel" aria-hidden="true">
-            <span className="ag-skel__bar ag-skel__bar--title" />
-            <span className="ag-skel__bar ag-skel__bar--block" />
-            <span className="ag-skel__bar ag-skel__bar--facts" />
-          </div>
+          <LockerSkeleton />
         )
       ) : (
-        <LockerBody locker={locker} titleId={titleId} stale={stale} retrying={query.isFetching} onRetry={() => void query.refetch()} returnFocus={() => (focusLost.current = true)} />
+        <LockerBody
+          locker={locker}
+          titleId={titleId}
+          index={index}
+          stale={stale}
+          retrying={query.isFetching}
+          onRetry={() => void query.refetch()}
+          returnFocus={() => (focusLost.current = true)}
+        />
       )}
     </section>
+  )
+}
+
+/** The final shapes of a locker card while it is read: never a zero, never a state. */
+export function LockerSkeleton() {
+  return (
+    <div className="ag-lk-sk" aria-hidden="true">
+      <span className="ag-sk ag-lk-sk__chip" />
+      <span className="ag-sk ag-lk-sk__title" />
+      <span className="ag-sk ag-lk-sk__big" />
+      <span className="ag-lk-sk__cells">
+        <span className="ag-sk" />
+        <span className="ag-sk" />
+      </span>
+    </div>
   )
 }
 
 interface LockerBodyProps {
   readonly locker: LockerStatus
   readonly titleId: string
+  readonly index: number
   readonly stale: boolean
   readonly retrying: boolean
   readonly onRetry: () => void
   readonly returnFocus: () => void
 }
 
-function LockerBody({ locker, titleId, stale, retrying, onRetry, returnFocus }: LockerBodyProps) {
+function LockerBody({ locker, titleId, index, stale, retrying, onRetry, returnFocus }: LockerBodyProps) {
   const i18n = useI18n()
   const { m } = i18n
   const chip = connectionChip(locker.connectionStatus, i18n)
   const note = connectionNote(locker.connectionStatus, i18n)
-  const lastSignal = technicalInstantLabel(locker.lastSeenAt, i18n)
-  const evaluated = technicalInstantLabel(locker.evaluatedAt, i18n)
-  const tone = locker.connectionStatus === 'ONLINE' ? 'none' : locker.connectionStatus === 'OFFLINE' ? 'blocked' : 'unknown'
   const window = windowView(locker.currentWindow, i18n)
   // One editor instance per opening (a new `key`): it reads the schedule again and starts from the server's version.
   // It stays mounted once closed, so the dialog can give focus back to its opener.
@@ -119,63 +156,72 @@ function LockerBody({ locker, titleId, stale, retrying, onRetry, returnFocus }: 
   const [outcome, setOutcome] = useState('')
 
   return (
-    <div className="ag-lk__body">
+    <div className="ag-lk__body ag-arrive" style={{ '--ag-i': index } as CSSProperties}>
       {stale && (
         <div className="ag-lk__stale">
           <StaleNotice evaluatedAt={evaluatedTimeLabel(locker, i18n)} retrying={retrying} onRetry={onRetry} returnFocus={returnFocus} />
         </div>
       )}
-      <p className="ag-overline">{m.lockers.statusLabel}</p>
-      <h2 className="ag-lk__title" id={titleId} tabIndex={-1}>
-        {locker.name !== '' && <>{locker.name} · </>}
-        <span className="ag-tnum ag-lk__code">{locker.code}</span>
-      </h2>
-      {/* §3.6: the locker's two existing actions, under its title; neither sends anything to the locker. */}
-      <DossierActions label={m.lockers.actionsLabel}>
-        <Button
-          size="sm"
-          onClick={() => {
-            setOutcome('')
-            setEditor({ session: ++sessions.current, open: true })
-          }}
-        >
-          {m.schedule.edit}
-        </Button>
-        <ButtonLink variant="secondary" size="sm" to={transactionHref({ view: 'operations', filters: { ...NO_FILTERS, lockerId: locker.lockerId } })}>
-          {m.lockers.operationsOfLocker}
-        </ButtonLink>
-      </DossierActions>
+      <div className="ag-lk-card__top">
+        <StatusChip role={chip.role} icon={chip.icon}>
+          {chip.label}
+        </StatusChip>
+        <span className="ag-lk-card__go" aria-hidden="true">
+          <Icon name="go" />
+        </span>
+      </div>
+      <div className="ag-lk-card__names">
+        <h2 className="ag-lk__title" id={titleId} tabIndex={-1}>
+          {/* The name stays « name · code » for assistive technologies; the board writes the code first and the name under it. */}
+          {locker.name !== '' && (
+            <>
+              <span className="ag-sr-only">{locker.name} ·</span>{' '}
+            </>
+          )}
+          <span className="ag-lk__code">{locker.code}</span>
+        </h2>
+        {locker.name !== '' && (
+          <p className="ag-lk-card__name" aria-hidden="true">
+            {locker.name}
+          </p>
+        )}
+      </div>
+      <Signal locker={locker} />
+      {note !== null && <p className="ag-lk-card__note ag-lk-card__note--unknown">{note}</p>}
+      {hasUnrecognizedValue(locker) && <p className="ag-lk-card__note ag-lk-card__note--unknown">{m.equipment.unrecognizedNote}</p>}
+      <hr className="ag-sep" />
+      <Compartments locker={locker} />
+      <div className="ag-lk-card__foot">
+        <div className="ag-lk-card__window">
+          <p>{windowLine(window, m)}</p>
+          {window.zone !== null && <p className="ag-lk-card__zone">{m.lockers.zoneNote({ zone: window.zone })}</p>}
+        </div>
+        {/* §3.6: the locker's two existing actions; neither sends anything to the locker. */}
+        <DossierActions label={m.lockers.actionsLabel}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setOutcome('')
+              setEditor({ session: ++sessions.current, open: true })
+            }}
+          >
+            {m.schedule.edit}
+          </Button>
+          <ButtonLink
+            variant="secondary"
+            size="sm"
+            to={transactionHref({ view: 'operations', filters: { ...NO_FILTERS, lockerId: locker.lockerId } })}
+          >
+            {/* The board's short word is what shows; the link keeps its full name, which contains that word (WCAG 2.5.3). */}
+            <span aria-hidden="true">{m.lockers.operationsShort}</span>
+            <span className="ag-sr-only">{m.lockers.operationsOfLocker}</span>
+          </ButtonLink>
+        </DossierActions>
+      </div>
       <p className="ag-sr-only" role="status">
         {outcome}
       </p>
-
-      <Callout
-        role={tone === 'none' ? 'neutral' : tone}
-        chips={
-          <>
-            <StatusChip role={chip.role} icon={chip.icon} size="lg">
-              {chip.label}
-            </StatusChip>
-            <StatusChip role={window.kind === 'open' ? 'progress' : 'neutral'} icon="status-info" size="lg">
-              {window.kind === 'open' ? m.lockers.windowOpen : window.kind === 'closed' ? m.lockers.windowClosed : m.lockers.noSchedule}
-            </StatusChip>
-          </>
-        }
-      >
-        <p className="ag-callout__lead">
-          <span className="ag-lk__signal">{lastSignal === null ? m.lockers.neverSignal : m.lockers.lastSignal({ time: lastSignal })}</span>
-        </p>
-        {note !== null && <p className="ag-diag__note ag-diag__note--unknown">{note}</p>}
-        {hasUnrecognizedValue(locker) && <p className="ag-diag__note ag-diag__note--unknown">{m.equipment.unrecognizedNote}</p>}
-        {evaluated !== null && <p className="ag-diag__note">{m.lockers.evaluatedNote({ time: evaluated })}</p>}
-      </Callout>
-
-      <section className="ag-lk__window ag-edit-card" aria-labelledby={`${titleId}-window`}>
-        <h3 className="ag-sec-title" id={`${titleId}-window`}>
-          {m.lockers.windowTitle}
-        </h3>
-        <WindowFacts view={window} />
-      </section>
       {editor !== null && (
         <ScheduleDialog
           key={editor.session}
@@ -190,152 +236,207 @@ function LockerBody({ locker, titleId, stale, retrying, onRetry, returnFocus }: 
           }}
         />
       )}
-
-      <h3 className="ag-sec-title ag-lk__sec">
-        {m.lockers.compartmentsTitle({ count: locker.compartments.length })}
-        <ReadOnlyMark />
-      </h3>
-      {locker.compartments.length === 0 ? <p className="ag-help">{m.lockers.noCompartments}</p> : <CompartmentTable locker={locker} />}
       <DeviceErrors locker={locker} />
-      <p className="ag-help ag-lk__foot">{m.lockers.readOnlyNote}</p>
     </div>
   )
 }
 
-function WindowFacts({ view }: { readonly view: ReturnType<typeof windowView> }) {
-  const { m } = useI18n()
-  if (view.kind === 'noSchedule') {
-    return (
-      <div className="ag-lk__noschedule">
-        <p className="ag-lk__window-state">{m.lockers.noSchedule}</p>
-        <p className="ag-help">{m.lockers.noScheduleHelp}</p>
-      </div>
-    )
-  }
+function windowLine(view: WindowView, m: Messages): string {
+  if (view.kind === 'noSchedule') return m.lockers.noSchedule
+  if (view.kind === 'open') return view.closesAt === null ? m.lockers.windowOpen : m.lockers.windowOpenUntil({ time: view.closesAt })
+  return view.nextOpensAt === null ? m.lockers.windowClosedLine : m.lockers.windowClosedUntil({ time: view.nextOpensAt })
+}
+
+/** The signal headline: the time of the last signal, then its date and, online, the device errors. */
+function Signal({ locker }: { readonly locker: LockerStatus }) {
+  const i18n = useI18n()
+  const t = i18n.m.lockers
+  const headline = signalHeadline(locker, i18n)
+  if (headline.kind === 'never') return <p className="ag-lk-card__signal ag-lk-card__never">{t.neverSignal}</p>
+  const errors = locker.deviceErrors.length
+  return (
+    <div className="ag-lk-card__signal">
+      <p className="ag-lk-card__big">
+        <span className="ag-tnum">{headline.time}</span>
+        <span className="ag-lk-card__unit">{t.lastSignalUnit}</span>
+      </p>
+      <p className="ag-lk-card__aside">
+        <span className="ag-tnum">{headline.date}</span>
+        {/* Device errors describe the current session only while the locker is online (DeviceErrors says why). */}
+        {locker.connectionStatus === 'ONLINE' && <span>{errors === 0 ? t.noDeviceErrors : t.errorsTitle({ count: errors })}</span>}
+      </p>
+    </div>
+  )
+}
+
+/**
+ * The compartments as cards. While the locker is not ONLINE the server keeps the last heartbeat's values on them: a
+ * compartment with an observation is then a memory (dashed), not a current fact; one never observed keeps its own state.
+ */
+function Compartments({ locker }: { readonly locker: LockerStatus }) {
+  const i18n = useI18n()
+  const t = i18n.m.lockers
+  const placement = useCellPlacements()
+  const noteId = useId()
+  const lastKnown = (compartment: CompartmentStatus) => locker.connectionStatus !== 'ONLINE' && compartment.lastObservedAt !== null
+  const anyLastKnown = locker.compartments.some(lastKnown)
+  const observed = locker.compartments.map((compartment) => technicalInstantLabel(compartment.lastObservedAt, i18n))
+  // One shared observation instant is written once, beside the count, as the board does; otherwise each card has its own.
+  const first = observed[0] ?? null
+  const shared = first !== null && observed.every((label) => label === first) ? first : null
   return (
     <>
-      <p className="ag-lk__window-state">
-        <StatusChip role={view.kind === 'open' ? 'progress' : 'neutral'} icon="status-info">
-          {view.kind === 'open' ? m.lockers.windowOpen : m.lockers.windowClosed}
-        </StatusChip>
-      </p>
-      <dl className="ag-facts">
-        {view.closesAt !== null && (
-          <div>
-            <dt>{m.lockers.windowClosesAt}</dt>
-            <dd className="ag-tnum">{view.closesAt}</dd>
-          </div>
+      <div className="ag-lk-card__cellshead">
+        <h3 className="ag-lk-card__cellstitle">
+          {t.compartmentsTitle({ count: locker.compartments.length })}
+          <ReadOnlyMark />
+        </h3>
+        {(anyLastKnown || shared !== null) && (
+          <p className="ag-lk-card__aside">
+            {anyLastKnown && (
+              <span className="ag-lk__lastknown" id={noteId}>
+                {t.lastKnownShort}
+              </span>
+            )}
+            {shared !== null && <span className="ag-tnum">{t.observedAt({ time: shared })}</span>}
+          </p>
         )}
-        {view.nextOpensAt !== null && (
-          <div>
-            <dt>{m.lockers.windowNextOpensAt}</dt>
-            <dd className="ag-tnum">{view.nextOpensAt}</dd>
-          </div>
-        )}
-      </dl>
-      {view.zone !== null && <p className="ag-help">{m.lockers.zoneNote({ zone: view.zone })}</p>}
+      </div>
+      {locker.compartments.length === 0 ? (
+        <p className="ag-lk-card__note">{t.noCompartments}</p>
+      ) : (
+        <ul
+          className={locker.compartments.length === 1 ? 'ag-lk-cells ag-lk-cells--one' : 'ag-lk-cells'}
+          aria-label={t.compartmentsCaption({ code: locker.code })}
+          aria-describedby={anyLastKnown ? noteId : undefined}
+        >
+          {locker.compartments.map((compartment, index) => (
+            <CompartmentCard
+              key={compartment.id}
+              compartment={compartment}
+              lastKnown={lastKnown(compartment)}
+              placement={placement(compartment.id)}
+              observed={shared === null ? (observed[index] ?? null) : undefined}
+            />
+          ))}
+        </ul>
+      )}
     </>
   )
 }
 
 /**
- * A real table, with its roles written out: below the container width the rows stack as « label: value » lines
- * (locker-status.css), and browsers drop the table semantics of a table whose display changes.
+ * A number that grows each time `signature` changes after the first render. Kept in state, as React recommends for
+ * information from previous renders, so a re-render with the same values never replays the transition.
  */
-function CompartmentTable({ locker }: { readonly locker: LockerStatus }) {
-  const { m } = useI18n()
-  const t = m.lockers
-  const placement = useCellPlacements()
-  const noteId = useId()
-  // The server keeps the last heartbeat's values on the cells while the locker is not ONLINE. A cell with an observation
-  // is then a memory, not a current fact; a cell never observed has nothing to remember and keeps its own state.
-  const lastKnown = (compartment: CompartmentStatus) => locker.connectionStatus !== 'ONLINE' && compartment.lastObservedAt !== null
-  const anyLastKnown = locker.compartments.some(lastKnown)
-  return (
-    <div className="ag-lk-table-wrap">
-      {anyLastKnown && (
-        <p className="ag-lk__lastknown" id={noteId}>
-          {t.lastKnownNote}
-        </p>
-      )}
-      <table className="ag-lk-table" role="table" aria-describedby={anyLastKnown ? noteId : undefined}>
-        <caption className="ag-sr-only">{t.compartmentsCaption({ code: locker.code })}</caption>
-        <thead role="rowgroup">
-          <tr role="row">
-            {[t.colCompartment, t.colEnabled, t.colLink, t.colReader, t.colDoor, t.colLock, m.overview.expectedAsset, t.colLastObservation].map((label) => (
-              <th key={label} scope="col" role="columnheader">
-                {label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody role="rowgroup">
-          {locker.compartments.map((compartment) => (
-            <CompartmentRow key={compartment.id} compartment={compartment} lastKnown={lastKnown(compartment)} placement={placement(compartment.id)} />
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
+function useChangeCount(signature: string): number {
+  const [seen, setSeen] = useState({ signature, count: 0 })
+  if (seen.signature === signature) return seen.count
+  const next = { signature, count: seen.count + 1 }
+  setSeen(next)
+  return next.count
 }
 
-function CompartmentRow({ compartment, lastKnown, placement }: { readonly compartment: CompartmentStatus; readonly lastKnown: boolean; readonly placement: PlacementLabel }) {
+interface CompartmentCardProps {
+  readonly compartment: CompartmentStatus
+  readonly lastKnown: boolean
+  readonly placement: PlacementLabel
+  /** Its own observation instant, or undefined when the instant shared by every compartment is written above. */
+  readonly observed: string | null | undefined
+}
+
+function CompartmentCard({ compartment, lastKnown, placement, observed }: CompartmentCardProps) {
   const i18n = useI18n()
   const t = i18n.m.lockers
-  const observed = technicalInstantLabel(compartment.lastObservedAt, i18n)
   const state = (view: StateView) => (lastKnown ? asLastKnown(view) : view)
+  const link = state(linkState(compartment.connectionStatus, i18n))
+  const door = state(doorState(compartment.doorState, i18n))
+  const lock = state(lockState(compartment.lockState, i18n))
+  const reader = state(readerState(compartment.rfidReaderStatus, i18n))
+  const placementKey = placement.kind === 'known' ? `known:${placement.assetCode ?? ''}` : placement.kind
+  // Cross-fade only on a real change of what the card says; never on the first render.
+  const generation = useChangeCount(
+    [
+      compartment.enabled,
+      compartment.connectionStatus,
+      compartment.rfidReaderStatus,
+      compartment.doorState,
+      compartment.lockState,
+      lastKnown,
+      placementKey,
+    ].join('|'),
+  )
   return (
-    <tr role="row" className={compartment.enabled ? undefined : 'ag-lk-table__off'}>
-      <th scope="row" role="rowheader" className="ag-lk-table__code ag-tnum">
-        {compartment.code}
-      </th>
-      <Cell label={t.colEnabled} state={enabledState(compartment.enabled, i18n)} />
-      <Cell label={t.colLink} state={state(linkState(compartment.connectionStatus, i18n))} />
-      <Cell label={t.colReader} state={state(readerState(compartment.rfidReaderStatus, i18n))} />
-      <Cell label={t.colDoor} state={state(doorState(compartment.doorState, i18n))} />
-      <Cell label={t.colLock} state={state(lockState(compartment.lockState, i18n))} />
-      <td role="cell">
-        <span className="ag-lk-table__label" aria-hidden="true">
-          {i18n.m.overview.expectedAsset}
-        </span>
-        {placement.kind === 'pending' ? (
-          <span className="ag-label ag-label--pending" aria-busy="true">
-            <span className="ag-id" />
-          </span>
-        ) : placement.kind === 'unknown' ? (
-          <span className="ag-lk-table__none">{i18n.m.overview.placementUnknown}</span>
-        ) : placement.assetCode === null ? (
-          <span className="ag-lk-table__none">{i18n.m.overview.noAsset}</span>
-        ) : (
-          <span className="ag-tnum">{placement.assetCode}</span>
-        )}
-      </td>
-      <td role="cell">
-        <span className="ag-lk-table__label" aria-hidden="true">
-          {t.colLastObservation}
-        </span>
-        <span className={observed === null ? 'ag-lk-table__none' : 'ag-tnum'}>{observed ?? t.noObservation}</span>
-      </td>
-    </tr>
+    <li className={['ag-lk-cell', lastKnown ? 'ag-lk-cell--stale' : '', compartment.enabled ? '' : 'ag-lk-cell--off'].filter(Boolean).join(' ')}>
+      <div key={generation} className={generation > 0 ? 'ag-lk-cell__in ag-crossfade' : 'ag-lk-cell__in'}>
+        <p className="ag-lk-cell__head">
+          <span className="ag-lk-cell__code">{compartment.code}</span>
+          {chipRole(link.tone) === null ? (
+            <span className="ag-lk-cell__state">
+              <span className="ag-sr-only">{t.colLink}</span>{' '}
+              {link.label}
+            </span>
+          ) : (
+            <StatusChip role={chipRole(link.tone) ?? 'neutral'} icon={link.icon}>
+              <span className="ag-sr-only">{t.colLink}</span>{' '}
+              {link.label}
+            </StatusChip>
+          )}
+        </p>
+        <CellLine view={door} icon="door" text={doorLine(compartment.doorState, i18n)} />
+        <CellLine view={lock} icon="lock" text={lockLine(compartment.lockState, i18n)} />
+        <p className="ag-lk-cell__meta">
+          <span className="ag-sr-only">{i18n.m.overview.expectedAsset}</span>{' '}
+          {placement.kind === 'pending' ? (
+            <span className="ag-label ag-label--pending" aria-busy="true">
+              <span className="ag-id" />
+            </span>
+          ) : placement.kind === 'unknown' ? (
+            <span>{i18n.m.overview.placementUnknown}</span>
+          ) : placement.assetCode === null ? (
+            <span>{i18n.m.overview.noAsset}</span>
+          ) : (
+            <span className="ag-lk-mono">{placement.assetCode}</span>
+          )}
+          <span aria-hidden="true"> · </span>
+          {chipRole(reader.tone) === null ? (
+            <span>{readerLine(compartment.rfidReaderStatus, i18n)}</span>
+          ) : (
+            <StatusChip role={chipRole(reader.tone) ?? 'neutral'} icon={reader.icon}>
+              {readerLine(compartment.rfidReaderStatus, i18n)}
+            </StatusChip>
+          )}
+        </p>
+        <p className="ag-lk-cell__meta">
+          <span>{compartment.enabled ? t.cellEnabled : t.cellDisabled}</span>
+          {observed !== undefined && (
+            <>
+              <span aria-hidden="true"> · </span>
+              <span className="ag-tnum">{observed === null ? t.noObservation : t.observedAt({ time: observed })}</span>
+            </>
+          )}
+        </p>
+      </div>
+    </li>
   )
 }
 
-/** The label is repeated only when rows stack, and then hidden from assistive technology: the column header names the cell. */
-function Cell({ label, state }: { readonly label: string; readonly state: StateView }) {
-  const role = chipRole(state.tone)
+/** A door or lock line: plain words with its symbol; a status chip only when the state is an exception, never for a memory. */
+function CellLine({ view, icon, text }: { readonly view: StateView; readonly icon: IconName; readonly text: string }) {
+  const role = chipRole(view.tone)
   return (
-    <td role="cell">
-      <span className="ag-lk-table__label" aria-hidden="true">
-        {label}
-      </span>
+    <p className="ag-lk-cell__ln">
       {role === null ? (
-        <span>{state.label}</span>
+        <>
+          <Icon name={icon} />
+          <span>{text}</span>
+        </>
       ) : (
-        <StatusChip role={role} icon={state.icon}>
-          {state.label}
+        <StatusChip role={role} icon={view.icon}>
+          {text}
         </StatusChip>
       )}
-    </td>
+    </p>
   )
 }
 

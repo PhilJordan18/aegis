@@ -83,7 +83,8 @@
 .ag-tl__item--absent .ag-tl__label { color: var(--ag-text-2); font-weight: 400; }
 .ag-tl__sub { display: block; margin-top: 2px; font-size: var(--ag-type-caption-size); font-weight: 400; color: var(--ag-text-2); }
 
-@media (max-width: 1279px) {
+/* The dossier spans the width under the table below 1280 px (V3Prets_1024): the key–value pairs stay on two columns. */
+@media (max-width: 1023px) {
   .ag-kvs div { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 559px) {

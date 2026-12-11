@@ -3,9 +3,9 @@ import { openLockers, waitForLockerState } from './lockerFakes.ts'
 import { expectNoAxeViolations } from './support.ts'
 
 /**
- * Issue #249: a Manager page taller than the viewport never scrolls the document past the application frame. From
- * 1024 px the frame holds the viewport, the sidebar keeps its full height, and the main column is the scroll container.
- * Visually hidden elements stay inside their scroll container instead of lengthening the document.
+ * Issue #249, kept by the V3 frame (#266): a Manager page taller than the viewport never scrolls the document past the
+ * application frame. At every width the frame holds the viewport, the top bar stays in view, and the main column is
+ * the scroll container. Visually hidden elements stay inside their scroll container instead of lengthening the document.
  */
 const TRACE_ID = '5f4bc22e-66a4-48ef-8bf3-6e7184d71c30'
 const LOCKER_ID = 'd46a74ae-39dc-460b-8af0-38fc791b376a'
@@ -101,7 +101,8 @@ async function measure(page: Page) {
     const crushed: string[] = []
     for (const el of document.querySelectorAll<HTMLElement>('.ag-shell *')) {
       const style = getComputedStyle(el)
-      if (style.overflowY === 'visible' || el.clientHeight <= 2) continue
+      // `clip` (the ambient glow layer) cannot be scrolled at all, so what it cuts off is never a reachable tail.
+      if (style.overflowY === 'visible' || style.overflowY === 'clip' || el.clientHeight <= 2) continue
       const bottoms = [...el.children].map((child) => {
         const r = child.getBoundingClientRect()
         return r.height === 0 ? 0 : r.bottom - el.getBoundingClientRect().top + el.scrollTop
@@ -115,8 +116,8 @@ async function measure(page: Page) {
       innerHeight: window.innerHeight,
       documentHeight: document.documentElement.scrollHeight,
       shell: box('.ag-shell'),
-      side: box('.ag-side'),
-      account: box('.ag-account__button'),
+      bar: box('.ag-bar'),
+      account: box('.ag-avatar-btn'),
       mainScrollHeight: main.scrollHeight,
       mainClientHeight: main.clientHeight,
       contentHeight: content.getBoundingClientRect().height,
@@ -130,7 +131,8 @@ async function expectFrameHolds(page: Page, label: string) {
   const state = await measure(page)
   expect(Math.abs(state.shell.bottom - state.documentHeight), `${label}: the shell ends with the document`).toBeLessThanOrEqual(1)
   expect(state.documentHeight, `${label}: no page past the viewport`).toBe(state.innerHeight)
-  expect(Math.abs(state.side.bottom - state.shell.bottom), `${label}: the sidebar covers the frame`).toBeLessThanOrEqual(1)
+  expect(state.bar.top, `${label}: the bar starts the frame`).toBeGreaterThanOrEqual(0)
+  expect(state.bar.bottom, `${label}: the bar is in view`).toBeLessThanOrEqual(state.innerHeight)
   expect(state.account.bottom, `${label}: the account button is visible`).toBeLessThanOrEqual(state.innerHeight)
   expect(Math.abs(state.mainScrollHeight - Math.max(state.mainClientHeight, state.contentHeight)), `${label}: the main column scrolls its content only`).toBeLessThanOrEqual(1)
   expect(state.blankTails, `${label}: no blank tail in a scroll container`).toEqual([])
@@ -162,12 +164,12 @@ test.describe('Manager shell scroll (#249)', () => {
         ['réservations', '/reservations-prets', '.ag-list .ag-list__items a'],
         ['audit', '/audit', '.ag-list .ag-list__items a'],
         ['anomalies', '/anomalies', '.ag-list .ag-list__items a'],
-        ['vue d’ensemble', '/vue-d-ensemble', '.ag-page__title'],
-        ['équipements', '/apercu/equipements', '.ag-page__title'],
+        ['vue d’ensemble', '/vue-d-ensemble', '#contenu h1'],
+        ['équipements', '/apercu/equipements', '#contenu h1'],
       ] as const) {
         await go(page, url)
         await page.locator(ready).first().waitFor()
-        await expect(page.locator('.ag-skel__bar')).toHaveCount(0)
+        await expect(page.locator('.ag-sk')).toHaveCount(0)
         const state = await expectFrameHolds(page, label)
         // The first row of a list is shown whole, and every pager can be brought fully into view (0.99: sub-pixel rounding).
         const firstRow = page.locator('.ag-list__items a').first()
@@ -193,19 +195,20 @@ test.describe('Manager shell scroll (#249)', () => {
     })
   }
 
-  test('below 1024 px the document scrolls and ends with the shell', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/connexion')
-    await openLockers(page, 'offlineErrors')
-    await waitForLockerState(page, 'offlineErrors')
-    const state = await page.evaluate(() => ({
-      innerHeight: window.innerHeight,
-      documentHeight: document.documentElement.scrollHeight,
-      shellBottom: document.querySelector('.ag-shell')!.getBoundingClientRect().bottom + window.scrollY,
-      mainScrolls: document.querySelector<HTMLElement>('.ag-shell__main')!.scrollHeight > document.querySelector<HTMLElement>('.ag-shell__main')!.clientHeight,
-    }))
-    expect(Math.abs(state.shellBottom - state.documentHeight)).toBeLessThanOrEqual(1)
-    expect(state.documentHeight).toBeGreaterThan(state.innerHeight)
-    expect(state.mainScrolls).toBe(false)
-  })
+  for (const [width, height] of [
+    [390, 844],
+    [768, 1024],
+  ] as const) {
+    test(`on a ${width} px screen the bar stays in view and the main column scrolls`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await page.goto('/connexion')
+      await openLockers(page, 'offlineErrors')
+      await waitForLockerState(page, 'offlineErrors')
+      const state = await expectFrameHolds(page, `casiers ${width}`)
+      expect(state.mainScrollHeight).toBeGreaterThan(state.mainClientHeight)
+      await page.locator('.ag-shell__main').evaluate((main) => main.scrollTo(0, main.scrollHeight))
+      await expect(page.locator('.ag-bar')).toBeInViewport()
+      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    })
+  }
 })

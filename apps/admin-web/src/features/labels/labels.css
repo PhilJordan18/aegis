@@ -2,7 +2,8 @@
 .ag-id { font-family: var(--ag-font-mono); font-size: 0.8125rem; font-weight: 450; color: var(--ag-text-2); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .ag-label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .ag-label__code { font-family: var(--ag-font-mono); font-variant-numeric: tabular-nums; }
-.ag-label--pending .ag-id { display: inline-block; min-width: 9ch; border-radius: 4px; background: var(--ag-surface-sunken); color: transparent; }
+/* An empty span has no height of its own: the placeholder takes a line's, in the V3 skeleton tone that shows on glass. */
+.ag-label--pending .ag-id { display: inline-block; min-width: 9ch; height: 1.1em; vertical-align: -0.2em; border-radius: 4px; background: var(--ag-glass-ic); color: transparent; }
 @media (prefers-reduced-motion: no-preference) {
   .ag-label--pending .ag-id { animation: ag-label-pulse 1.4s ease-in-out infinite; }
 }

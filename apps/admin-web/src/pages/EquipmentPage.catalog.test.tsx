@@ -28,7 +28,7 @@ function renderEquipment(catalogGateway: CatalogGateway, { locale = 'fr', url = 
 }
 
 /** The unit links of the list panel (the sidebar and the diagnostic reasons are lists too). */
-const rows = () => within(document.querySelector('.ag-list__items') as HTMLElement).getAllByRole('link')
+const rows = () => within(document.querySelector('.ag-fleet__grid') as HTMLElement).getAllByRole('link')
 
 const failure = (status: number, code: string, traceId = 'trace-0001') =>
   ({ kind: 'httpProblem', status, problem: problemBody(status, code, { traceId }), retryAfter: null, requestId: 'req-x' }) as const
@@ -83,7 +83,8 @@ describe('Équipements — list and dossier from the catalog API', () => {
     renderEquipment(fakeCatalogGateway({ pages: [ok(pageOf([MM002]))], units: { [MM002.id]: ok(MM002) } }))
     await screen.findByRole('heading', { level: 2, name: /Multimètre 2 · MM-002/ })
     const dossier = screen.getByRole('group', { name: /Multimètre 2/ })
-    expect(plain(dossier.textContent)).toContain('2 empêchements')
+    // The count names the list of blockers; each one is in it.
+    expect(within(within(dossier).getByRole('list', { name: '2 empêchements' })).getAllByRole('listitem')).toHaveLength(2)
     expect(plain(dossier.textContent)).toContain('Calibration expirée depuis le 8 sept. 2026, 00 h 00 HAE')
     expect(plain(dossier.textContent)).toContain('Expirée depuis le 8 sept. 2026, 00 h 00 HAE')
     expect(plain(dossier.textContent)).toContain('8 sept. 2026, 00 h 00 HAE')
@@ -131,10 +132,10 @@ describe('Équipements — list and dossier from the catalog API', () => {
     const gateway = fakeCatalogGateway({ pages: [async () => (await gate, ok(pageOf([MM001])))], units: { [MM001.id]: ok(MM001) } })
     renderEquipment(gateway)
     expect(pageStatus()?.textContent).toBe('Chargement des exemplaires…')
-    expect(document.querySelector('.ag-skel')).not.toBeNull()
+    expect(document.querySelector('.ag-fleet__units .ag-sk')).not.toBeNull()
     act(() => release())
     await waitFor(() => expect(plain(pageStatus()?.textContent)).toBe('Liste chargée : 1 exemplaire, page 1 sur 1.'))
-    expect(document.querySelector('.ag-skel')).toBeNull()
+    expect(document.querySelector('.ag-fleet__units .ag-sk')).toBeNull()
   })
 
   it('shows an empty catalog without a dossier', async () => {
@@ -224,7 +225,7 @@ describe('Équipements — adverse states', () => {
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain("Votre compte n'a pas accès aux équipements.")
     expect(within(alert).queryByRole('button')).toBeNull()
-    expect(document.querySelector('.ag-list__items')).toBeNull()
+    expect(document.querySelector('.ag-fleet__grid')).toBeNull()
     expect(screen.queryByRole('group', { name: /·/ })).toBeNull()
   })
 
@@ -283,7 +284,7 @@ describe('Équipements — adverse states', () => {
     const user = userEvent.setup()
     await user.click(within(notice).getByRole('button', { name: 'Réessayer' }))
     expect(plain((await screen.findByRole('alert')).textContent)).toContain("Votre compte n'a pas accès aux équipements.")
-    expect(document.querySelector('.ag-list__items')).toBeNull()
+    expect(document.querySelector('.ag-fleet__grid')).toBeNull()
     expect(screen.queryByRole('group', { name: /·/ })).toBeNull()
     expect(plain(document.body.textContent)).not.toContain('Données non actualisées.')
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: 'Exemplaires' }))
@@ -467,9 +468,10 @@ describe('Équipements — commands', () => {
     renderEquipment(fakeCatalogGateway({ pages: [ok(pageOf([MM001]))], units: { [MM001.id]: ok(MM001) } }))
     await screen.findByRole('heading', { level: 2, name: /Multimètre 1 · MM-001/ })
     const main = screen.getByRole('main')
-    expect(within(main).getAllByRole('button').map((button) => plain(button.textContent)).slice(0, 6)).toEqual([
+    expect(within(main).getAllByRole('button').map((button) => plain(button.textContent)).slice(0, 7)).toEqual([
       'Actualiser',
       'Nouvel exemplaire',
+      'Ajouter un exemplaire',
       'Modifier',
       'Modifier le placement',
       'Attribuer un identifiant',

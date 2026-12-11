@@ -27,7 +27,7 @@ export function AuditEventNotLoaded({ requestedId, filters, canLoadMore, loading
   const { m } = useI18n()
   const t = m.audit
   return (
-    <section className="ag-panel ag-dossier" aria-label={t.selectedOverline}>
+    <section className="ag-card ag-act-card ag-dossier" aria-label={t.selectedOverline}>
       <div className="ag-dossier__alert" ref={focusRef} tabIndex={-1}>
         <Alert kind="warning" role="status" icon="status-info" title={t.requestedMissingTitle} code={requestedId} codeLabel={t.requestedMissingIdLabel}>
           <p>{canLoadMore ? t.requestedMissingMore : t.requestedMissingEnd}</p>

@@ -242,3 +242,33 @@ describe('explicit sign-out (ADR-016)', () => {
     expect(session.getAccessToken()).toBeNull()
   })
 })
+
+describe('ambient layer across Manager pages (#268 QA)', () => {
+  it('keeps one ambient node mounted when moving between shell pages, and none on the landing', async () => {
+    const refreshSession = vi.fn(async () => loginOk(adminProfile, 'restored-token'))
+    const { restoring } = boot('/casiers', gatewayWith({ refreshSession }))
+    await act(async () => {
+      await restoring
+    })
+    const ambient = document.querySelector('.ag-ambient--app')
+    expect(ambient).not.toBeNull()
+    expect(document.querySelectorAll('.ag-ambient')).toHaveLength(1)
+
+    for (const path of ['/audit', '/reservations-prets', '/vue-d-ensemble']) {
+      act(() => {
+        window.history.pushState(null, '', path)
+        window.dispatchEvent(new PopStateEvent('popstate'))
+      })
+      await waitFor(() => expect(document.title).toBe(fr.pageTitle[path === '/audit' ? 'audit' : path === '/reservations-prets' ? 'reservationsLoans' : 'overview']))
+      // Same node: its painted layer is reused instead of being rasterized again on each page change.
+      expect(document.querySelector('.ag-ambient--app')).toBe(ambient)
+      expect(document.querySelectorAll('.ag-ambient')).toHaveLength(1)
+    }
+
+    act(() => {
+      window.history.pushState(null, '', '/')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    await waitFor(() => expect(document.querySelector('.ag-ambient--app')).toBeNull())
+  })
+})

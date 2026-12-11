@@ -58,8 +58,8 @@ describe('document language and title', () => {
 
   it('the protected Équipements page has its own title in each language', async () => {
     for (const [locale, title, heading] of [
-      ['fr', 'Équipements — Aegis Manager', 'Équipements'],
-      ['en', 'Equipment — Aegis Manager', 'Equipment'],
+      ['fr', 'Équipements — Aegis Manager', 'Parc équipements'],
+      ['en', 'Equipment — Aegis Manager', 'Fleet equipment'],
     ] as const) {
       window.history.replaceState(null, '', '/equipements')
       const { unmount } = renderWithProviders(<App />, { locale, gateway, session: signedInSession() })
@@ -125,7 +125,9 @@ describe('the Français / English switch', () => {
     expect(screen.getAllByRole('group', { name: 'Langue' })).toHaveLength(2)
     const group = screen.getAllByRole('group', { name: 'Langue' })[0] as HTMLElement
     const options = within(group).getAllByRole('radio')
-    expect(options.map((option) => option.closest('label')?.textContent)).toEqual(['Français', 'English'])
+    // V3 glass pill: the visible code is hidden from assistive technology, the full name is what is said.
+    expect(options.map((option) => option.closest('label')?.querySelector('[aria-hidden="true"]')?.textContent)).toEqual(['FR', 'EN'])
+    expect(options.map((option) => option.getAttribute('aria-label') ?? option.closest('label')?.querySelector('[lang]')?.textContent)).toEqual(['Français', 'English'])
     expect(options.map((option) => option.closest('label')?.querySelector('[lang]')?.getAttribute('lang'))).toEqual(['fr', 'en'])
     expect(group.querySelector('img, svg')).toBeNull()
     expect(options[0]).toHaveProperty('checked', true)
@@ -163,11 +165,13 @@ describe('the Français / English switch', () => {
     const user = userEvent.setup()
     await user.click(trigger)
     const panel = document.getElementById(trigger.getAttribute('aria-controls') ?? '') as HTMLElement
-    await user.click(within(panel).getByRole('radio', { name: 'English' }))
+    // The Langue row of the account panel switches to the other language at once.
+    await user.click(within(panel).getByRole('button', { name: /Langue/ }))
     expect(document.title).toBe('Equipment — Aegis Manager')
     expect(screen.getAllByRole('navigation', { name: 'Sections' }).length).toBeGreaterThan(0)
     expect(within(panel).getByRole('button', { name: 'Sign out' })).toBeDefined()
-    expect(within(panel).getByRole('group', { name: 'Appearance' })).toBeDefined()
+    await user.click(within(panel).getByRole('button', { name: /Display/ }))
+    expect(within(panel).getByRole('group', { name: 'Theme' })).toBeDefined()
   })
 })
 
@@ -201,38 +205,31 @@ describe.each<Locale>(['fr', 'en'])('screens in %s', (locale) => {
     expect(document.body.textContent).not.toMatch(KEY_PATH)
   })
 
-  it('protected page and shell: navigation, account menu, drawer and skip link are translated', async () => {
+  it('protected page and shell: bar entries, account panel and skip link are translated', async () => {
     window.history.replaceState(null, '', '/equipements')
     renderWithProviders(<App />, { locale, gateway, session: signedInSession() })
-    expect(screen.getByRole('heading', { level: 1, name: m.equipment.heading })).toBeDefined()
+    expect(screen.getByRole('heading', { level: 1, name: `${m.bar.groups.fleet} ${m.equipment.headingAccent}` })).toBeDefined()
     expect(screen.getByRole('link', { name: m.shell.skipLink }).getAttribute('href')).toBe('#contenu')
 
-    const sidebar = screen.getAllByRole('navigation', { name: m.shell.sectionsLabel })[0] as HTMLElement
-    const labels = within(sidebar)
-      .getAllByRole('listitem')
-      .map((item) => item.textContent)
-    expect(labels).toEqual([
-      m.shell.sections.overview,
-      m.shell.sections.equipment,
-      m.shell.sections.reservationsLoans,
-      m.shell.sections.lockers,
-      m.shell.sections.anomalies,
-      m.shell.sections.audit,
+    const bar = screen.getByRole('navigation', { name: m.shell.sectionsLabel })
+    expect(within(bar).getAllByRole('link').map((link) => link.textContent?.replace(/\d+\+?$/, ''))).toEqual([m.bar.groups.today, m.bar.groups.fleet, m.bar.groups.activity])
+    // The closed account panel is out of the accessibility tree: read its markup.
+    const panel = document.querySelector(`[role="group"][aria-label="${m.account.label}"]`) as HTMLElement
+    expect(panel.hidden).toBe(true)
+    expect([...panel.querySelectorAll('.ag-mi__label')].map((label) => label.textContent)).toEqual([
+      m.account.language,
+      m.account.display,
+      m.account.service,
+      m.account.password,
+      m.account.publicSite,
+      m.account.signOut,
     ])
-    expect(sidebar.textContent).not.toContain(m.shell.soonLegend)
-    expect(within(sidebar).getByText(m.shell.administratorRole)).toBeDefined()
-    expect(screen.getByRole('button', { name: m.shell.openMenu })).toBeDefined()
-    // The closed menu and the closed drawer are out of the accessibility tree: read their markup.
-    expect(document.querySelectorAll(`[role="group"][aria-label="${m.shell.accountLabel}"]`).length).toBe(2)
-    expect([...document.querySelectorAll('.ag-appearance__legend')].map((legend) => legend.textContent)).toEqual([m.appearance.legend, m.appearance.legend])
-    expect(document.querySelector('dialog')?.getAttribute('aria-labelledby')).toBeTruthy()
-    expect(screen.getAllByRole('radio', { name: m.appearance.system, hidden: true }).length).toBe(2)
     expect(document.body.textContent).not.toMatch(KEY_PATH)
   })
 
   it('shell avatar initials follow the language casing', async () => {
     window.history.replaceState(null, '', '/equipements')
     renderWithProviders(<App />, { locale, gateway, session: signedInSession() })
-    await waitFor(() => expect(document.querySelector('.ag-avatar')?.textContent).toBe('AT'))
+    await waitFor(() => expect(document.querySelector('.ag-avatar-btn')?.textContent).toBe('AT'))
   })
 })

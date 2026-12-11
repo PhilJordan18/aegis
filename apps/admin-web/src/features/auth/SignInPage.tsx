@@ -9,7 +9,7 @@ import { Brand } from '../../ui/Brand'
 import { Button } from '../../ui/Button'
 import { BrandPromise } from '../../ui/BrandPromise'
 import { Icon } from '../../ui/Icon'
-import { LanguageSwitch } from '../language/LanguageSwitch'
+import { LanguagePill } from '../language/LanguagePill'
 import { useI18n } from '../../i18n/useI18n'
 import type { Messages } from '../../i18n/messages'
 import type { Formatters } from '../../i18n/format'
@@ -60,6 +60,7 @@ export function SignInPage({ afterSignInPath }: SignInPageProps) {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [unknownViolation, setUnknownViolation] = useState(false)
   const [attempted, setAttempted] = useState(false)
+  const [refusedShake, setRefusedShake] = useState(false)
   const [lockDeadline, setLockDeadline] = useState<number | null>(null)
   const [statusKey, setStatusKey] = useState<StatusKey | null>(null)
   const [roleScreen, setRoleScreen] = useState<RoleScreen | null>(null)
@@ -68,9 +69,8 @@ export function SignInPage({ afterSignInPath }: SignInPageProps) {
   const mounted = useRef(false)
   const signedInHere = useRef(false)
   // True while the boot refresh has not answered and this page is up: its success then leaves for the requested page.
-  const awaitingRestore = useRef(session.status === 'restoring')
   const pendingFocus = useRef<FocusTarget | null>(
-    initialArrival === 'sessionExpired' || initialArrival === 'sessionInvalid' ? 'password' : 'email',
+    initialArrival === 'sessionExpired' || initialArrival === 'sessionInvalid' || initialArrival === 'passwordChanged' ? 'password' : 'email',
   )
   const emailRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
@@ -98,15 +98,12 @@ export function SignInPage({ afterSignInPath }: SignInPageProps) {
     }
   }, [router])
 
-  // A cookie-backed session restored behind this page (reload on /connexion): go where the user was headed.
+  // A session already open (« Se connecter » from the landing page in the same tab) or restored behind this page from
+  // the cookie (reload on /connexion, a new tab): go where the user was headed without asking the password (#266).
   useEffect(() => {
-    if (session.status === 'restoring') {
-      awaitingRestore.current = true
-      return
+    if (session.status === 'authenticated' && !signedInHere.current) {
+      router.navigate(returnPathFromSearch(router.getSnapshot().search) ?? afterSignInPath, { replace: true })
     }
-    const restored = awaitingRestore.current && session.status === 'authenticated' && !signedInHere.current
-    awaitingRestore.current = false
-    if (restored) router.navigate(returnPathFromSearch(router.getSnapshot().search) ?? afterSignInPath, { replace: true })
   }, [session.status, router, afterSignInPath])
 
   useLayoutEffect(() => {
@@ -204,6 +201,7 @@ export function SignInPage({ afterSignInPath }: SignInPageProps) {
           break
         case 'invalidCredentials':
           setPassword('')
+          setRefusedShake(true)
           pendingFocus.current = 'password'
           break
         case 'validation': {
@@ -285,19 +283,26 @@ export function SignInPage({ afterSignInPath }: SignInPageProps) {
 
   return (
     <div className="ag-signin">
+      <div className="ag-ambient" aria-hidden="true" />
       <header className="ag-signin__header">
         <Brand />
         <div className="ag-signin__tools">
-          <Link className="ag-link ag-signin__home" to={pathOf('landing')}>
+          <Link className="ag-signin__home" to={pathOf('landing')}>
             <Icon name="back" />
             {t.home}
           </Link>
-          <LanguageSwitch compact />
+          <LanguagePill />
         </div>
       </header>
 
       <div className="ag-signin__content">
-        <main id="contenu" className="ag-signin__card">
+        <main
+          id="contenu"
+          className={refusedShake ? 'ag-signin__card ag-signin__card--refused' : 'ag-signin__card'}
+          onAnimationEnd={(event) => {
+            if (event.target === event.currentTarget) setRefusedShake(false)
+          }}
+        >
           <p className="ag-overline ag-signin__eyebrow">{t.role}</p>
           <h1 ref={headingRef} className="ag-signin__title" tabIndex={-1}>
             {roleScreen ? t.roleHeading : t.heading}
@@ -320,6 +325,10 @@ export function SignInPage({ afterSignInPath }: SignInPageProps) {
             <>
               <p className="ag-signin__sub">{t.subtitle}</p>
               <form className="ag-signin__form" method="post" noValidate onSubmit={handleSubmit} aria-busy={submitting || undefined} data-state={outcome.kind}>
+                {/* V3 boards « Connexion · refus / trop de tentatives / service injoignable »: the notice opens the card. */}
+                <div className="ag-signin__alert" ref={alertZoneRef}>
+                  {alert}
+                </div>
                 <Field
                   id={ids.email}
                   errorId={ids.emailError}
@@ -385,13 +394,10 @@ export function SignInPage({ afterSignInPath }: SignInPageProps) {
                     inert={locked}
                     aria-describedby={locked ? ids.alert : undefined}
                   >
-                    {submitting ? t.submitting : t.submit}
-                    {!submitting && <Icon name="arrow" />}
+                    {/* The label stays readable while busy (#266); « Connexion en cours. » is announced in the status region. */}
+                    {t.submit}
+                    <Icon name={locked ? 'lock' : 'arrow'} />
                   </Button>
-                </div>
-                {/* Global errors sit below the button: the fields and the button never move when one appears. */}
-                <div className="ag-signin__alert" ref={alertZoneRef}>
-                  {alert}
                 </div>
                 <p className="ag-signin__mention">
                   <Icon name="info" />
@@ -503,7 +509,8 @@ function renderAlert({
       switch (arrival) {
         case 'sessionExpired':
           return (
-            <Alert id={id} kind="info" icon="status-clock" title={t.sessionExpiredTitle}>
+            // Board « Connexion, session expirée » (approved 9 Dec. 2026): amber tone, announced politely, not an error.
+            <Alert id={id} kind="warning" role="status" icon="status-clock" title={t.sessionExpiredTitle}>
               <p>{t.sessionExpiredBody}</p>
             </Alert>
           )
@@ -515,6 +522,12 @@ function renderAlert({
           )
         case 'signedOut':
           return <Alert id={id} kind="info" icon="status-info" title={t.signedOutTitle} />
+        case 'passwordChanged':
+          return (
+            <Alert id={id} kind="info" icon="status-ready" title={t.passwordChangedTitle}>
+              <p>{t.passwordChangedBody}</p>
+            </Alert>
+          )
         case null:
           return null
       }

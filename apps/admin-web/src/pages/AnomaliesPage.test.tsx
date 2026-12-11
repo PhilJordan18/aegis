@@ -69,7 +69,7 @@ describe('Anomalies — list and dossier', () => {
   it('opens on « Ouvertes », lists the open anomalies newest first and shows the first one in the dossier', async () => {
     const gateway = fakeAnomalyGateway({ listAnomalies: async () => listOf(HIGH_OPEN, LOW_OPEN), getAnomaly: detailsOf(HIGH_OPEN, LOW_OPEN) })
     renderAnomalies(gateway)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Anomalies' })).toBeDefined()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Activité anomalies' })).toBeDefined()
     await screen.findByText('2 anomalies')
     expect(screen.getByText(/Les plus récentes d’abord, selon l’heure de détection · lu à/)).toBeDefined()
     expect(listCalls(gateway)[0]).toEqual({ status: 'OPEN', page: 0, size: 20 })
@@ -229,13 +229,37 @@ describe('Anomalies — list and dossier', () => {
 
   it('renders in English', async () => {
     renderAnomalies(fakeAnomalyGateway({ listAnomalies: async () => listOf(HIGH_OPEN), getAnomaly: detailsOf(HIGH_OPEN) }), { locale: 'en' })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Anomalies' })).toBeDefined()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Activity anomalies' })).toBeDefined()
     await screen.findByText('1 anomaly')
     expect(screen.getByText(/Newest first, by detection time · read at/)).toBeDefined()
     expect(screen.getByText(/An anomaly is resolved only when a new observation from the locker confirms it/)).toBeDefined()
     expect(await screen.findByRole('button', { name: 'Acknowledge' })).toBeDefined()
     expect(screen.getByText('Does not resolve the anomaly.')).toBeDefined()
     expect(screen.getAllByText('High severity').length).toBeGreaterThan(0)
+  })
+})
+
+describe('Anomalies — arrivals (#266)', () => {
+  it('marks an anomaly that arrives while the page is open once, never the first read nor a row already shown', async () => {
+    const user = userEvent.setup()
+    const gateway = fakeAnomalyGateway({ listAnomalies: async () => listOf(LOW_OPEN), getAnomaly: detailsOf(HIGH_OPEN, LOW_OPEN) })
+    renderAnomalies(gateway)
+    await screen.findByText('1 anomalie')
+    expect(listEl().querySelectorAll('.ag-signal-new')).toHaveLength(0)
+
+    gateway.listAnomalies.mockImplementation(async () => listOf(HIGH_OPEN, LOW_OPEN))
+    await user.click(screen.getByRole('button', { name: 'Actualiser' }))
+    await screen.findByText('2 anomalies')
+    const rows = within(listEl()).getAllByRole('link')
+    expect(rows[0]?.classList.contains('ag-signal-new')).toBe(true)
+    expect(rows[1]?.classList.contains('ag-signal-new')).toBe(false)
+
+    // The next arrival is the only one marked: the previous one was new once.
+    const later = parsedAnomaly({ id: THIRD_ID, detectedAt: '2026-11-10T19:30:00Z' })
+    gateway.listAnomalies.mockImplementation(async () => listOf(later, HIGH_OPEN, LOW_OPEN))
+    await user.click(screen.getByRole('button', { name: 'Actualiser' }))
+    await screen.findByText('3 anomalies')
+    expect(within(listEl()).getAllByRole('link').map((row) => row.classList.contains('ag-signal-new'))).toEqual([true, false, false])
   })
 })
 
@@ -361,7 +385,8 @@ describe('Anomalies — failure states', () => {
     const status = await screen.findByText('Chargement des anomalies…')
     expect(status).toBeDefined()
     expect(document.querySelector('.ag-list[aria-busy="true"]')).not.toBeNull()
-    expect(screen.queryByText(/anomalies?$/)).toBeNull()
+    // The page title's accent word names the section; no count, empty state or zero is said while loading.
+    expect(screen.queryAllByText(/anomalies?$/).filter((node) => node.closest('.ag-v3-head') === null)).toEqual([])
   })
 
   it('reports an unreachable service as a warning with « Réessayer » and no trace ID', async () => {
