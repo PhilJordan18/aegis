@@ -541,15 +541,15 @@ class WorkflowWiringTests(unittest.TestCase):
         self.assertIn("timeout-minutes: 8", step)
         self.assertIn("xcrun simctl bootstatus", step)
 
-    def test_ios_job_is_bounded_at_75_minutes_with_only_the_bounded_retry(self):
+    def test_ios_job_is_bounded_at_45_minutes_per_shard_with_only_the_bounded_retry(self):
         ios = self.text[self.text.index("  ios:\n"):self.text.index("  scripts:\n")]
         job = ios[:ios.index("    steps:\n")]
-        # The job limit is a capacity bound (#67): 30 min, then 45 min, cancelled
-        # complete runs on loaded hosted runners (Philippe, 27 November: 75 min).
-        # The only retry is ios-retry.py, once, for failed UI tests (Philippe,
-        # 25 November); no xcodebuild repetition.
-        self.assertIn("    timeout-minutes: 75\n", job)
-        for stale in ("timeout-minutes: 30\n", "timeout-minutes: 45\n"):
+        # The job limit is a capacity bound (#67): one standalone job outgrew
+        # 75 min on #271, so it runs as three shards of about a third each
+        # (Philippe, 11 December). The only retry is ios-retry.py, once, for
+        # failed UI tests (Philippe, 25 November); no xcodebuild repetition.
+        self.assertIn("    timeout-minutes: 45\n", job)
+        for stale in ("timeout-minutes: 30\n", "timeout-minutes: 75\n"):
             self.assertNotIn(stale, job)
         self.assertNotIn("continue-on-error", self.text)
         recipe = (ROOT / "apps/ios/scripts/ios-test.sh").read_text()
@@ -616,6 +616,37 @@ class WorkflowWiringTests(unittest.TestCase):
         self.assertIn("ios", needs)
         self.assertIn('"iOS tests=$IOS"', result)
         self.assertIn("workflow_dispatch:", self.text[:self.text.index("permissions:")])
+
+    def test_ios_standalone_runs_as_three_independent_shards_and_pr_as_one_job(self):
+        ios = self.text[self.text.index("  ios:\n"):self.text.index("  scripts:\n")]
+        job = ios[:ios.index("    steps:\n")]
+        self.assertIn("      fail-fast: false\n", job)
+        self.assertIn("""shard: ${{ fromJSON(needs.changes.outputs.ios_fast == 'true' && '["pr"]' """
+                      """|| '["1", "2", "3"]') }}\n""", job)
+        self.assertIn("IOS_SHARD: ${{ matrix.shard != 'pr' && matrix.shard || '' }}\n", job)
+        # Each shard keeps its own bundle; a shared artifact name would collide.
+        self.assertIn("name: ios-test-results-${{ matrix.shard }}\n", ios)
+
+    def test_ios_shards_cover_standalone_without_overlap(self):
+        recipe = (ROOT / "apps/ios/scripts/ios-test.sh").read_text()
+
+        def shard(name):
+            body = recipe[recipe.index(f"{name}=(\n"):]
+            return re.findall(r'^\s+"([^"]+)"$', body[:body.index("\n)\n")], re.M)
+
+        first, second = shard("STANDALONE_SHARD_1"), shard("STANDALONE_SHARD_2")
+        self.assertTrue(first and second)
+        self.assertEqual(set(first) & set(second), set())
+        self.assertIn("AegisMobileTests", first)
+        # Shard 3 is the complement, so a class added later still runs.
+        self.assertIn('3) shard=("${STANDALONE_SHARD_1[@]/#/-skip-testing:}" '
+                      '"${STANDALONE_SHARD_2[@]/#/-skip-testing:}") ;;', recipe)
+        self.assertIn('1) shard=("${STANDALONE_SHARD_1[@]/#/-only-testing:}") ;;', recipe)
+        self.assertIn('2) shard=("${STANDALONE_SHARD_2[@]/#/-only-testing:}") ;;', recipe)
+        ui = ROOT / "apps/ios/AegisMobileUITests"
+        for name in first + second:
+            if name.startswith("AegisMobileUITests/"):
+                self.assertTrue((ui / f"{name.split('/')[1]}.swift").exists(), name)
 
     def test_ios_runs_the_chosen_recipe_and_defaults_to_standalone(self):
         ios = self.text[self.text.index("  ios:\n"):self.text.index("  scripts:\n")]

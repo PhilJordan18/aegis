@@ -202,6 +202,19 @@ La liste non visuelle est volontairement étroite. La session iOS peut l'élargi
 **Job.**
 
 - Le job s'appelle désormais « iOS tests » et son artefact `ios-test-results`.
+- Depuis le 11 décembre 2026 (#67, décision de Philippe), `standalone` tourne en trois
+  jobs parallèles « iOS tests (1) », « (2) » et « (3) », limités à 45 min chacun. Le job
+  unique dépassait 75 min sur #271 : environ 4000 s de tests, dont 3807 s de tests UI.
+  - Le découpage se fait par classes de tests UI entières, équilibrées sur les durées
+    mesurées sur #271 : environ 1260 s par shard.
+  - Les tests unitaires sont dans le shard 1.
+  - Le shard 3 exécute tout ce que les deux premiers ne nomment pas, donc une nouvelle
+    classe n'est jamais oubliée.
+  - La recette `pr` reste un seul job « iOS tests (pr) ».
+  - Chaque job garde la reprise unique bornée et son artefact
+    `ios-test-results-<shard>`.
+  - Si un shard dépasse 45 min, on rééquilibre `STANDALONE_SHARD_*` dans
+    `scripts/ios-test.sh` à partir des durées mesurées. On ne relève pas la limite.
 - Après le démarrage du simulateur, l'étape « Choose the recipe » écrit la recette dans
   le résumé, puis « iOS recipe » exécute `scripts/ios-test.sh "$IOS_RECIPE"`.
 - Le résumé `xcresult-summary.py` liste le bundle par son nom (`pr.xcresult` ou
