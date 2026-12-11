@@ -6,8 +6,11 @@ import { StatusChip } from '../../ui/StatusChip'
 import { LAB_TIME_ZONE } from '../catalog/assetPresentation'
 import { StaleNotice } from '../catalog/StaleNotice'
 import '../pageTools/data-table.css'
-import { useRecordsLayout, type RecordsLayout } from '../pageTools/useRecordsLayout'
+import type { RecordsLayout } from '../pageTools/useRecordsLayout'
+import { useActivityLayout } from './useActivityLayout'
+import { useRecompose } from '../display/useRecompose'
 import { CellName } from '../labels/Labels'
+import { abbreviate } from '../labels/labelIndex'
 import { useLabelIndex } from '../labels/useLabelIndex'
 import { TransactionAlert } from './TransactionAlert'
 import type { TransactionFailure } from './transactionFailure'
@@ -42,7 +45,7 @@ export function TransactionList({ view, page, selectedId, filters, filtered, loa
   const { m } = i18n
   const t = m.reservations
   const titleId = useId()
-  const layout = useRecordsLayout()
+  const layout = useActivityLayout()
   const times = transactionTimes(i18n)
   const items = page?.items ?? []
   const read = times.readAt(readAt)
@@ -50,9 +53,10 @@ export function TransactionList({ view, page, selectedId, filters, filtered, loa
   const ordered = refreshing ? items : shownOrder(view, items)
   const reordered = ordered.some((record, index) => record !== items[index])
   const shown = ordered
+  const card = useRecompose<HTMLElement>()
 
   return (
-    <section className="ag-panel ag-list" aria-labelledby={titleId} aria-busy={loading || refreshing || undefined}>
+    <section ref={card} className="ag-card ag-act-card ag-list" aria-labelledby={titleId} aria-busy={loading || refreshing || undefined}>
       <div className="ag-list__head">
         {/* Focus target when a successful refresh removes the stale notice that had focus. */}
         <h2 className="ag-list__title" id={titleId} tabIndex={-1}>
@@ -81,7 +85,7 @@ export function TransactionList({ view, page, selectedId, filters, filtered, loa
           {filtered && (
             <div>
               <Button variant="secondary" size="sm" onClick={onClearFilters}>
-                {m.pageTools.clearFilters}
+                {t.filterClear}
               </Button>
             </div>
           )}
@@ -126,23 +130,26 @@ interface TableProps {
   readonly onSelect: TransactionListProps['onSelect']
 }
 
-type ColumnKey = 'status' | 'asset' | 'person' | 'period' | 'checkout' | 'due' | 'operation' | 'cell' | 'created'
+type ColumnKey = 'status' | 'asset' | 'person' | 'period' | 'checkout' | 'due' | 'operation' | 'cell' | 'created' | 'open'
 
-/** Design §8.2: the columns per tab, full from 1440 px, reduced from 1280 px; below, card rows carry the reduced set. */
+/**
+ * V3Tableaux (#266, approved 9 Dec. 2026): every column per tab from 1024 px, where the dossier stacks under the list
+ * below 1280 px; below 1024 px, card rows carry the reduced set. The last column holds the row's « Ouvrir ».
+ */
 const COLUMNS: Record<TransactionView, Record<Exclude<RecordsLayout, 'cards'>, readonly ColumnKey[]>> = {
-  reservations: { wide: ['status', 'asset', 'person', 'period'], table: ['status', 'asset', 'period'] },
-  loans: { wide: ['status', 'asset', 'person', 'checkout', 'due'], table: ['status', 'asset', 'due'] },
-  operations: { wide: ['status', 'operation', 'person', 'cell', 'created'], table: ['status', 'operation', 'created'] },
+  reservations: { wide: ['status', 'asset', 'person', 'period', 'open'], table: ['status', 'asset', 'period', 'open'] },
+  loans: { wide: ['status', 'asset', 'person', 'checkout', 'due', 'open'], table: ['status', 'asset', 'due', 'open'] },
+  operations: { wide: ['status', 'operation', 'asset', 'person', 'cell', 'created', 'open'], table: ['status', 'operation', 'created', 'open'] },
 }
 
 function columnLabel(key: ColumnKey, i18n: I18n): string {
   const t = i18n.m.reservations
-  return { status: t.colStatus, asset: t.colAsset, person: t.colHolder, period: t.colPeriod, checkout: t.colCheckout, due: t.colDue, operation: t.colOperation, cell: t.colCell, created: t.colCreated }[key]
+  return { status: t.colStatus, asset: t.colAsset, person: t.colHolder, period: t.colPeriod, checkout: t.colCheckout, due: t.colDue, operation: t.colOperation, cell: t.colCell, created: t.colCreated, open: t.colOpen }[key]
 }
 
 /**
- * Réservations, Prêts and Opérations as one table each (Design §8.2), fixed layout and no column sort: the server
- * orders the rows. The equipment or operation cell holds the row's link; the rest of the row follows it on click.
+ * Réservations, Prêts and Opérations as one glass table each (V3PretsTableau), fixed layout and no column sort: the
+ * server orders the rows. « Ouvrir » holds the row's link; the rest of the row follows it on click.
  */
 function Table({ view, layout, records, selectedId, page, filters, times, i18n, onSelect }: TableProps) {
   const t = i18n.m.reservations
@@ -152,14 +159,14 @@ function Table({ view, layout, records, selectedId, page, filters, times, i18n, 
   const caption = { reservations: t.tabReservations, loans: t.tabLoans, operations: t.tabOperations }[view]
 
   return (
-    <div className="ag-list__items ag-tbl-wrap">
+    <div className="ag-list__items ag-tbl-wrap ag-arrive">
       <table className="ag-tbl">
         <caption className="ag-sr-only">{caption}</caption>
         <thead>
           <tr>
             {columns.map((key) => (
               <th key={key} scope="col" className={`ag-tbl__col--${key}`}>
-                {label(key)}
+                {key === 'open' ? <span className="ag-sr-only">{label(key)}</span> : label(key)}
               </th>
             ))}
           </tr>
@@ -187,7 +194,9 @@ function Table({ view, layout, records, selectedId, page, filters, times, i18n, 
                 }}
               >
                 {columns.map((key) => (
-                  <td key={key}>{cells[key]}</td>
+                  <td key={key} className={`ag-tbl__cell--${key}`}>
+                    {cells[key]}
+                  </td>
                 ))}
               </tr>
             )
@@ -198,10 +207,10 @@ function Table({ view, layout, records, selectedId, page, filters, times, i18n, 
   )
 }
 
-/** Below 1280 px (Design §8.3): one card row per record, the reduced column set as chips, name and one facts line. */
+/** Below 1024 px (#266): one card row per record, the reduced column set as chips, name and one facts line. */
 function Cards({ records, selectedId, page, filters, times, i18n, onSelect }: Omit<TableProps, 'layout' | 'view'>) {
   return (
-    <ul className="ag-list__items">
+    <ul className="ag-list__items ag-arrive">
       {records.map((record) => {
         const selected = record.item.id === selectedId
         const href = transactionHref({ view: record.kind, page, selectedId: record.item.id, filters })
@@ -289,11 +298,19 @@ function factsOf(record: TransactionRecord, times: TransactionTimes, i18n: I18n)
 function cellsOf(record: TransactionRecord, { layout, href, selected, times, i18n, onSelect, cell }: CellContext): Partial<Record<ColumnKey, ReactNode>> {
   const t = i18n.m.reservations
   const asset = record.item.asset
-  const link = (
-    <Link className="ag-tbl__link" to={href} aria-current={selected ? 'true' : undefined} onClick={(event) => onSelect(record, event)}>
-      <span className="ag-tbl__code">{asset.assetCode}</span>
-      <span className="ag-tbl__sub">{asset.model.name}</span>
+  const subject = record.kind === 'operations' ? `${operationTypeLabel(record.item.type, i18n)} · ${asset.assetCode}` : `${asset.model.name} · ${asset.assetCode}`
+  // The row's one link: « Ouvrir » on screen, completed by what it opens for assistive technologies (WCAG 2.4.4).
+  const open = (
+    <Link className="ag-tbl__link ag-act-open" to={href} aria-current={selected ? 'true' : undefined} onClick={(event) => onSelect(record, event)}>
+      {t.openRow}
+      <span className="ag-sr-only"> {subject}</span>
     </Link>
+  )
+  const assetCell = (
+    <span className="ag-act-asset">
+      <span className="ag-act-asset__name">{asset.model.name}</span>
+      <span className="ag-act-asset__code">{asset.assetCode}</span>
+    </span>
   )
   const person = record.kind === 'loans' ? record.item.holder : record.item.user
   const personText = person === null ? t.holderUnnamed : person.displayName
@@ -303,8 +320,9 @@ function cellsOf(record: TransactionRecord, { layout, href, selected, times, i18
       const { item } = record
       return {
         status,
-        asset: link,
+        asset: assetCell,
         person: personText,
+        open,
         period:
           layout === 'wide' ? (
             t.fromTo({ from: times.short(item.reservedFrom), to: times.clock(item.reservedUntil) })
@@ -318,20 +336,21 @@ function cellsOf(record: TransactionRecord, { layout, href, selected, times, i18
     }
     case 'loans': {
       const { item } = record
-      return { status, asset: link, person: personText, checkout: times.short(item.checkedOutAt), due: dueText(item, times, i18n) }
+      return { status, asset: assetCell, person: personText, checkout: times.short(item.checkedOutAt), due: dueText(item, times, i18n), open }
     }
     case 'operations': {
       const { item } = record
       return {
         status,
-        // Design §8.2: type and equipment on one line, the link of the row.
+        // V3Tableaux: the operation type over its short identifier; the equipment has its own column.
         operation: (
-          <Link className="ag-tbl__link ag-tbl__link--line" to={href} aria-current={selected ? 'true' : undefined} onClick={(event) => onSelect(record, event)}>
-            <span>{operationTypeLabel(item.type, i18n)}</span>
-            {' · '}
-            <span className="ag-tbl__code">{asset.assetCode}</span>
-          </Link>
+          <span className="ag-act-asset">
+            <span className="ag-act-asset__name">{operationTypeLabel(item.type, i18n)}</span>
+            <span className="ag-act-asset__code">{abbreviate(item.id)}</span>
+          </span>
         ),
+        asset: assetCell,
+        open,
         person: personText,
         cell: cell(item.compartmentId),
         created: times.short(item.createdAt),
@@ -362,9 +381,9 @@ function LoadingRows() {
     <div className="ag-list__items" aria-hidden="true">
       {[0, 1, 2].map((row) => (
         <div className="ag-skel" key={row}>
-          <span className="ag-skel__bar ag-skel__bar--chip" />
-          <span className="ag-skel__bar ag-skel__bar--name" />
-          <span className="ag-skel__bar ag-skel__bar--facts" />
+          <span className="ag-sk ag-act-sk ag-act-sk--chip" />
+          <span className="ag-sk ag-act-sk ag-act-sk--name" />
+          <span className="ag-sk ag-act-sk ag-act-sk--facts" />
         </div>
       ))}
     </div>

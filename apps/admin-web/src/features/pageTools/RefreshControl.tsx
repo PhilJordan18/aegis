@@ -59,7 +59,11 @@ export function RefreshControl({ onRefresh, readAt, stale = false, busy = false,
   const notRefreshed = (failed || stale) && readAt !== null
   return (
     <div className="ag-refresh">
-      {readAt !== null && <span className="ag-refresh__time ag-tnum">{t.readAt({ time: times.readAt(readAt) })}</span>}
+      {readAt !== null && (
+        <span className={notRefreshed ? 'ag-read ag-read--stale ag-refresh__time ag-tnum' : 'ag-read ag-refresh__time ag-tnum'}>
+          {t.readAt({ time: times.readAt(readAt) })}
+        </span>
+      )}
       {notRefreshed && (
         <StatusChip role="unknown" icon="status-clock">
           {t.notRefreshed}

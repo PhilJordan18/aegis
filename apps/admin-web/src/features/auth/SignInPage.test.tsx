@@ -26,7 +26,7 @@ function gatewayReturning(result: GatewayResult<LoginResponse> | Promise<Gateway
 
 const emailField = () => screen.getByLabelText(t.emailLabel) as HTMLInputElement
 const passwordField = () => screen.getByLabelText(t.passwordLabel, { selector: 'input' }) as HTMLInputElement
-const submitButton = () => screen.getByRole('button', { name: new RegExp(`^(${t.submit}|${t.submitting})$`) })
+const submitButton = () => screen.getByRole('button', { name: t.submit })
 
 async function fillAndSubmit(user = userEvent.setup(), email = 'admin@aegis.test', password = 'mot-de-passe-test') {
   await user.type(emailField(), email)
@@ -122,15 +122,15 @@ describe('SignInPage — structure of the v3 entry', () => {
     expect(card.compareDocumentPosition(intro) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('announces a global error in a live region below the submit button, never above the fields', async () => {
+  it('announces a global error in a live region above the fields, inside the form (V3 board)', async () => {
     const { gateway } = gatewayReturning(httpProblem(401, problemBody(401, 'AUTH_INVALID_CREDENTIALS')))
     renderWithProviders(<SignInPage afterSignInPath="/" />, { gateway })
     await fillAndSubmit()
     const alert = await screen.findByRole('alert')
     const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(follows(emailField(), alert)).toBe(true)
-    expect(follows(passwordField(), alert)).toBe(true)
-    expect(follows(submitButton(), alert)).toBe(true)
+    expect(follows(alert, emailField())).toBe(true)
+    expect(follows(alert, passwordField())).toBe(true)
+    expect(follows(alert, submitButton())).toBe(true)
     expect(alert.closest('.ag-signin__alert')).not.toBeNull()
     expect(alert.closest('form')).not.toBeNull()
   })
@@ -154,7 +154,9 @@ describe('SignInPage — submission', () => {
     const user = await fillAndSubmit()
 
     const button = submitButton()
-    expect(button.textContent).toBe(t.submitting)
+    // The busy button keeps its label; the spinner and the polite status carry the wait.
+    expect(button.textContent).toBe(t.submit)
+    expect(button.getAttribute('aria-busy')).toBe('true')
     expect(button.getAttribute('aria-disabled')).toBe('true')
     expect(button.hasAttribute('disabled')).toBe(false)
     expect(emailField().readOnly).toBe(true)
@@ -247,7 +249,7 @@ describe('SignInPage — submission', () => {
     fireEvent.change(emailField(), { target: { value: 'admin@aegis.test' } })
     fireEvent.change(passwordField(), { target: { value: 'x' } })
     await act(async () => fireEvent.click(submitButton()))
-    expect(submitButton().textContent).toBe(t.submitting)
+    expect(submitButton().getAttribute('aria-busy')).toBe('true')
 
     await act(async () => vi.advanceTimersByTime(SIGN_IN_TIMEOUT_MS))
     expect(screen.getByRole('alert').textContent).toContain(t.unreachableTitle)
@@ -373,13 +375,14 @@ describe('SignInPage — role and session', () => {
     }
   })
 
-  it('after an expired session: info status, email prefilled, password focused and described by the alert', async () => {
+  it('after an expired session: amber status (board « Connexion, session expirée »), email prefilled, password focused and described by the alert', async () => {
     const session = createSessionStore()
     session.end('sessionExpired', 'admin@aegis.demo')
     renderWithProviders(<SignInPage afterSignInPath="/" />, { session })
 
     const status = screen.getByText(t.sessionExpiredTitle).closest('[role]')
     expect(status?.getAttribute('role')).toBe('status')
+    expect(status?.classList.contains('ag-alert--warning')).toBe(true)
     expect(status?.textContent).toContain(t.sessionExpiredBody)
     expect(emailField().value).toBe('admin@aegis.demo')
     expect(document.activeElement).toBe(passwordField())

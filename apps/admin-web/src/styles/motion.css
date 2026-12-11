@@ -1,0 +1,77 @@
+/*
+ * Manager V3 motion (#266, board « Boutons et mouvement »). Every family has a switch in the Display panel:
+ *   data-motion="full|reduced"        Animations: reduced keeps plain fades, no movement, no drift
+ *   data-ambient="moving|still"       Ambient background drift (about one minute per cycle)
+ *   data-scroll-motion="on|off"       Recomposition of cards entering the viewport
+ *   data-transitions="on|off"         Page change
+ *   data-page-hidden                  Hidden tab: the drift pauses
+ * prefers-reduced-motion wins over all of them: base.css turns every animation and transition off.
+ * Motion follows a real state change only; nothing here moves data.
+ */
+
+/* ---------- ambient: a halo behind the head and three glows drifting behind the glass ---------- */
+.ag-ambient { position: absolute; inset: 0; z-index: 0; overflow: clip; pointer-events: none; }
+.ag-ambient::before {
+  content: ''; position: absolute; left: -6%; top: -140px; width: 58%; height: 480px; border-radius: 50%;
+  background: radial-gradient(closest-side, var(--ag-head-halo), transparent);
+}
+.ag-ambient::after {
+  content: ''; position: absolute; inset: -8%;
+  background:
+    radial-gradient(640px 460px at 76% 30%, var(--ag-amb-a), transparent 70%),
+    radial-gradient(760px 520px at 14% 82%, var(--ag-amb-b), transparent 70%),
+    radial-gradient(520px 380px at 92% 88%, var(--ag-amb-c), transparent 70%);
+  will-change: transform;
+  animation: ag-drift var(--ag-motion-ambient) ease-in-out infinite alternate;
+}
+@keyframes ag-drift {
+  0% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(-4%, 3%, 0); }
+  100% { transform: translate3d(3%, -2%, 0); }
+}
+:root[data-ambient='still'] .ag-ambient::after,
+:root[data-motion='reduced'] .ag-ambient::after { animation: none; }
+:root[data-page-hidden] .ag-ambient::after { animation-play-state: paused; }
+
+/* ---------- arrival: blocks fill in order, 60 ms apart, each 280 ms, rising 12 px from blur to sharp ---------- */
+.ag-arrive { animation: ag-arrive var(--ag-motion-arrive) var(--ag-ease-out) both; animation-delay: calc(var(--ag-i, 0) * var(--ag-motion-arrive-gap)); }
+@keyframes ag-arrive { from { opacity: 0; transform: translateY(12px); filter: blur(6px); } }
+@keyframes ag-fade { from { opacity: 0; } }
+:root[data-motion='reduced'] .ag-arrive { animation-name: ag-fade; }
+
+/* ---------- page change: outgoing content fades, incoming recomposes ---------- */
+.ag-page-enter { animation: ag-page-in var(--ag-motion-page) var(--ag-ease-out) both; }
+@keyframes ag-page-in { from { opacity: 0; transform: translateY(8px); } }
+:root[data-motion='reduced'] .ag-page-enter { animation-name: ag-fade; }
+:root[data-transitions='off'] .ag-page-enter { animation: none; }
+
+/* ---------- scroll recomposition: 16 px, .97 → 1, fade; replayed on re-entry ---------- */
+/* Armed by JS only (useRecompose): without it, or with any switch off, the card is simply there. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-scroll-motion='on']:not([data-motion='reduced']) .ag-recompose[data-armed] {
+    transition: opacity var(--ag-motion-arrive) var(--ag-ease-out), transform var(--ag-motion-arrive) var(--ag-ease-out);
+  }
+  :root[data-scroll-motion='on']:not([data-motion='reduced']) .ag-recompose[data-armed]:not([data-in]) {
+    opacity: 0; transform: translateY(16px) scale(0.97);
+  }
+}
+
+/* ---------- one-time signals ---------- */
+/* New lead (an anomaly that arrived while the page is open): slides in with one glow, then stays still. */
+.ag-signal-new { animation: ag-new var(--ag-motion-new) var(--ag-ease-out) 1 both; }
+@keyframes ag-new {
+  from { opacity: 0; transform: translateY(-10px); box-shadow: 0 0 0 0 var(--ag-glow, rgba(255, 122, 112, 0.0)); }
+  60% { box-shadow: 0 0 0 6px var(--ag-glow, rgba(255, 122, 112, 0.35)); }
+  to { box-shadow: var(--ag-glass-shadow); }
+}
+:root[data-motion='reduced'] .ag-signal-new { animation-name: ag-fade; }
+
+/* A row the server confirmed as handled folds away (Reconnaître): 320 ms. */
+/* max-height cannot animate from none: start from a ceiling above any queue row (override with --ag-fold-from). */
+.ag-fold { max-height: var(--ag-fold-from, 16rem); animation: ag-fold var(--ag-motion-ack) var(--ag-ease-out) both; overflow: hidden; }
+@keyframes ag-fold { to { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; } }
+
+/* Locker cell state change: cross-fade 200 ms. */
+.ag-crossfade { animation: ag-fade var(--ag-motion-base) var(--ag-ease-out) both; }
+
+/* Reduced: a busy sheen becomes a fixed line, a skeleton stays still. */

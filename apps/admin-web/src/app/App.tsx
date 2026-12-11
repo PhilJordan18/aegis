@@ -21,6 +21,9 @@ const PreviewStrip: ComponentType | null = __AEGIS_PREVIEW__ ? lazy(() => import
 // Q7 (handoff §14): the static equipment preview in design-review builds, the protected Équipements page otherwise.
 const AFTER_SIGN_IN_PATH = pathOf(__AEGIS_PREVIEW__ ? 'equipmentPreview' : 'equipment')
 
+// The pages that render ManagerShell. They share one ambient layer, mounted here so it survives a page change.
+const SHELL_ROUTES: ReadonlySet<RouteId> = new Set<RouteId>(['overview', 'equipment', 'reservationsLoans', 'lockers', 'anomalies', 'audit', 'equipmentPreview'])
+
 export function App() {
   const { pathname } = useLocation()
   const routeId = matchRoute(pathname, __AEGIS_PREVIEW__)
@@ -39,6 +42,9 @@ export function App() {
           <PreviewStrip />
         </Suspense>
       )}
+      {/* Each page mounts its own shell, so an ambient inside it was rebuilt and re-rasterized on every page
+          change, 100 ms and more on a CPU rasterizer (#268 QA). Mounted once here, its layer is painted once. */}
+      {SHELL_ROUTES.has(routeId) && <div className="ag-ambient ag-ambient--app" aria-hidden="true" />}
       <Page routeId={routeId} />
     </>
   )

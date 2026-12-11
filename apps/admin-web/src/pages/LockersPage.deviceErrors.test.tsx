@@ -78,8 +78,12 @@ describe('Casiers — reported device errors (#29, 09 §8.6)', () => {
   it('opens the locker dossier with its two actions, then its state block (§3.6)', async () => {
     renderLocker(lockerStatus())
     const actions = await screen.findByRole('group', { name: 'Actions sur le casier' })
-    expect([...actions.querySelectorAll('a, button')].map((control) => control.textContent)).toEqual(['Modifier l’horaire', 'Voir les opérations de ce casier'])
-    expect(plain(document.querySelector('.ag-callout')?.textContent ?? '')).toContain("Cette lecture n'autorise aucune ouverture.")
+    expect(actions.querySelectorAll('a, button')).toHaveLength(2)
+    expect(within(actions).getByRole('button', { name: 'Modifier l’horaire' })).toBeDefined()
+    // The link shows the board's short word, which its full name contains (WCAG 2.5.3).
+    const operations = within(actions).getByRole('link', { name: 'Voir les opérations de ce casier' })
+    expect(operations.querySelector('[aria-hidden="true"]')?.textContent).toBe('Opérations')
+    expect(plain(document.querySelector('.ag-lk-pagefoot')?.textContent ?? '')).toContain("Cette lecture n'autorise aucune ouverture.")
   })
 
   it('never changes the connection state, a compartment state or an action because of an error', async () => {
@@ -87,12 +91,13 @@ describe('Casiers — reported device errors (#29, 09 §8.6)', () => {
     await errorsSection(/^1 erreur signalée/)
     const panel = screen.getByRole('region', { name: /Casier de démonstration du laboratoire · AEGIS-DEMO-01/ })
     expect(plain(panel.textContent)).toContain('En ligne')
-    const rows = within(within(panel).getByRole('table')).getAllByRole('row').slice(1)
-    // A1 is still « Verrouillée » and healthy, exactly as the server sent it.
-    expect(within(rows[0] as HTMLElement).getAllByRole('cell').map((cell) => plain(cell.textContent)).slice(0, 5)).toEqual([
-      'ActivéeOui', 'LiaisonConnectée', 'Lecteur RFIDEn bon état', 'PorteFermée', 'SerrureVerrouillée',
-    ])
-    expect(within(screen.getByRole('main')).getAllByRole('button').map((button) => button.textContent)).toEqual(['Aide', 'Actualiser', 'Modifier l’horaire'])
+    const items = within(within(panel).getByRole('list', { name: 'Cellules du casier AEGIS-DEMO-01' })).getAllByRole('listitem')
+    // A1 is still « Verrouillée » and healthy, exactly as the server sent it, with no chip.
+    const lines = [...(items[0]?.querySelectorAll('p') ?? [])].map((line) => plain(line.textContent))
+    expect([lines[0], lines[1], lines[2], lines[4]]).toEqual(['A1Liaison Connectée', 'Porte fermée', 'Verrouillée', 'cellule activée'])
+    expect(lines[3]).toMatch(/lecteur RFID en service$/)
+    expect(items[0]?.querySelectorAll('.ag-chip')).toHaveLength(0)
+    expect(within(screen.getByRole('main')).getAllByRole('button').map((button) => button.textContent)).toEqual(['Actualiser', 'Modifier l’horaire'])
     expect(Object.keys(gateway)).toEqual(['getStatus'])
   })
 

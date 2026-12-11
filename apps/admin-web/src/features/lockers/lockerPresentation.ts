@@ -199,3 +199,28 @@ export function windowView(operating: OperatingWindow, i18n: I18n): WindowView {
     nextOpensAt,
   }
 }
+
+/** The compartment's door, lock and reader as one phrase each (« Porte fermée »), as the V3 locker card writes them. */
+export function doorLine(value: CompartmentStatus['doorState'], { m }: I18n): string {
+  return value === UNRECOGNIZED ? m.lockers.doorUnrecognized : m.lockers.doorLine[value]
+}
+
+export function lockLine(value: CompartmentStatus['lockState'], { m }: I18n): string {
+  return value === UNRECOGNIZED ? m.lockers.lockUnrecognized : m.lockers.lockLine[value]
+}
+
+export function readerLine(value: CompartmentStatus['rfidReaderStatus'], { m }: I18n): string {
+  return value === UNRECOGNIZED ? m.lockers.readerUnrecognized : m.lockers.readerLine[value]
+}
+
+/**
+ * The signal headline of a locker card: the server's last-signal instant as a time and a date. Never a duration: an
+ * elapsed time would be computed against a clock (contract §9.7 point 2).
+ */
+export type SignalHeadline = { readonly kind: 'never' } | { readonly kind: 'seen'; readonly time: string; readonly date: string }
+
+export function signalHeadline(locker: LockerStatus, i18n: I18n): SignalHeadline {
+  const seen = parsedInstant(locker.lastSeenAt)
+  if (seen === null) return { kind: 'never' }
+  return { kind: 'seen', time: i18n.format.time(seen), date: i18n.format.date(seen, deviceTimeZone()) }
+}

@@ -244,7 +244,7 @@ for (const theme of ['light', 'dark'] as const) {
         await start(page)
         // Registered after the catalog fakes, so they answer first; MM-002's history is read through them.
         await routeCustody(page)
-        await page.locator('.ag-list__items a', { hasText: 'MM-002' }).click()
+        await page.locator('.ag-fleet__units a.ag-tile', { hasText: 'MM-002' }).click()
         await expect(page.getByRole('heading', { level: 2, name: /· MM-002$/ })).toBeVisible()
         const history = page.getByRole('list', { name: 'Historique des identifiants' })
         await expect(history).toContainText('E20034120123456789000001')

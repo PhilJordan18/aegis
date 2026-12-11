@@ -30,6 +30,24 @@
         root.style.colorScheme = theme;
       })();
     </script>
+    <!--
+      Applies the Display preferences (motion, ambient, scroll recomposition, page transitions) before first paint.
+      Keep in sync with src/features/display/display.ts (parity tested in display.boot.test.ts).
+    -->
+    <script id="display-boot">
+      (function () {
+        var stored = null;
+        try {
+          stored = JSON.parse(window.localStorage.getItem('aegis.manager.display') || 'null');
+        } catch (e) {}
+        var p = stored && typeof stored === 'object' ? stored : {};
+        var root = document.documentElement;
+        root.setAttribute('data-motion', p.motion === 'reduced' ? 'reduced' : 'full');
+        root.setAttribute('data-ambient', p.ambient === 'moving' ? 'moving' : 'still');
+        root.setAttribute('data-scroll-motion', p.scroll === 'off' ? 'off' : 'on');
+        root.setAttribute('data-transitions', p.transitions === 'off' ? 'off' : 'on');
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

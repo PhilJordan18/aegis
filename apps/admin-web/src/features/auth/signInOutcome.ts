@@ -32,7 +32,7 @@ export type SignInState =
 export type SignInStateKind = SignInState['kind']
 
 /** Why the user lands on the sign-in page after a session ended. */
-export type SignInArrivalReason = 'sessionExpired' | 'sessionInvalid' | 'signedOut'
+export type SignInArrivalReason = 'sessionExpired' | 'sessionInvalid' | 'signedOut' | 'passwordChanged'
 
 const MAX_RETRY_AFTER_SECONDS = 24 * 60 * 60
 

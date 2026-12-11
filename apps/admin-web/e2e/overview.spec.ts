@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
-import { expectNoAxeViolations, expectNoHorizontalScroll, PREVIEW_EMAIL, PREVIEW_PASSWORD } from './support.ts'
+import { expectNoAxeViolations, expectNoHorizontalScroll, pageHeight, PREVIEW_EMAIL, PREVIEW_PASSWORD } from './support.ts'
 
 /**
  * Lot 2 « Vue d'ensemble » (contrat-web-manager §2.6), offline on routed fakes: each tile lands on its filtered page,
@@ -202,25 +202,25 @@ const go = (page: Page, url: string) =>
     window.dispatchEvent(new PopStateEvent('popstate'))
   }, url)
 
-const band = (page: Page) => page.getByRole('list', { name: 'Synthèse' })
+const band = (page: Page) => page.getByRole('navigation', { name: 'Résumé' })
 const tiles = (page: Page) => band(page).getByRole('link')
 
 async function openOverview(page: Page) {
   await signIn(page)
   await go(page, '/vue-d-ensemble')
   await expect(tiles(page)).toHaveCount(5)
-  await expect(band(page).locator('.ag-skel__bar')).toHaveCount(0)
+  await expect(band(page).locator('.ag-sk')).toHaveCount(0)
 }
 
 test.describe('overview: lot 2 summary band', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
   const TILES: readonly [string, RegExp, RegExp][] = [
-    ['Anomalies ouvertes', /\/anomalies$/, /Anomalies/],
-    ['Prêts en retard', /\/reservations-prets\?vue=prets&statut=ACTIVE$/, /Réservations et prêts/],
-    ['Casier', /\/casiers$/, /Casiers/],
-    ['Opération en cours', /\/reservations-prets\?vue=operations$/, /Réservations et prêts/],
-    ['Réservations actives', /\/reservations-prets\?statut=ACTIVE$/, /Réservations et prêts/],
+    ['Anomalies ouvertes', /\/anomalies$/, /^Activité anomalies$/],
+    ['Prêts en retard', /\/reservations-prets\?vue=prets&statut=ACTIVE$/, /^Activité réservations et prêts$/],
+    ['Casier', /\/casiers$/, /^Parc casiers$/],
+    ['Opérations en cours', /\/reservations-prets\?vue=operations$/, /^Activité réservations et prêts$/],
+    ['Réservations actives', /\/reservations-prets\?statut=ACTIVE$/, /^Activité réservations et prêts$/],
   ]
   for (const [index, [name, address, heading]] of TILES.entries()) {
     test(`the « ${name} » tile lands on its filtered page, and Back returns to the overview`, async ({ page }) => {
@@ -242,8 +242,9 @@ test.describe('overview: lot 2 summary band', () => {
     const fake = await routeApi(page)
     await openOverview(page)
     await expect(tiles(page).first()).toContainText('1')
-    const nav = page.getByRole('navigation', { name: 'Sections' }).first()
-    await expect(nav.getByRole('link', { name: /^Anomalies/ })).toContainText('1')
+    const nav = page.getByRole('navigation', { name: 'Sections' })
+    // The Activité badge sums the open anomaly and the late loan of the fake.
+    await expect(nav.getByRole('link', { name: /^Activité/ })).toContainText('2')
 
     await page.getByRole('region', { name: 'Anomalies ouvertes' }).getByRole('button', { name: /^Reconnaître/ }).click()
     const dialog = page.getByRole('dialog', { name: 'Reconnaître cette anomalie' })
@@ -258,7 +259,8 @@ test.describe('overview: lot 2 summary band', () => {
     expect(fake.acknowledgements[0]?.key).toMatch(/^[0-9a-f-]{36}$/)
     expect(JSON.parse(fake.acknowledgements[0]?.body ?? '{}')).toEqual({ note: 'Vu sur place' })
     await expect(tiles(page).first()).toContainText('Aucune')
-    await expect(nav.getByRole('link', { name: /^Anomalies/ })).not.toContainText('1')
+    await expect(nav.getByRole('link', { name: /^Activité/ })).toContainText('1')
+    await expect(nav.getByRole('link', { name: /^Activité/ })).not.toContainText('2')
     await expect(page.getByRole('heading', { level: 2, name: 'Anomalies ouvertes' })).toBeFocused()
     // No reload: the document that signed in is still the one shown.
     expect(fake.requests.filter((request) => request.startsWith('GET /api/v1/admin/anomalies?')).length).toBeGreaterThan(1)
@@ -273,7 +275,7 @@ test.describe('overview: lot 2 summary band', () => {
     await expect(page.getByText('Aucune intervention en attente', { exact: false })).toHaveCount(0)
   })
 
-  test('tabs from the title through Aide and Actualiser to the tiles, then the modules', async ({ page }) => {
+  test('tabs from the title through Actualiser and the lead card to the tiles, then the modules', async ({ page }) => {
     await routeApi(page)
     await openOverview(page)
     await page.getByRole('heading', { level: 1 }).focus()
@@ -290,8 +292,8 @@ test.describe('overview: lot 2 summary band', () => {
         }),
       )
     }
-    expect(order.filter((stop) => stop !== 'scroll').slice(0, 7)).toEqual(['Aide', 'Actualiser', 'tile', 'tile', 'tile', 'tile', 'tile'])
-    expect(order.indexOf('tile')).toBeLessThanOrEqual(3)
+    // « Aide » now sits in the bar, before the title; the lead card's two actions come before the tiles (board V3).
+    expect(order.filter((stop) => stop !== 'scroll').slice(0, 8)).toEqual(['Actualiser', 'Reconnaître', 'Ouvrir le dossier', 'tile', 'tile', 'tile', 'tile', 'tile'])
   })
 
   for (const width of [1440, 1024, 390, 320]) {
@@ -308,11 +310,11 @@ test.describe('overview: lot 2 summary band', () => {
 test.describe('overview: compact below 560 px (contract §8.1)', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
-  const pageHeight = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight)
-  /** §8.10: fonts loaded, nothing loading, then `scrollHeight` unchanged across 250 ms. */
+  /** §8.10: fonts loaded, nothing loading, then the page height unchanged across 250 ms. The V3_390 ceilings
+   * (3600 / 4000 px) were set by Philippe on 9 December 2026 for #266, replacing 2600 / 2900. */
   async function settledHeight(page: Page) {
     await page.evaluate(() => document.fonts.ready)
-    await expect(page.locator('.ag-skel')).toHaveCount(0)
+    await expect(page.locator('.ag-sk')).toHaveCount(0)
     let previous = -1
     for (;;) {
       const height = await pageHeight(page)
@@ -328,12 +330,12 @@ test.describe('overview: compact below 560 px (contract §8.1)', () => {
     const loans = page.getByRole('region', { name: 'Prêts en retard' })
     await expect(loans.locator('.ag-ov__row')).toHaveCount(3)
     await expect(loans).toContainText('Affichage de 3 sur 6.')
-    // One read line for the band; no read time inside the tiles.
-    await expect(page.locator('.ag-band__read')).toBeVisible()
+    // One read line beside « Actualiser »; no read time inside the tiles.
+    await expect(page.locator('.ag-refresh__time')).toBeVisible()
     await expect(page.locator('.ag-tile__read').first()).toBeHidden()
   })
 
-  test('stays within 2600 px, 2900 px when stale, on the §8.6 reference set (§8.10)', async ({ page }) => {
+  test('stays within 3600 px, 4000 px when stale, on the §8.6 reference set (§8.10, V3_390 ceilings)', async ({ page }) => {
     await routeApi(page, { reference: true })
     await openOverview(page)
     const anomalies = page.getByRole('region', { name: 'Anomalies ouvertes' })
@@ -342,14 +344,14 @@ test.describe('overview: compact below 560 px (contract §8.1)', () => {
     await expect(page.locator('.ag-ov__mod--operations .ag-ov__row')).toHaveCount(1)
     // The names are resolved, as on real data: the detail line carries the equipment name.
     await expect(anomalies.locator('.ag-ov__row').first()).toContainText('Multimètre numérique')
-    // §8.6 (third QA review): the severity chip reads « Élevée » but keeps « Gravité élevée » as its accessible text, and
-    // the detection time sits right of the chips, on their line.
+    // §8.6 (third QA review): the severity chip reads « Élevée » but keeps « Gravité élevée » as its accessible text. V3
+    // puts the detection time on the detail line, inside the row.
     const first = anomalies.locator('li.ag-ov__item').first()
     await expect(first.getByRole('link')).toHaveAccessibleName(/^Gravité élevée Ouverte Équipement attendu non observé Cellule A1 · Multimètre numérique · MM-001 · Détectée 10\snov\.,\s14\sh\s01$/)
     await expect(first.locator('.ag-chiplabel__short')).toHaveText('Élevée')
-    const chipsBox = await first.locator('.ag-ov__chips').boundingBox()
+    const rowBox = await first.locator('.ag-ov__row').boundingBox()
     const whenBox = await first.locator('.ag-ov__when').boundingBox()
-    expect(Math.abs((whenBox?.y ?? 0) + (whenBox?.height ?? 0) / 2 - ((chipsBox?.y ?? 99) + (chipsBox?.height ?? 0) / 2))).toBeLessThan(3)
+    expect((whenBox?.x ?? 0) + (whenBox?.width ?? 0)).toBeLessThanOrEqual((rowBox?.x ?? 0) + (rowBox?.width ?? 0) + 0.5)
     // §8.6, §8.9: the two chips on one line and « Reconnaître » under the text; a row of at most 140 px with a one-line
     // title, 160 px with a two-line one. The set holds one long title (DEVICE_OFFLINE_DURING_OPERATION) on two lines.
     const titleLines: number[] = []
@@ -361,29 +363,30 @@ test.describe('overview: compact below 560 px (contract §8.1)', () => {
       const row = await item.locator('.ag-ov__row').boundingBox()
       const button = await item.getByRole('button').boundingBox()
       expect(button?.y ?? 0).toBeGreaterThanOrEqual((row?.y ?? 0) + (row?.height ?? 0) - 8)
-      expect((await item.boundingBox())?.height ?? 999).toBeLessThanOrEqual(lines === 1 ? 140 : 160)
+      // V3 rows are taller than the §8.6 lot-2 budget (glass padding, 26 px chips): 180 px, 200 px with a two-line title.
+      expect((await item.boundingBox())?.height ?? 999).toBeLessThanOrEqual(lines === 1 ? 180 : 200)
     }
     expect(titleLines).toEqual([1, 1, 2])
-    // §8.6: « Aide » and « Actualiser » on one line.
-    const help = await page.getByRole('button', { name: 'Aide' }).boundingBox()
+    // « Aide » is in the bar (V3); the read time and « Actualiser » stay on one line.
+    const read = await page.locator('.ag-refresh__time').boundingBox()
     const refresh = await page.getByRole('button', { name: 'Actualiser' }).boundingBox()
     const middle = (box: { y: number; height: number } | null) => (box === null ? -99 : box.y + box.height / 2)
-    expect(Math.abs(middle(help) - middle(refresh))).toBeLessThan(2)
+    expect(Math.abs(middle(read) - middle(refresh))).toBeLessThan(4)
     // §8.10 measurement conditions: Chromium, scale 1, preview banner, fr-CA, America/Toronto, light theme, reduced motion.
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
     await expect(page.getByRole('region', { name: 'Réservations actives' })).toContainText('Marie Tremblay')
     await expect(page.getByRole('region', { name: 'Réservations actives' })).toContainText('Thermomètre infrarouge')
     expect(await page.evaluate(() => window.devicePixelRatio)).toBe(1)
-    expect(await settledHeight(page)).toBeLessThanOrEqual(2600)
+    expect(await settledHeight(page)).toBeLessThanOrEqual(3600)
 
     // A refresh that fails everywhere: one stale notice under the band, a chip in each module heading.
     await page.unroute('**/api/v1/**')
     await page.route('**/api/v1/**', (route) => route.fulfill({ status: 503, contentType: 'application/problem+json', body: JSON.stringify({ type: 'https://aegis.local/problems/service_unavailable', title: 'Fictif', status: 503, code: 'SERVICE_UNAVAILABLE', detail: 'Fictif', instance: '/', traceId: TRACE_ID, timestamp: '2026-11-10T14:00:00Z' }) }))
     await page.getByRole('button', { name: 'Actualiser' }).click()
-    await expect(page.locator('.ag-band__read')).toContainText('Non actualisé')
+    await expect(page.locator('.ag-refresh')).toContainText('Non actualisé')
     await expect(page.locator('.ag-ov__stalechip').first()).toBeVisible()
     await expect(page.locator('.ag-ov__stale:visible')).toHaveCount(0)
-    expect(await settledHeight(page)).toBeLessThanOrEqual(2900)
+    expect(await settledHeight(page)).toBeLessThanOrEqual(4000)
     await expectNoHorizontalScroll(page)
   })
 
@@ -404,7 +407,7 @@ test.describe('overview: compact below 560 px (contract §8.1)', () => {
   })
 
   for (const width of [390, 320]) {
-    test(`keeps the locker code whole and its detail on one line at ${width} px`, async ({ page }) => {
+    test(`keeps the locker code whole in its tile, and the window line inside the Casiers module, at ${width} px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 })
       await routeApi(page)
       await openOverview(page)
@@ -412,34 +415,36 @@ test.describe('overview: compact below 560 px (contract §8.1)', () => {
       await expect(code).toHaveText('AEGIS-DEMO-01')
       // One line: the code never breaks inside.
       expect((await code.boundingBox())?.height ?? 99).toBeLessThan(24)
-      const detail = band(page).locator('.ag-tile__detail').filter({ hasText: 'fermeture' })
-      await expect(detail).toContainText('fermeture 17 h 00')
-      const fits = await detail.evaluate((node) => node.scrollWidth <= node.clientWidth + 1 && node.getClientRects().length === 1)
+      // V3: the tile names the locker only; the window line lives in the Casiers module.
+      const line = page.locator('.ag-ov__lkstatus .ag-ov__sub').filter({ hasText: 'fermeture' })
+      await expect(line).toContainText('17 h 00')
+      const fits = await line.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)
       expect(fits).toBe(true)
-      expect((await detail.boundingBox())?.height ?? 99).toBeLessThan(24)
+      await expectNoHorizontalScroll(page)
     })
   }
 
   for (const width of [320, 360]) {
-    test(`keeps a window closing on another day inside its tile at ${width} px`, async ({ page }) => {
+    test(`keeps a window closing on another day inside the Casiers module at ${width} px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 720 })
       await routeApi(page)
-      // Thursday 12 November, 17 h 00 in the laboratory zone: the detail names the day (QA #245, third review).
+      // Thursday 12 November, 17 h 00 in the laboratory zone: the line names the day (QA #245, third review).
       const later = { ...STATUS, currentWindow: { ...STATUS.currentWindow, closesAt: '2026-11-12T22:00:00Z' } }
       await page.route(`**/api/v1/lockers/${LOCKER_ID}/status`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(later) }))
       await openOverview(page)
-      const detail = band(page).locator('.ag-tile__detail').filter({ hasText: 'fermeture' })
-      await expect(detail).toContainText('17 h 00')
-      const box = await detail.evaluate((node) => {
-        const tile = node.closest('.ag-tile')!.getBoundingClientRect()
+      const line = page.locator('.ag-ov__lkstatus .ag-ov__sub').filter({ hasText: 'fermeture' })
+      await expect(line).toContainText('12 nov.')
+      await expect(line).toContainText('17 h 00')
+      const box = await line.evaluate((node) => {
+        const card = node.closest('.ag-ov__mod')!.getBoundingClientRect()
         const range = document.createRange()
         range.selectNodeContents(node)
         const text = range.getBoundingClientRect()
-        return { overflow: node.scrollWidth - node.clientWidth, textRight: text.right, boxRight: node.getBoundingClientRect().right, tileRight: tile.right }
+        return { overflow: node.scrollWidth - node.clientWidth, textRight: text.right, boxRight: node.getBoundingClientRect().right, cardRight: card.right }
       })
       expect(box.overflow).toBeLessThanOrEqual(1)
       expect(box.textRight).toBeLessThanOrEqual(box.boxRight + 0.5)
-      expect(box.textRight).toBeLessThanOrEqual(box.tileRight + 0.5)
+      expect(box.textRight).toBeLessThanOrEqual(box.cardRight + 0.5)
       await expectNoHorizontalScroll(page)
     })
   }

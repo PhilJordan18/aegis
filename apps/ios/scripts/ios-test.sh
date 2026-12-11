@@ -23,6 +23,8 @@
 #   IOS_DERIVED_DATA         derived data under apps/ios/build (default: build/DerivedData)
 #   IOS_RESULTS_DIR          result bundles and <recipe>-summary.json
 #                            (default: build/results)
+#   IOS_SHARD                standalone only: 1, 2 or 3 runs one third of it
+#                            (default: empty, the whole recipe); see STANDALONE_SHARD_*
 #   GITHUB_STEP_SUMMARY      set by GitHub Actions: a Markdown summary is appended
 #   AEGIS_LIVE_API_BASE_URL         live only, e.g. http://localhost:8080/api/v1
 #   AEGIS_LIVE_TECHNICIAN_PASSWORD  live only, demo technician password
@@ -78,6 +80,23 @@ PR_UI_TESTS=(
     "AegisMobileUITests/CheckoutUITests/testANoLongerReturnableLoanIsReadAgain"
 )
 
+# CI capacity split of standalone (#67): three hosted jobs instead of one that
+# exceeded 75 min. Whole UI test classes, balanced on the class durations
+# measured on #271 (11 December 2026): about 1260 s each. Shard 3 runs every
+# standalone test the first two do not name, so a new class is never dropped.
+# On #274, Xcode 26.3 still ran the Swift Testing unit target in shard 3 despite
+# -skip-testing:AegisMobileTests (about 7 s): duplicated, never missing.
+STANDALONE_SHARD_1=(
+    "AegisMobileTests"
+    "AegisMobileUITests/CheckoutUITests"
+    "AegisMobileUITests/PasswordChangeUITests"
+    "AegisMobileUITests/HealthScreenUITests"
+)
+STANDALONE_SHARD_2=(
+    "AegisMobileUITests/ReservationUITests"
+    "AegisMobileUITests/SignInUITests"
+)
+
 usage() {
     echo "usage: $0 standalone|pr|extended|live|evidence" >&2
     exit 64
@@ -119,7 +138,17 @@ check_results() {
 
 standalone() {
     local bundle="$RESULTS_DIR/standalone.xcresult" status=0
-    run_tests "$bundle" "${LIVE_TESTS[@]/#/-skip-testing:}" "${JOURNEY_TESTS[@]/#/-skip-testing:}" \
+    local shard
+    shard=()
+    case "${IOS_SHARD:-}" in
+        "") ;;
+        1) shard=("${STANDALONE_SHARD_1[@]/#/-only-testing:}") ;;
+        2) shard=("${STANDALONE_SHARD_2[@]/#/-only-testing:}") ;;
+        3) shard=("${STANDALONE_SHARD_1[@]/#/-skip-testing:}" "${STANDALONE_SHARD_2[@]/#/-skip-testing:}") ;;
+        *) echo "error: IOS_SHARD must be empty, 1, 2 or 3" >&2; exit 64 ;;
+    esac
+    # The macOS /bin/bash 3.2 treats an empty array as unbound under set -u.
+    run_tests "$bundle" ${shard[@]+"${shard[@]}"} "${LIVE_TESTS[@]/#/-skip-testing:}" "${JOURNEY_TESTS[@]/#/-skip-testing:}" \
         "${EVIDENCE_TESTS[@]/#/-skip-testing:}" || status=$?
     check_results "$bundle" standalone
     python3 scripts/check-strings.py "$DERIVED_DATA"

@@ -1,125 +1,179 @@
 /*
- * Manager shell, v3 identity: an opaque sidebar flush with the left edge (≥ 1024 px), a flat top
- * bar and a modal drawer below. Same information architecture and behaviour as before; no glass,
- * no atmosphere, no lit signature cell. The current section is marked by an accent bar.
+ * Manager shell, V3 glass identity (#266, boards « D · V3 Manager »). One bar: the logo (to Today), three entries
+ * centred, then the page help and the avatar. The ambient layer sits behind everything and never carries meaning.
  */
-#root:has(> .ag-shell), #root:has(> * + .ag-shell) { height: 100vh; }
+/*
+ * The frame holds the viewport: the bar stays in view and the main column is the scroll container, so a long page
+ * never scrolls the document past the frame (issue #249). The content keeps a minimum height, so in a short window
+ * the main column scrolls instead of crushing the page's own lists. Every scroll or clip container is positioned, so
+ * a visually hidden element (`position: absolute`) stays inside it instead of lengthening the document.
+ */
+#root:has(> .ag-shell), #root:has(> * + .ag-shell) { height: 100vh; height: 100dvh; }
 .ag-shell {
-  position: relative; flex: 1 1 auto; min-height: 640px;
-  display: grid; grid-template-columns: var(--ag-sidebar-w) minmax(0, 1fr);
+  position: relative; isolation: isolate; flex: 1 1 auto; min-height: 0; overflow: hidden;
+  display: grid; grid-template-rows: auto minmax(0, 1fr);
+  color: var(--ag-text);
 }
-.ag-shell__main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.ag-shell__content { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 28px clamp(20px, 3vw, 44px) 24px; }
+/* The canvas and the ambient glows live in one layer mounted by App for every shell page, behind the shell:
+   the shell is transparent so the glass still blurs the glows. */
+.ag-ambient--app { position: fixed; z-index: -1; background: var(--ag-v3-canvas); }
+.ag-shell__main { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
+.ag-shell__content { flex: 1 0 auto; min-width: 0; min-height: 800px; display: flex; flex-direction: column; gap: 24px; padding: 8px 40px 40px; }
 
 .ag-skip {
   position: absolute; left: 16px; top: 8px; z-index: 80;
-  padding: 10px 14px; border-radius: 10px; background: var(--ag-surface); color: var(--ag-accent-text);
+  padding: 10px 14px; border-radius: 999px; background: var(--ag-surface); color: var(--ag-accent-text);
   border: 1px solid var(--ag-control-border); font-weight: 600; text-decoration: none; box-shadow: var(--ag-shadow-float);
 }
 /* Hidden until focused, by clipping rather than by an offset a taller banner above the shell could undo. */
 .ag-skip:not(:focus) { width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); border: 0; box-shadow: none; white-space: nowrap; }
 
-.ag-side {
-  position: relative; display: flex; flex-direction: column; min-height: 0; overflow-y: auto;
-  background: var(--ag-surface); border-right: 1px solid var(--ag-border); padding: 22px 14px 14px;
+/* Bar: brand | entries | help + avatar. The outer columns share the rest, so the entries stay centred. */
+.ag-bar {
+  position: relative; z-index: 20;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px;
+  padding: 24px 40px 16px;
 }
-.ag-side__brand { padding: 2px 10px 22px; }
-.ag-nav { display: grid; gap: 4px; }
-.ag-nav__item {
-  position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px;
-  border-radius: var(--ag-r-control); font-size: 0.9375rem; font-weight: 500; color: var(--ag-text); text-decoration: none;
-}
-.ag-nav__item .ag-icon { color: var(--ag-text-2); }
-a.ag-nav__item:hover { background: var(--ag-surface-selected); }
-.ag-nav__item[aria-current='page'] { background: var(--ag-surface-selected); color: var(--ag-accent-text); font-weight: 600; }
-.ag-nav__item[aria-current='page'] .ag-icon { color: var(--ag-accent-text); }
-.ag-nav__item[aria-current='page']::before {
-  content: ''; position: absolute; left: -6px; top: 14px; width: 3px; height: 16px; border-radius: 2px; background: var(--ag-accent-text);
-}
-.ag-nav__item--soon { color: var(--ag-text-3); cursor: default; }
-.ag-nav__item--soon .ag-icon { color: var(--ag-text-3); }
-.ag-soon { margin-left: auto; margin-right: 2px; width: 12px; height: 12px; flex: none; border-radius: 3.5px; border: 1.5px dashed var(--ag-text-3); }
-.ag-nav__legend { display: flex; align-items: center; gap: 8px; margin: 10px 14px 0; font-size: var(--ag-type-small-size); color: var(--ag-text-2); }
-.ag-nav__legend .ag-soon { margin-left: 0; }
+.ag-bar__brand { justify-self: start; min-height: 44px; padding: 0 6px; border-radius: 999px; color: var(--ag-text); text-decoration: none; }
+.ag-bar__end { justify-self: end; display: flex; align-items: center; gap: 10px; }
 
-.ag-account { position: relative; margin-top: auto; padding-top: 16px; }
-.ag-account__button {
-  width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px; text-align: left; cursor: pointer;
-  border-radius: 14px; background: var(--ag-field); border: 1px solid var(--ag-border); color: var(--ag-text);
+.ag-nav3 { display: flex; gap: 8px; }
+.ag-nav3__pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 22px;
+  border-radius: 999px; border: 1px solid var(--ag-glass-border); background: var(--ag-glass);
+  -webkit-backdrop-filter: var(--ag-glass-blur); backdrop-filter: var(--ag-glass-blur); box-shadow: inset 0 1px 0 var(--ag-glass-hi);
+  color: var(--ag-text); font-size: 15px; font-weight: 500; text-decoration: none; white-space: nowrap;
+  transition: background-color var(--ag-motion-panel) var(--ag-ease-out), color var(--ag-motion-panel) var(--ag-ease-out), transform var(--ag-motion-press) var(--ag-ease-out);
 }
-.ag-account__button:hover { border-color: var(--ag-control-border); }
-.ag-avatar {
-  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none;
-  font-size: 0.8125rem; font-weight: 600; color: var(--ag-text-on-accent); background: var(--ag-accent);
+.ag-nav3__pill:hover { border-color: var(--ag-control-border); }
+.ag-nav3__pill[aria-current] { background: var(--ag-btn); color: var(--ag-btn-ink); border-color: transparent; box-shadow: none; font-weight: 600; }
+.ag-nav3__pill:active { transform: scale(0.96); }
+
+.ag-bar__icon {
+  width: 44px; height: 44px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; cursor: pointer;
+  border: 1px solid var(--ag-glass-border); background: var(--ag-glass); color: var(--ag-text);
+  -webkit-backdrop-filter: var(--ag-glass-blur); backdrop-filter: var(--ag-glass-blur); box-shadow: inset 0 1px 0 var(--ag-glass-hi);
 }
-.ag-account__who { flex: 1; min-width: 0; display: grid; }
-.ag-account__name { font-size: 0.875rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
-.ag-account__role { font-size: var(--ag-type-small-size); color: var(--ag-text-2); }
-.ag-account__chevron { width: 18px; height: 18px; color: var(--ag-text-2); }
+.ag-bar__icon:hover { border-color: var(--ag-control-border); }
+.ag-bar__icon[aria-expanded='true'] { background: var(--ag-btn); color: var(--ag-btn-ink); border-color: transparent; }
+.ag-bar__icon .ag-icon { width: 20px; height: 20px; }
+
+/* The dialog close button (ui/Dialog). */
+.ag-icon-button {
+  display: inline-grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--ag-glass-border); border-radius: 50%;
+  background: var(--ag-glass-ic); color: var(--ag-text); cursor: pointer;
+}
+.ag-icon-button:hover { border-color: var(--ag-control-border); }
+
+.ag-account { position: relative; }
+.ag-avatar-btn {
+  width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  background: var(--ag-accent); color: #FFFFFF; font: 600 14px/1 var(--ag-font-sans);
+}
+.ag-avatar-btn[aria-expanded='true'] { box-shadow: 0 0 0 2px var(--ag-v3-canvas), 0 0 0 4px var(--ag-accent-text); }
+
+/* Account panel and its Display view (boards « Menu » and « Affichage »). */
 .ag-menu {
-  position: absolute; left: 0; right: 0; bottom: calc(100% - 8px); z-index: 30;
-  display: grid; gap: 12px; padding: 14px;
-  background: var(--ag-surface); border: 1px solid var(--ag-control-border); border-radius: var(--ag-r-card); box-shadow: var(--ag-shadow-menu);
-  animation: ag-menu-in var(--ag-motion-base) var(--ag-ease-out);
+  position: absolute; z-index: 30; top: calc(100% + 14px); right: 0; width: 348px; max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 120px); overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 24px;
+  background: var(--ag-glass-pop); border: 1px solid var(--ag-glass-border);
+  -webkit-backdrop-filter: var(--ag-glass-blur-pop); backdrop-filter: var(--ag-glass-blur-pop); box-shadow: var(--ag-glass-shadow);
+  animation: ag-menu-in var(--ag-motion-panel) var(--ag-ease-out);
 }
 .ag-menu[hidden] { display: none; }
-@keyframes ag-menu-in { from { opacity: 0; transform: translateY(4px); } }
-.ag-menu__id { display: grid; gap: 1px; padding: 0 2px; min-width: 0; }
-.ag-menu__name { font-weight: 600; font-size: 0.875rem; overflow-wrap: anywhere; }
-.ag-menu__mail { font-size: var(--ag-type-small-size); color: var(--ag-text-2); overflow-wrap: anywhere; }
-.ag-menu__sep { height: 1px; background: var(--ag-separator); }
-.ag-menu__item {
-  display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 8px; border: 0; border-radius: var(--ag-r-small);
-  background: transparent; font-size: 0.875rem; font-weight: 500; color: var(--ag-text); cursor: pointer; text-align: left;
-}
-.ag-menu__item:hover { background: var(--ag-accent-soft); }
-.ag-menu__item .ag-icon { width: 18px; height: 18px; color: var(--ag-text-2); }
+.ag-menu--display { width: 380px; padding: 12px; gap: 4px; }
+@keyframes ag-menu-in { from { opacity: 0; transform: translateY(-6px) scale(0.98); } }
+[data-motion='reduced'] .ag-menu, [data-transitions='off'] .ag-menu { animation: none; }
 
-/* Compact shell (< 1024 px). */
-.ag-topbar { display: none; }
-.ag-icon-button {
-  display: inline-grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--ag-control-border); border-radius: var(--ag-r-control);
-  background: var(--ag-surface); color: var(--ag-text); cursor: pointer;
+.ag-me { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 16px; background: var(--ag-glass-ic); }
+.ag-me__avatar { width: 48px; height: 48px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--ag-accent); color: #FFFFFF; font-weight: 600; }
+.ag-me__who { display: grid; gap: 2px; min-width: 0; }
+.ag-me__name { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.ag-me__mail { font-size: var(--ag-type-small-size); color: var(--ag-text-2); overflow-wrap: anywhere; }
+.ag-mi {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 0 16px;
+  border: 0; border-radius: 14px; background: var(--ag-glass-ic); color: var(--ag-text);
+  font: inherit; font-weight: 500; text-align: start; text-decoration: none; cursor: pointer;
 }
-.ag-icon-button:hover { background: var(--ag-field); }
-.ag-drawer {
-  margin: 0; padding: 0; border: 0; width: min(320px, 100vw); max-width: 100vw; height: 100%; max-height: none;
-  background: transparent; color: var(--ag-text);
-}
-.ag-drawer::backdrop { background: var(--ag-scrim); }
-.ag-drawer[open] { animation: ag-drawer-in var(--ag-motion-slow) var(--ag-ease-out); }
-@keyframes ag-drawer-in { from { transform: translateX(-16px); opacity: 0; } }
-.ag-drawer__panel {
-  min-height: 100%; display: flex; flex-direction: column; gap: 16px; padding: 14px 14px 16px;
-  background: var(--ag-surface); border-right: 1px solid var(--ag-border); box-shadow: var(--ag-shadow-float); overflow-y: auto;
-}
-.ag-drawer__head { display: flex; align-items: center; justify-content: space-between; padding: 0 0 0 12px; }
-.ag-drawer__title { font-size: var(--ag-type-title-md-size); font-weight: 600; letter-spacing: var(--ag-type-title-md-track); }
-.ag-drawer__account { margin-top: auto; display: grid; gap: 12px; padding: 14px; border-radius: var(--ag-r-card); border: 1px solid var(--ag-border); }
+.ag-mi:hover { background: var(--ag-surface-selected); }
+.ag-mi__label { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
+.ag-mi__label .ag-icon { width: 18px; height: 18px; color: var(--ag-text-2); flex: none; }
+.ag-mi__value { display: inline-flex; align-items: center; gap: 6px; color: var(--ag-text-2); font-size: var(--ag-type-small-size); white-space: nowrap; }
+.ag-mi__value .ag-icon { width: 16px; height: 16px; }
+.ag-mi--out, .ag-mi--out .ag-mi__label .ag-icon { color: var(--ag-blocked-fg); }
+/* Service state: a shape and a word, never the colour alone. */
+.ag-mi__state { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.ag-mi__state::before { content: ''; width: 8px; height: 8px; flex: none; box-sizing: border-box; }
+.ag-mi__state--up { color: var(--ag-ready-fg); }
+.ag-mi__state--up::before { border-radius: 50%; background: currentColor; }
+.ag-mi__state--down { color: var(--ag-blocked-fg); }
+.ag-mi__state--down::before { background: currentColor; transform: rotate(45deg); }
+.ag-mi__state--checking, .ag-mi__state--unknown { color: var(--ag-text-2); }
+.ag-mi__state--checking::before, .ag-mi__state--unknown::before { border-radius: 50%; border: 1.5px dashed currentColor; }
 
+.ag-dsp__head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 6px 6px 12px; }
+.ag-dsp__back {
+  justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px 0 2px;
+  border: 0; border-radius: 999px; background: none; color: var(--ag-text-2); font: inherit; font-weight: 500; cursor: pointer;
+}
+.ag-dsp__back .ag-icon { width: 18px; height: 18px; }
+.ag-dsp__title { margin: 0; font-size: 16px; font-weight: 600; }
+.ag-dsp__close {
+  justify-self: end; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center;
+  background: none; color: var(--ag-text-2); cursor: pointer;
+}
+.ag-dsp__back:hover, .ag-dsp__close:hover { background: var(--ag-glass-ic); color: var(--ag-text); }
+.ag-dsp__grp { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 12px 6px 10px; border: 0; border-top: 1px solid var(--ag-glass-border); min-width: 0; }
+.ag-dsp__gl { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0; font-weight: 600; }
+.ag-dsp__gh { margin: 0; font-size: 12.5px; color: var(--ag-text-2); line-height: 1.35; }
+.ag-dsp__foot { margin: 0; padding: 10px 6px 4px; font-size: 12.5px; color: var(--ag-text-2); border-top: 1px solid var(--ag-glass-border); }
+
+.ag-shell__notice { padding: 0 4px; }
+.ag-shell__notice .ag-alert__body .ag-btn { margin-top: 10px; }
+
+/* Below 1100 px the entries take their own row under the logo and the avatar (boards, narrow frame). */
+/* V3_1024 keeps the entries inline in the bar at 1024 px; they take a second row only below. */
 @media (max-width: 1023px) {
-  #root:has(> .ag-shell), #root:has(> * + .ag-shell) { height: auto; }
-  .ag-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: 100vh; }
-  .ag-side { display: none; }
-  .ag-shell__content { padding: 20px clamp(16px, 3vw, 28px) 28px; }
-  .ag-topbar {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 64px;
-    padding: 8px clamp(16px, 3vw, 28px); background: var(--ag-top); border-bottom: 1px solid var(--ag-border);
-  }
+  .ag-bar { grid-template-columns: minmax(0, 1fr) auto; row-gap: 14px; padding: 20px 20px 12px; }
+  .ag-nav3 { grid-column: 1 / -1; grid-row: 2; }
+  .ag-shell__content { padding: 8px 20px 32px; }
 }
+/* The drawer's menu button and scrim exist only under 560 px. */
+.ag-bar__menu, .ag-drawer-scrim { display: none; }
+
+/* Under 560 px the entries go behind a menu button: a glass drawer under the bar, over a dimmed page (board « Tiroir »). */
+@media (max-width: 560px) {
+  .ag-bar { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; padding: 14px 16px; }
+  .ag-bar__menu { display: inline-grid; }
+  .ag-nav3 { display: none; }
+  .ag-nav3--open {
+    position: absolute; z-index: 25; left: 12px; right: 12px; top: calc(100% - 2px);
+    display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 26px;
+    background: var(--ag-glass-pop); border: 1px solid var(--ag-glass-border);
+    -webkit-backdrop-filter: var(--ag-glass-blur-pop); backdrop-filter: var(--ag-glass-blur-pop); box-shadow: var(--ag-glass-shadow);
+    animation: ag-menu-in var(--ag-motion-panel) var(--ag-ease-out);
+  }
+  .ag-nav3--open .ag-nav3__pill {
+    justify-content: space-between; min-height: 56px; padding: 0 18px; border-radius: 18px; border: 0;
+    background: var(--ag-glass-ic); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; font-size: 17px;
+  }
+  .ag-nav3--open .ag-nav3__pill[aria-current] { background: var(--ag-btn); color: var(--ag-btn-ink); }
+  .ag-drawer-scrim {
+    display: block; position: fixed; inset: 0; z-index: 15;
+    background: var(--ag-scrim); -webkit-backdrop-filter: var(--ag-scrim-blur); backdrop-filter: var(--ag-scrim-blur);
+  }
+  /* V3_390: the account panel spans the width under the bar. */
+  /* Anchored to the bar, not the viewport, so a strip above the bar (preview mode) never puts the panel over it. */
+  .ag-account { position: static; }
+  .ag-menu, .ag-menu--display { position: absolute; top: calc(100% - 2px); left: 12px; right: 12px; width: auto; max-width: none; }
+  .ag-shell__content { padding: 8px 16px 28px; }
+}
+[data-motion='reduced'] .ag-nav3--open, [data-transitions='off'] .ag-nav3--open { animation: none; }
 
 @media (forced-colors: active) {
-  .ag-nav__item[aria-current='page'] { outline: 2px solid Highlight; outline-offset: -2px; }
-  .ag-nav__item[aria-current='page']::before { background: Highlight; forced-color-adjust: none; }
-  .ag-soon { border-color: CanvasText; }
-  .ag-account__button, .ag-menu, .ag-drawer__panel { border-color: CanvasText; }
-  .ag-avatar { border: 1px solid CanvasText; }
+  .ag-nav3__pill, .ag-bar__icon, .ag-menu, .ag-mi, .ag-me, .ag-nav3--open { border: 1px solid CanvasText; }
+  .ag-nav3__pill[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .ag-avatar-btn { border: 1px solid ButtonText; }
+  .ag-mi__state::before { background: CanvasText; border-color: CanvasText; }
 }
-
-/* Sign-out not confirmed by the server (ADR-016): a persistent error above the page, with its retry inside. */
-.ag-shell__notice { padding: 0 4px 16px; }
-.ag-shell__notice .ag-alert__body .ag-btn { margin-top: 10px; }
-.ag-nav__badge { margin-inline-start: auto; display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; font-size: var(--ag-type-small-size); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
-.ag-nav__badge--anomaly { background: var(--ag-anomaly-bg); color: var(--ag-anomaly-fg); }
-.ag-nav__badge--unknown { background: var(--ag-unknown-bg); color: var(--ag-unknown-fg); }
-.ag-nav__badge--dot { min-width: 8px; width: 8px; height: 8px; padding: 0; background: var(--ag-unknown-fg); }

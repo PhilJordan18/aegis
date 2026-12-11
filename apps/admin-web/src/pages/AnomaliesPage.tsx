@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { queryKeys } from '../api/queryKeys'
-import { PageHeading } from '../app/PageHeading'
 import { useLocation, useRouter } from '../app/router'
 import { pathOf } from '../app/routes'
 import { ManagerShell } from '../app/shell/ManagerShell'
@@ -18,14 +17,14 @@ import { useAnomaly, useAnomalyList } from '../features/anomalies/useAnomalyQuer
 import type { UserProfile } from '../features/auth/contract'
 import { useSignOut } from '../features/auth/useSignOut'
 import { useCurrentAdminProfile } from '../features/auth/useCurrentAdminProfile'
-import { HelpButton, HelpPanel } from '../features/pageTools/PageHelp'
+import { HelpPanel } from '../features/pageTools/PageHelp'
 import { RefreshControl } from '../features/pageTools/RefreshControl'
 import { refetchAll } from '../features/pageTools/refetchAll'
 import { usePageHelp } from '../features/pageTools/usePageHelp'
+import { ActivityHead } from '../features/transactions/ActivityHead'
 import { useI18n } from '../i18n/useI18n'
 import { LabelIndexNotice } from '../features/labels/LabelIndexNotice'
 import { refreshLabelIndex, useLabelIndex } from '../features/labels/useLabelIndex'
-import { Icon } from '../ui/Icon'
 import '../app/page.css'
 import '../features/catalog/equipment.css'
 import '../features/anomalies/anomalies.css'
@@ -39,6 +38,8 @@ function revealDossier(target: HTMLElement | null) {
   target?.focus()
   target?.scrollIntoView?.({ block: 'start' })
 }
+
+const NONE_FOLDED: ReadonlySet<string> = new Set()
 
 /** One open dialog at a time; `session` remounts it, so each opening starts from an empty note and a fresh key. */
 interface AckSession {
@@ -120,6 +121,8 @@ export function AnomaliesPage({ sessionProfile }: { readonly sessionProfile: Use
   }, [selectedId, detail.data])
 
   const [acknowledging, setAcknowledging] = useState<AckSession | null>(null)
+  // Acknowledged here, under « Ouvertes »: the row folds once the server confirmed, before the list's refresh drops it.
+  const [folded, setFolded] = useState<ReadonlySet<string>>(NONE_FOLDED)
   const sessions = useRef(0)
   const focusDossierAfterClose = useRef(false)
   const refusedInSession = useRef(false)
@@ -149,6 +152,7 @@ export function AnomaliesPage({ sessionProfile }: { readonly sessionProfile: Use
 
   function acknowledged(anomaly: AnomalyView) {
     focusDossierAfterClose.current = true
+    if (filters.status === 'OPEN') setFolded((current) => new Set(current).add(anomaly.id))
     setOutcomeState({ anomalyId: anomaly.id, kind: 'acknowledged' })
     setAcknowledging((current) => (current === null ? null : { ...current, open: false }))
   }
@@ -186,23 +190,20 @@ export function AnomaliesPage({ sessionProfile }: { readonly sessionProfile: Use
       : ''
 
   return (
-    <ManagerShell currentPath={pathOf('anomalies')} profile={profile} onSignOut={signOut}>
-      <main id="contenu" className="ag-page" tabIndex={-1}>
-        <header className="ag-page__head">
-          <div className="ag-page__titles">
-            <PageHeading className="ag-page__title">{t.heading}</PageHeading>
-            <p className="ag-an-lead">{t.lead}</p>
-          </div>
-          <div className="ag-page__actions">
-            <HelpButton help={help} />
-            <RefreshControl onRefresh={refresh} readAt={shownPage === undefined || list.dataUpdatedAt === 0 ? null : list.dataUpdatedAt} stale={list.isRefetchError} busy={list.isFetching} />
-          </div>
-        </header>
-
-        <HelpPanel help={help}>
-          <p>{m.pageTools.labHours({ zone: LAB_TIME_ZONE })}</p>
-          {labels.health === 'partial' && <p>{m.labels.partial}</p>}
-        </HelpPanel>
+    <ManagerShell currentPath={pathOf('anomalies')} profile={profile} onSignOut={signOut} help={help}>
+      <main id="contenu" className="ag-page ag-act" tabIndex={-1}>
+        <ActivityHead
+          section="anomalies"
+          actions={<RefreshControl onRefresh={refresh} readAt={shownPage === undefined || list.dataUpdatedAt === 0 ? null : list.dataUpdatedAt} stale={list.isRefetchError} busy={list.isFetching} />}
+          help={
+            <HelpPanel help={help}>
+              <p>{t.lead}</p>
+              <p>{m.pageTools.labHours({ zone: LAB_TIME_ZONE })}</p>
+              {labels.health === 'partial' && <p>{m.labels.partial}</p>}
+            </HelpPanel>
+          }
+          tools={<AnomalyFilterBar filters={filters} labels={labels} onApply={applyFilters} onClear={clearFilters} />}
+        />
 
         <div className="ag-sr-only" role="status">
           {listAnnouncement}
@@ -211,16 +212,7 @@ export function AnomaliesPage({ sessionProfile }: { readonly sessionProfile: Use
           {selectionNote}
         </div>
 
-        <aside className="ag-an-reminder" aria-label={t.reminder}>
-          <Icon name="info" />
-          <p>
-            <strong>{t.reminder}</strong> {t.reminderDetail}
-          </p>
-        </aside>
-
         <LabelIndexNotice health={labels.health} onRetry={labels.retry} />
-
-        <AnomalyFilterBar filters={filters} labels={labels} onApply={applyFilters} onClear={clearFilters} />
 
         <div className={showDossier ? 'ag-eq' : 'ag-eq ag-eq--single'}>
           <AnomalyList
@@ -233,6 +225,8 @@ export function AnomaliesPage({ sessionProfile }: { readonly sessionProfile: Use
             retrying={list.isFetching}
             readAt={listReadAt}
             filtered={hasActiveFilter(filters)}
+            viewKey={anomaliesHref({ filters, page: location.page, anomalyId: null })}
+            folded={filters.status === 'OPEN' ? folded : NONE_FOLDED}
             hrefFor={(anomaly) => anomaliesHref({ filters, page: location.page, anomalyId: anomaly.id })}
             onRetry={() => void list.refetch()}
             onSelect={select}

@@ -1,0 +1,124 @@
+/*
+ * Parc · Équipements, V3 (#266, board V3Parc): unit tiles beside the dossier card. Surfaces come from glass.css
+ * (`.ag-card`); this file only places them. equipment.css stays for the pages that still share its list rules.
+ */
+.ag-fleet { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: stretch; }
+.ag-fleet--single { grid-template-columns: minmax(0, 1fr); }
+.ag-fleet__units { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ag-fleet__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 0 4px; }
+.ag-fleet__title { font-size: 1.25rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; }
+.ag-fleet__title:focus-visible { outline-offset: 4px; }
+.ag-fleet__meta, .ag-fleet__foot { font-size: 0.8125rem; color: var(--ag-text-2); }
+.ag-fleet__foot { padding: 0 4px; }
+.ag-fleet__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.ag-fleet__grid > li { display: flex; min-width: 0; }
+.ag-fleet__empty { padding: 24px; }
+
+/* A unit tile: the whole tile is the link to its dossier. */
+.ag-tile {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px;
+  padding: 20px 20px 22px; border-radius: 28px; color: var(--ag-text); text-decoration: none;
+  background: var(--ag-glass); border: 1px solid var(--ag-glass-border);
+  -webkit-backdrop-filter: var(--ag-glass-blur); backdrop-filter: var(--ag-glass-blur); box-shadow: var(--ag-glass-shadow);
+  transition: border-color var(--ag-motion-fast) var(--ag-ease-out);
+}
+.ag-tile:hover { border-color: var(--ag-control-border); }
+.ag-tile:focus-visible { outline: 2px solid var(--ag-focus); outline-offset: 3px; }
+.ag-tile[aria-current='true'] { border-color: var(--ag-accent-text); box-shadow: var(--ag-glass-shadow), 0 0 0 1px var(--ag-accent-text); }
+.ag-tile__top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ag-tile__ic, .ag-tile__go { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.ag-tile__ic { background: var(--ag-glass-ic); color: var(--ag-text); }
+.ag-tile__go { background: var(--ag-btn); color: var(--ag-btn-ink); }
+.ag-tile__names { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; min-width: 0; }
+.ag-tile__name { font-size: 1.125rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.ag-tile__code, .ag-fleet-mono { font-family: var(--ag-font-mono); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.ag-tile__code { font-size: 0.8125rem; color: var(--ag-text-2); }
+.ag-tile__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ag-tile__more, .ag-tile__facts { font-size: 0.8125rem; color: var(--ag-text-2); }
+.ag-tile__facts { margin-top: auto; overflow-wrap: anywhere; }
+.ag-tile__fact { display: block; }
+.ag-tile--add {
+  width: 100%; min-height: 160px; justify-content: center; align-items: flex-start; font: inherit; text-align: left; cursor: pointer;
+  border-style: dashed; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; color: var(--ag-text-2);
+}
+.ag-tile--add .ag-tile__name { color: var(--ag-text-2); }
+
+.ag-tile-sk { flex: 1; min-height: 204px; display: flex; flex-direction: column; gap: 12px; }
+.ag-tile-sk .ag-sk--ic { width: 40px; height: 40px; border-radius: 50%; }
+.ag-tile-sk .ag-sk--name { width: 70%; height: 20px; margin-top: 14px; }
+.ag-tile-sk .ag-sk--code { width: 40%; height: 14px; }
+.ag-tile-sk .ag-sk--chips { width: 55%; height: 28px; border-radius: 999px; margin-top: auto; }
+
+/* The dossier card. Its `ag-dossier` hook is kept for the shared tests; the scroll rules of equipment.css are not used. */
+.ag-fleet-dossier { align-self: stretch; }
+.ag-fleet-dossier__body { display: flex; flex-direction: column; gap: 14px; min-width: 0; outline: none; }
+.ag-fleet-dossier__body:focus-visible { outline: 2px solid var(--ag-focus); outline-offset: 6px; border-radius: 12px; }
+.ag-fleet-dossier__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 0.8125rem; color: var(--ag-text-2); }
+.ag-fleet-dossier__names { display: flex; flex-direction: column; gap: 4px; }
+.ag-fleet-dossier__title { font-size: 1.625rem; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.ag-fleet-dossier__sub { color: var(--ag-text-2); overflow-wrap: anywhere; }
+.ag-fleet-dossier__sub--sm { font-size: 0.8125rem; }
+.ag-fleet-dossier__block { display: flex; flex-direction: column; gap: 8px; }
+.ag-fleet-dossier__label, .ag-fleet-dossier__note { font-size: 0.8125rem; color: var(--ag-text-2); }
+.ag-fleet-dossier__note--unknown { color: var(--ag-unknown-fg); }
+.ag-fleet-dossier__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ag-kv { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px 16px; margin: 0; font-size: 0.875rem; }
+.ag-kv dt { color: var(--ag-text-2); }
+.ag-kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.ag-kv__help { display: block; margin-top: 2px; font-size: 0.8125rem; color: var(--ag-text-2); }
+.ag-kv__blocked { color: var(--ag-blocked-fg); }
+.ag-fleet-dossier__more { display: flex; flex-direction: column; gap: 14px; }
+.ag-fleet-dossier__more .ag-eq-history { margin-top: 0; }
+.ag-fleet-dossier .ag-dossier__alert { padding: 0; }
+
+.ag-dossier-sk { display: flex; flex-direction: column; gap: 14px; }
+.ag-dossier-sk .ag-sk--title { width: 60%; height: 28px; }
+.ag-dossier-sk .ag-sk--line { width: 40%; height: 16px; }
+.ag-dossier-sk .ag-sk--block { width: 100%; height: 160px; border-radius: 18px; }
+
+/* Page tools: the search pill and the view toggle pill. */
+.ag-fleet-search { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ag-fleet-search__pill {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; min-width: 260px; padding: 0 6px 0 16px; border-radius: 999px;
+  background: var(--ag-glass); border: 1px solid var(--ag-glass-border); color: var(--ag-text-2);
+  -webkit-backdrop-filter: var(--ag-glass-blur); backdrop-filter: var(--ag-glass-blur); box-shadow: var(--ag-glass-shadow);
+}
+.ag-fleet-search__pill:focus-within { outline: 2px solid var(--ag-focus); outline-offset: 2px; }
+.ag-fleet-search__pill input { flex: 1; min-width: 0; min-height: 40px; border: 0; background: transparent; color: var(--ag-text); font: inherit; font-size: 1rem; outline: none; }
+.ag-fleet-search__pill input::placeholder { color: var(--ag-text-2); opacity: 1; }
+.ag-fleet-search__pill input::-webkit-search-cancel-button { display: none; }
+.ag-fleet-search__error { padding: 0 16px; font-size: 0.8125rem; color: var(--ag-blocked-fg); }
+.ag-fleet-views {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; border-radius: 999px;
+  background: var(--ag-glass); border: 1px solid var(--ag-glass-border);
+  -webkit-backdrop-filter: var(--ag-glass-blur); backdrop-filter: var(--ag-glass-blur); box-shadow: var(--ag-glass-shadow);
+  font-size: 0.875rem; font-weight: 500;
+}
+.ag-fleet-views a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px; border-radius: 999px; color: var(--ag-text-2); text-decoration: none; }
+.ag-fleet-views a[aria-current='page'] { color: var(--ag-text); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.ag-fleet-views a:hover { color: var(--ag-text); }
+.ag-fleet-views a:focus-visible { outline: 2px solid var(--ag-focus); outline-offset: 0; }
+.ag-fleet-views__sep { color: var(--ag-text-3); }
+
+@media (max-width: 1100px) {
+  .ag-fleet, .ag-fleet__grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 719px) {
+  .ag-kv { grid-template-columns: minmax(0, 1fr); gap: 2px 0; }
+  .ag-kv dd { margin-bottom: 8px; }
+  .ag-fleet-search__pill { min-width: 0; width: 100%; }
+  .ag-fleet-search { flex: 1 1 100%; }
+}
+
+@media (forced-colors: active) {
+  .ag-tile, .ag-fleet-search__pill, .ag-fleet-views { border-color: CanvasText; }
+  .ag-tile[aria-current='true'] { outline: 2px solid Highlight; }
+}
+.ag-fleet__units .ag-pager { border-top: 0; padding: 0 4px; }
+.ag-fleet__units .ag-list__alerts { padding: 0; }
+
+/* Models view: one card; its rows keep the shared list rules of equipment.css. */
+.ag-models.ag-card { padding: 20px 12px 12px; gap: 8px; }
+.ag-models .ag-list__head { padding: 0 12px; }
+.ag-models__sk { display: grid; gap: 10px; padding: 0 12px 12px; }
+.ag-models__sk .ag-sk { height: 56px; border-radius: 14px; }

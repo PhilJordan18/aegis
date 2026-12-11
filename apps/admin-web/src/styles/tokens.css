@@ -6,7 +6,9 @@
  * offset 2 px, selected, disabled). Static prototype and measurements:
  * docs/design/manager-v3/. This file supersedes the Treatment A « Verre lumineux »
  * tokens of docs/design/manager-entree/tokens.css, which is kept as history only
- * (no glass, no atmosphere, no cells, no gradient, no indigo).
+ * (no indigo, no cells). Revision V3 (#266, approved 2026-12-09, docs/design/identite/reference.md
+ * « Révision V3 ») reintroduces a steel-blue glass, a soft ambient and the severity lead card; it supersedes
+ * the « no glass, no gradient » rule of v3 for the Manager and the sign-in page only.
  * src/styles/tokens.test.ts measures the contrast of the pairs that carry text,
  * controls and focus, in both appearances.
  *
@@ -117,6 +119,19 @@
   --ag-motion-base: 200ms;   /* alert in, menu open */
   --ag-motion-slow: 240ms;   /* drawer (< 1024 px). Nothing longer. */
   --ag-ease-out: cubic-bezier(.2, .8, .2, 1);
+  /* V3 motion (#266, board « Boutons et mouvement »). Event-driven only; the Display panel and
+     prefers-reduced-motion turn each family off (src/styles/motion.css). */
+  --ag-motion-press: 90ms;
+  --ag-motion-panel: 180ms;
+  --ag-motion-page: 260ms;
+  --ag-motion-arrive: 280ms;
+  --ag-motion-arrive-gap: 60ms;
+  --ag-motion-ack: 320ms;
+  --ag-motion-new: 420ms;
+  --ag-motion-count: 600ms;
+  --ag-motion-busy: 1100ms;
+  --ag-motion-ok-hold: 1200ms;
+  --ag-motion-ambient: 60s;
 
   /* ======================= LIGHT — clair minéral (default) ======================= */
   color-scheme: light;
@@ -127,17 +142,17 @@
   --ag-field: #F3F5F9;
   --ag-surface-selected: #E8EEFC;
   --ag-text: #122339;
-  --ag-text-2: #53647B;
-  --ag-text-3: #5B6B80;
+  --ag-text-2: #445164;
+  --ag-text-3: #465262;
   --ag-text-disabled: #52627A;
   --ag-text-on-accent: #FFFFFF;
   --ag-border: #D7DFE9;
   --ag-separator: #D7DFE9;
-  --ag-control-border: #7A8BA1;
+  --ag-control-border: #5C6C82;
   --ag-accent: #234BCE;
   --ag-accent-hover: #1C3FB0;
   --ag-accent-pressed: #183694;
-  --ag-accent-text: #234BCE;
+  --ag-accent-text: #1E42B8;
   --ag-accent-soft: #E8EEFC;
   --ag-focus: #234BCE;
   --ag-focus-halo: #5B81C32B;
@@ -173,12 +188,49 @@
   --ag-mock-bg: #FCEAF8;
   --ag-mock-border: #B8349B;
 
-  --ag-scrim: rgba(8, 16, 40, 0.32);
+  --ag-scrim: rgba(120, 140, 175, 0.42);
 
   /* neutral elevation: opaque surfaces separated by a hairline, a soft shadow on floating layers only */
   --ag-shadow-tint: 18, 35, 57;
   --ag-shadow-float: 0 16px 48px rgba(var(--ag-shadow-tint), 0.10), 0 2px 8px rgba(var(--ag-shadow-tint), 0.05);
   --ag-shadow-menu: 0 12px 32px rgba(var(--ag-shadow-tint), 0.16), 0 2px 6px rgba(var(--ag-shadow-tint), 0.06);
+
+  /* ---------- V3 glass (#266): steel-blue glass over a slowly drifting ambient. ----------
+     Text on glass is measured in tokens.test.ts against the worst composite (canvas + strongest glow
+     + glass); text-2, text-3, accent-text and control-border were deepened for it (#266). The Manager and the sign-in page use --ag-v3-canvas; the public landing keeps --ag-canvas. */
+  --ag-v3-canvas: #DCE5F3;
+  --ag-btn: #122339;
+  --ag-btn-ink: #FFFFFF;
+  --ag-glass: linear-gradient(140deg, rgba(255, 255, 255, 0.74) 0%, rgba(255, 255, 255, 0.46) 45%, rgba(214, 227, 248, 0.34) 100%);
+  --ag-glass-border: rgba(255, 255, 255, 0.90);
+  --ag-glass-hi: rgba(255, 255, 255, 0.95);
+  --ag-glass-ic: rgba(18, 35, 57, 0.07);
+  --ag-glass-pop: rgba(248, 251, 255, 0.90);
+  --ag-glass-shadow: inset 0 1px 0 var(--ag-glass-hi), 0 10px 28px rgba(38, 70, 130, 0.12), 0 1px 2px rgba(38, 70, 130, 0.08);
+  --ag-glass-blur: blur(22px) saturate(1.35);
+  --ag-glass-blur-pop: blur(30px) saturate(1.4);
+  /* The page behind a dialog or the drawer: dimmed and softened (boards « Dialogue », « Tiroir »). */
+  --ag-scrim-blur: blur(6px);
+  --ag-amb-a: rgba(86, 134, 240, 0.50);
+  --ag-amb-b: rgba(96, 124, 170, 0.46);
+  --ag-amb-c: rgba(72, 200, 226, 0.34);
+  --ag-head-halo: rgba(146, 184, 247, 0.75);
+  --ag-sheen: rgba(120, 150, 255, 0.55);
+  --ag-sheen-soft: rgba(140, 174, 255, 0.30);
+  /* severity lead card and incomplete-read card */
+  --ag-lead-high: linear-gradient(120deg, rgba(246, 176, 174, 0.85) 0%, rgba(250, 214, 216, 0.70) 46%, rgba(255, 255, 255, 0.55) 100%);
+  --ag-lead-high-border: rgba(200, 38, 43, 0.25);
+  --ag-lead-high-text: #122339;
+  --ag-lead-high-text-2: #4A3038;
+  --ag-lead-high-chip-bg: rgba(255, 255, 255, 0.7);
+  --ag-lead-high-chip-fg: #7A1216;
+  --ag-lead-high-mark: #A3161A;
+  --ag-lead-high-mark-bg: rgba(163, 22, 26, 0.12);
+  --ag-lead-high-cta-border: rgba(18, 35, 57, 0.45);
+  --ag-lead-high-pri-bg: #122339;
+  --ag-lead-high-pri-fg: #FFFFFF;
+  --ag-lead-warn: linear-gradient(120deg, rgba(255, 224, 160, 0.90) 0%, rgba(255, 240, 209, 0.70) 50%, rgba(255, 255, 255, 0.55) 100%);
+  --ag-lead-warn-border: rgba(168, 100, 0, 0.25);
 }
 
 /* ======================= DARK — sombre profond ======================= */
@@ -191,13 +243,13 @@
   --ag-field: #141F2D;
   --ag-surface-selected: #13213A;
   --ag-text: #F1F5FC;
-  --ag-text-2: #ABB9CD;
+  --ag-text-2: #B8C4D5;
   --ag-text-3: #9AA9BE;
   --ag-text-disabled: #8A99AF;
   --ag-text-on-accent: #FFFFFF;
   --ag-border: #2B3B50;
   --ag-separator: #2B3B50;
-  --ag-control-border: #5B6F88;
+  --ag-control-border: #6B819C;
   --ag-accent: #315EE8;
   --ag-accent-hover: #3F6BF5;
   --ag-accent-pressed: #2A52D0;
@@ -235,14 +287,41 @@
   --ag-mock-bg: #3A1336;
   --ag-mock-border: #E57AD0;
 
-  --ag-scrim: rgba(0, 0, 0, 0.6);
+  --ag-scrim: rgba(4, 8, 14, 0.55);
 
   --ag-shadow-tint: 0, 0, 0;
   --ag-shadow-float: 0 16px 48px rgba(var(--ag-shadow-tint), 0.34), 0 2px 8px rgba(var(--ag-shadow-tint), 0.2);
   --ag-shadow-menu: 0 12px 32px rgba(var(--ag-shadow-tint), 0.5), 0 2px 6px rgba(var(--ag-shadow-tint), 0.3);
+
+  --ag-v3-canvas: #070C13;
+  --ag-btn: #F1F5FC;
+  --ag-btn-ink: #070C13;
+  --ag-glass: rgba(122, 146, 186, 0.13);
+  --ag-glass-border: rgba(190, 210, 240, 0.17);
+  --ag-glass-hi: rgba(255, 255, 255, 0.07);
+  --ag-glass-ic: rgba(255, 255, 255, 0.08);
+  --ag-glass-pop: rgba(14, 23, 36, 0.80);
+  --ag-glass-shadow: inset 0 1px 0 var(--ag-glass-hi);
+  --ag-amb-a: rgba(49, 94, 232, 0.30);
+  --ag-amb-b: rgba(111, 134, 168, 0.22);
+  --ag-amb-c: rgba(100, 216, 235, 0.08);
+  --ag-head-halo: rgba(41, 84, 190, 0.55);
+  --ag-lead-high: linear-gradient(120deg, rgba(196, 52, 60, 0.62) 0%, rgba(150, 48, 78, 0.34) 46%, rgba(122, 146, 186, 0.16) 100%);
+  --ag-lead-high-border: rgba(255, 150, 150, 0.30);
+  --ag-lead-high-text: #FFFFFF;
+  --ag-lead-high-text-2: rgba(255, 255, 255, 0.88);
+  --ag-lead-high-chip-bg: rgba(10, 16, 28, 0.45);
+  --ag-lead-high-chip-fg: #FFFFFF;
+  --ag-lead-high-mark: #FFFFFF;
+  --ag-lead-high-mark-bg: rgba(255, 255, 255, 0.16);
+  --ag-lead-high-cta-border: rgba(255, 255, 255, 0.7);
+  --ag-lead-high-pri-bg: #FFFFFF;
+  --ag-lead-high-pri-fg: #122339;
+  --ag-lead-warn: linear-gradient(120deg, rgba(190, 130, 20, 0.42) 0%, rgba(150, 110, 40, 0.22) 50%, rgba(122, 146, 186, 0.14) 100%);
+  --ag-lead-warn-border: rgba(255, 210, 122, 0.28);
 }
 
 /* Pre-JS coherence only: the app always sets data-theme once it runs. */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) { color-scheme: dark; --ag-canvas: #070C13; --ag-surface: #0D1520; --ag-text: #F1F5FC; --ag-text-2: #ABB9CD; }
+  :root:not([data-theme]) { color-scheme: dark; --ag-canvas: #070C13; --ag-surface: #0D1520; --ag-text: #F1F5FC; --ag-text-2: #B8C4D5; }
 }

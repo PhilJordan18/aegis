@@ -6,3 +6,30 @@
 .ag-language--compact .ag-segmented.ag-segmented--pair { grid-template-columns: repeat(2, auto); }
 .ag-language--compact .ag-segmented__option { min-height: 32px; padding: 0 12px; font-size: 0.8125rem; }
 @media (pointer: coarse) { .ag-language--compact .ag-segmented__option { min-height: 40px; } }
+
+/* V3 pill FR | EN and its round phone variant (#266, boards « Connexion », « Landing · états », « Landing · téléphone »). */
+.ag-lang {
+  display: inline-grid; grid-auto-flow: column; gap: 2px; margin: 0; padding: 3px; min-width: 0;
+  border-radius: 999px; border: 1px solid var(--ag-glass-border); background: var(--ag-glass);
+  -webkit-backdrop-filter: var(--ag-glass-blur); backdrop-filter: var(--ag-glass-blur);
+}
+.ag-lang__option { position: relative; display: inline-grid; cursor: pointer; }
+.ag-lang__option input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.ag-lang__option > span[aria-hidden] {
+  min-width: 40px; height: 34px; padding: 0 10px; display: inline-grid; place-items: center; border-radius: 999px;
+  font-size: 13px; font-weight: 500; letter-spacing: 0.04em; color: var(--ag-text-2);
+  transition: background-color var(--ag-motion-panel) var(--ag-ease-out), color var(--ag-motion-panel) var(--ag-ease-out);
+}
+.ag-lang__option:hover > span[aria-hidden] { background: var(--ag-glass-ic); color: var(--ag-text); }
+.ag-lang__option input:checked + span { background: var(--ag-glass-border); color: var(--ag-text); font-weight: 600; }
+.ag-lang__option input:focus-visible + span { outline: 2px solid var(--ag-focus); outline-offset: 2px; }
+.ag-lang1 {
+  flex: none; width: 40px; min-width: 40px; height: 40px; padding: 0; border-radius: 999px; display: inline-grid; place-items: center; cursor: pointer;
+  font: 600 13px/1 var(--ag-font-sans); letter-spacing: 0.04em; color: var(--ag-text);
+  background: var(--ag-glass); border: 1px solid var(--ag-glass-border);
+}
+.ag-lang1:active { transform: scale(0.96); }
+@media (forced-colors: active) {
+  .ag-lang, .ag-lang1 { border-color: CanvasText; }
+  .ag-lang__option input:checked + span { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}

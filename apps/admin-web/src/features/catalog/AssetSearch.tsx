@@ -73,45 +73,41 @@ export function AssetSearch({ value, onSearch }: AssetSearchProps) {
   }
 
   return (
-    <form role="search" className="ag-search" noValidate onSubmit={submit} aria-label={t.searchLabel}>
-      <div className="ag-ff">
-        <label className="ag-ff__label" htmlFor={id}>
-          {t.searchLabel}
-        </label>
-        <p className="ag-ff__help" id={helpId}>
-          {t.searchHelp}
-        </p>
-        <div className="ag-search__row">
-          <input
-            ref={inputRef}
-            id={id}
-            type="search"
-            className="ag-ff__control"
-            value={draft}
-            onChange={(event) => change(event.target.value)}
-            aria-describedby={error ? `${helpId} ${errorId}` : helpId}
-            aria-invalid={error ? true : undefined}
-            autoComplete="off"
-            spellCheck={false}
-            enterKeyHint="search"
-          />
-          <div className="ag-search__actions">
-            {value !== null && (
-              <Button variant="ghost" onClick={() => onSearch(null)}>
-                {t.searchClear}
-              </Button>
-            )}
-          </div>
-        </div>
-        <div className="ag-ff__slot">
-          {error && (
-            <p className="ag-ff__error" id={errorId}>
-              <Icon name="status-error" />
-              <span>{error}</span>
-            </p>
-          )}
-        </div>
+    <form role="search" className="ag-fleet-search" noValidate onSubmit={submit} aria-label={t.searchLabel}>
+      {/* The board's pill shows no visible label: the label and its help stay for assistive technologies, the placeholder only hints. */}
+      <label className="ag-sr-only" htmlFor={id}>
+        {t.searchLabel}
+      </label>
+      <p className="ag-sr-only" id={helpId}>
+        {t.searchHelp}
+      </p>
+      <div className="ag-fleet-search__pill">
+        <Icon name="search" />
+        <input
+          ref={inputRef}
+          id={id}
+          type="search"
+          value={draft}
+          placeholder={t.searchPlaceholder}
+          onChange={(event) => change(event.target.value)}
+          aria-describedby={error ? `${helpId} ${errorId}` : helpId}
+          aria-invalid={error ? true : undefined}
+          autoComplete="off"
+          spellCheck={false}
+          enterKeyHint="search"
+        />
+        {value !== null && (
+          <Button variant="ghost" size="sm" onClick={() => onSearch(null)}>
+            {t.searchClear}
+          </Button>
+        )}
       </div>
+      {error && (
+        <p className="ag-fleet-search__error ag-ff__error" id={errorId}>
+          <Icon name="status-error" />
+          <span>{error}</span>
+        </p>
+      )}
     </form>
   )
 }

@@ -4,6 +4,8 @@ Mode : Conception. Date : 26 novembre 2026. Plateforme : Web (`apps/admin-web`).
 Auteur : session Design (Claude, mandat de Philippe). Base inspectée : `dev` à `fe205ee`.
 Statut : **chantiers approuvés par Philippe le 26 novembre 2026** (ordre : lisibilité, vue d'ensemble, dossiers et listes). Les décisions de présentation de ce document sont tranchées pour être exécutables; un écart demandé par la session Web passe par une question à Philippe, pas par une interprétation.
 
+**Révision V3 (9 décembre 2026, #266).** Le §9 remplace les sections qu'il nomme (coque, Vue d'ensemble, règle « surfaces opaques », plafonds de §8.10) et laisse le reste en vigueur.
+
 Ce document ne modifie ni le mandat iOS en cours, ni les contrats REST (`09-contrats-rest.md`), ni les invariants. Les dépendances réelles vers l'API sont listées au §5 et transmises à la session Backend; en leur absence, chaque lot livre son repli, défini ici.
 
 ## 0. Cadre commun aux trois lots
@@ -506,3 +508,249 @@ Décision de Philippe, transmise par Design : « Je valide l'option 1 pour #245 
 **§8.8 confirmé** : barre de filtres compacte à partir de 1 024 px, sans limite haute.
 
 **Plafonds et cas de robustesse.** Les plafonds ci-dessus se mesurent uniquement sur le jeu de référence. Les cas de robustesse (noms d'utilisateur ou d'équipement longs, traduction anglaise plus longue, agrandissement du texte à 200 %, zoom) peuvent augmenter la hauteur de page au-delà des plafonds; ils doivent rester lisibles, sans perte d'information (aucune troncature de libellé, de code, d'heure ni de nom accessible) et sans défilement horizontal. Ils se vérifient par ces trois critères, pas par la hauteur.
+
+## 9. Révision V3 « verre, trois entrées, mouvement » — décision de Philippe du 9 décembre 2026 (#266)
+
+Source contraignante : la page canvas « D · V3 Manager » de
+[Aegis Manager — Élévation du dashboard](https://claude.ai/artifact/37qPQPJ1oSytb1hwpo9nmi),
+approuvée par Philippe le 9 décembre 2026 et citée par
+[#266](https://github.com/PhilJordan18/aegis/issues/266). Les planches sont la
+référence et se reproduisent fidèlement; tout écart, même petit, est d'abord
+montré en image rendue de la page et approuvé par Philippe avant d'être
+construit. L'identité est révisée en conséquence dans
+`docs/design/identite/reference.md` (section « Révision V3 »), qui porte les
+valeurs de verre, d'ambiance, de dégradé et de mouvement; cette section ne les
+répète pas.
+
+Planches (page « D · V3 Manager ») : Aujourd'hui · journée chargée (`V3`),
+journée calme (`V3Calme`), lecture dégradée (`V3Degrade`), chargement
+(`V3Chargement`), clair (`V3Clair`), Menu de compte ouvert (`V3Menu`), Compte ·
+Affichage (`V3Affichage`), Parc · Équipements (`V3Parc`), Parc · Casiers
+(`V3ParcCasiers`), Activité · sous-sections (`V3Activite`), Activité ·
+Réservations et prêts (`V3Prets`), Activité · Audit (`V3Audit`), Boutons et
+mouvements (`V3Comportements`), Connexion (`V3Connexion`), Connexion · envoi en
+cours (`V3ConnexionEnCours`), Landing · seuls la langue et « Se connecter »
+changent (`V3Landing`), et leurs versions claires.
+
+### 9.1 Ce que V3 remplace dans ce contrat (DES-03, #242)
+
+| Section | Règle de DES-03 | Révision V3 |
+|---|---|---|
+| §0.1, premier point | Surfaces opaques, pas de verre ni de dégradé, aucun jeton ajouté | **Remplacé.** Jetons de verre, d'ambiance, de dégradé de carte de tête et de mouvement ajoutés à `tokens.css` d'après la révision d'identité; les gardes `identity.test.ts` et `tokens.test.ts` sont mises à jour avec elle. Focus plein de 2 px décalé de 2 px, thèmes clair et sombre, couleurs forcées : **inchangés**. |
+| §0.1, deuxième point | `ManagerShell` réutilisé tel quel | **Remplacé** par la coque V3 (§9.2). Les autres composants restent réutilisés; leurs surfaces passent au verre. |
+| §0.3 | Coque : barre latérale 280 px à partir de 1024 px, barre supérieure et tiroir en dessous | **Remplacé** : barre supérieure à trois entrées à toutes les largeurs; sous 1100 px, les pastilles passent sur une seconde ligne sous la marque et l'avatar (règle de la feuille de style de la planche). Les quatre noms de largeur et les largeurs de référence des rendus restent. |
+| §1.6 | Deux badges dans la barre latérale (Anomalies, Réservations et prêts) | **Déplacé** : l'entrée Activité porte le total des points à traiter (§9.3); les sous-onglets portent leurs compteurs (§9.2). Mêmes sources, même fraîcheur, mêmes règles « N+ » et point `unknown`. |
+| §2.1 à §2.5, §8.1, §8.6, §8.7, §8.9 (présentation) | Bande de cinq tuiles sous le titre, modules existants, rangées compactes | **Remplacé** par la page Aujourd'hui (§9.3). Les **sources**, les règles de lecture (§0.2), la ligne « rien à signaler » soumise aux lectures complètes, « Reconnaître » en place avec l'`AcknowledgeDialog` et sa clé d'idempotence, le lien de chaque tuile vers sa page filtrée et les critères d'honnêteté de §2.6 restent. |
+| §8.10 | Plafonds de hauteur à 390 px (2 600 / 2 900 px) et conditions de mesure | **Remplacé** par la décision de Philippe du 9 décembre 2026 sur l'image V3_390 approuvée : 3 600 px, 4 000 px quand une lecture n'est plus actualisée, sur le jeu de référence de §8.6. La hauteur est mesurée sur la colonne principale `.ag-shell__main`, conteneur de défilement depuis #249 : hauteur du document − `clientHeight` + `scrollHeight` de la colonne, stable. Les autres conditions de mesure (fenêtre, langue, fuseau, polices, jeu de référence) restent. |
+| §3.1 à §3.8 | Dossiers et listes du lot 3 | **Conservés** dans leur logique (tableaux, filtres immédiats, dossier à deux niveaux, aucun tri client); leur présentation suit les planches Parc et Activité (§9.4). Les planches montrent des listes en cartes, pas des tableaux : les pages Réservations, Prêts, Opérations et Audit gardent leurs tableaux au-delà de 1024 px **sauf** décision contraire de Philippe sur image (§9.7). |
+| §6 | Hors périmètre : refonte de l'identité, nouveaux jetons | **Levé** pour cette révision, dans les limites de #266. Landing : seuls le sélecteur de langue et « Se connecter » changent. iOS : #267, mandat distinct. API et base : toujours hors périmètre, aucun changement. |
+
+Tout ce qui n'est pas nommé ici reste en vigueur : §0.2, §0.4, §1 (sauf §1.6),
+§4, §5, §7, §8.2 à §8.5, §8.8.
+
+### 9.2 Coque : trois entrées, sous-onglets, panneau de compte
+
+- Barre supérieure, de gauche à droite : marque (symbole et « aegis »), trois
+  pastilles **Aujourd'hui / Parc / Activité**, bouton rond « Aide » et avatar.
+  La marque mène à Aujourd'hui, jamais au landing. La pastille active est en
+  encre (`aria-current="page"`); la pastille au repos est du verre.
+- Sous-onglets, pilule de verre sous le titre de page : Parc → **Équipements**
+  (compteur neutre : exemplaires lus) et **Casiers** (compteur `blocked` :
+  casiers hors ligne); Activité → **Réservations et prêts** (compteur
+  `unknown` : prêts en retard, source §1.6), **Anomalies** (compteur `anomaly` :
+  ouvertes, source §1.6) et **Audit** (sans compteur).
+- Adresses : les routes et paramètres d'URL de §0.1 restent la source de vérité;
+  les sous-onglets sont ces routes. Toute ancienne adresse reste valide et
+  s'ouvre dans la bonne entrée.
+- Panneau de compte (`V3Menu`), ouvert depuis l'avatar (`aria-haspopup="menu"`,
+  `aria-expanded`), 348 px, en verre épais : identité (avatar 48 px, nom, rôle et
+  courriel), puis **Langue** (valeur courante), **Affichage** (ouvre le
+  sous-panneau), **État du service** (valeur courante), **Changer le mot de
+  passe**, **Site public** (nouvel onglet, la session Manager est conservée),
+  **Se déconnecter** (en rôle `blocked`). Fermeture par Échap, clic extérieur ou
+  le bouton; le focus revient à l'avatar.
+- Sous-panneau **Affichage** (`V3Affichage`), 380 px, en-tête « ‹ Compte ·
+  Affichage · × » : cinq groupes à segments, **Thème** (Sombre / Clair /
+  Système), **Animations** (Animées / Réduites, aide « Réduites : fondus simples,
+  aucun déplacement. Le réglage du système l'emporte. »), **Ambiance du fond**
+  (En mouvement / Fixe, aide « Les lueurs dérivent lentement derrière les
+  cartes. »), **Recomposition au défilement** (Active / Arrêtée), **Transitions
+  entre les pages** (Actives / Arrêtées), puis la note « Mémorisé sur ce
+  navigateur. Aucun de ces réglages ne change les données affichées. » Chaque
+  groupe est un `radiogroup` nommé; mémorisation par navigateur; le sélecteur
+  d'apparence existant est remplacé par le groupe Thème.
+- Le bouton « Aide » conserve l'aide de page de §1.4.
+
+### 9.3 Aujourd'hui
+
+Remplace la Vue d'ensemble de §2. Ordre de lecture et contenu, d'après `V3`,
+`V3Calme`, `V3Degrade`, `V3Chargement` :
+
+1. **Titre** « Aegis aujourd'hui » (« aujourd'hui » en texte tertiaire), à droite
+   la lecture « Jeudi 3 décembre · lu à 16 h 24 HNE » avec son point de rôle
+   (`ready` à jour, losange `unknown` et « · non actualisé » après un échec, « ·
+   lecture en cours » pendant la première lecture) et le bouton « Actualiser »
+   (§1.5).
+2. **Grand chiffre et carte de tête** (grille 2/5 + 3/5). Le chiffre, 168 px, est
+   le **nombre de points à traiter** : anomalies ouvertes (`totalItems` de
+   `status=OPEN`) + prêts en retard observés (§1.6) + casiers **hors ligne**
+   (`GET /lockers/{id}/status`, statut de connexion). Il vaut « N+ » avec « points
+   à traiter, au moins » et « Lecture incomplète : l'état n'est pas confirmé »
+   dès qu'une des lectures est partielle ou en échec; il est en texte tertiaire
+   avec « Aucune intervention en attente · Toutes les lectures sont complètes et
+   à jour. » seulement sous les conditions de §2.2 et de l'écart accepté de §7
+   (lectures complètes et fraîches des opérations, des réservations et du
+   casier). Sous le chiffre, la composition : « 2 anomalies · 1 prêt en retard ·
+   1 casier hors ligne ». Le même total, sans composition, est le badge de
+   l'entrée Activité.
+   La **carte de tête** montre le premier élément de la file (§9.3, point 4) :
+   puce « À traiter en premier », instant serveur (« détectée à 15 h 52 »),
+   marque ronde de rôle, surligné « ANOMALIE · GRAVITÉ ÉLEVÉE », titre 28 px,
+   détail (cellule, équipement, code), actions « Reconnaître » (principal) et
+   « Ouvrir le dossier ». Fond : dégradé de gravité (identité, « Carte de tête »)
+   pour une gravité élevée; pour les autres cas la carte est de verre, avec les
+   puces de statut en tête (journée calme : « En ligne », « 1 opération en
+   cours », titre « Le casier est ouvert jusqu'à 23 h 59 », actions « Suivre
+   l'opération » et « Voir le casier »). En **lecture en échec**, la carte ambre
+   remplace la carte de tête : puce « Lecture incomplète », « dernière lecture
+   réussie à HH h MM », titre « Les prêts n'ont pas pu être lus », explication
+   (« Le service n'a pas répondu. … Aucun zéro n'est affiché à la place d'une
+   lecture manquante. »), « Réessayer » et l'identifiant de suivi.
+3. **Bande de cinq tuiles**, mêmes sources, mêmes liens et mêmes règles que §2.1
+   et §7 : icône ronde de verre à gauche, flèche ronde en encre à droite, libellé
+   15 px, valeur 52 px (texte « En ligne » / « Hors ligne » / « Indisponible » à
+   34 px), ligne de détail. Zéro en texte tertiaire avec « Aucune » / « Aucun »
+   seulement sur une lecture réussie; « Non actualisé » en puce `unknown`,
+   « 1+ » et « Lecture incomplète », « Indisponible » et « Lecture en erreur »
+   comme dessiné dans `V3Degrade`. Tuile Casier : « +N casier(s) » au-delà du
+   casier du P0.
+4. **Deux colonnes** (3/5 + 2/5). **File d'attente** : rangées numérotées (rang
+   rond), « Du plus urgent au moins urgent · N sur N »; ordre : anomalies
+   ouvertes par gravité puis date de détection, prêts en retard du plus ancien,
+   casiers hors ligne; chaque rangée porte ses puces (statut, gravité, « Non
+   actualisé » le cas échéant), titre 16 px, détail (cellule, code, instant) et
+   une action à droite : « Reconnaître » (principal pour le premier rang,
+   secondaire ensuite), « Ouvrir le prêt », « Voir le casier ». Une lecture en
+   échec garde sa place dans la file avec un rang « ? » et la mention « Prêts en
+   retard : lecture en erreur · Cette ligne reste visible tant que la lecture n'a
+   pas réussi ». En journée calme, la file montre l'opération en cours
+   (« Suivre ») et les réservations à venir (« Voir »), sous « Rien à traiter ».
+   **Casiers** : par casier, code en mono et puce de connexion, cellules en
+   cartes (code, « Porte ouverte · Déverrouillée », instant d'observation, puce
+   « Opération » quand une opération est en cours), cellule en **pointillé** avec
+   « dernier état connu » quand le casier est hors ligne ou la lecture périmée,
+   puis la note « Évalué par le serveur à HH h MM HNE. Cette lecture n'autorise
+   aucune ouverture. » (« Lu à … » en périmé).
+5. **Chargement** (`V3Chargement`) : silhouettes de verre aux formes finales,
+   titres et libellés de tuiles déjà écrits, `aria-busy`, « lecture en cours »,
+   bouton « Actualiser » en état « en cours »; aucun chiffre avant la première
+   lecture réussie; la note des casiers dit « Aucun chiffre n'est affiché avant
+   la première lecture réussie. »
+
+Ce qui ne figure plus : la ligne « rien à signaler » sous la bande (elle devient
+le grand chiffre à zéro), les notes « lectures distinctes » par module (l'aide
+de page les garde), le bouton « Modifier l'horaire » dans Aujourd'hui (il reste
+dans Parc · Casiers).
+
+### 9.4 Parc et Activité
+
+- **Parc · Équipements** (`V3Parc`) : sous-onglets, champ de recherche en pilule
+  (« Code ou modèle », §1.3), bascule « Exemplaires · Modèles », « Nouvel
+  exemplaire ». Grille de **cartes d'exemplaire** à gauche (nom 18 px, code en
+  mono, puces de disponibilité et d'empêchement, placement ou « Sans
+  placement », carte « Ajouter un exemplaire » en pointillé), dossier à droite
+  (« Exemplaire sélectionné », instant d'évaluation, titre, code et série,
+  « Empêchements non personnels » avec la phrase « L'aptitude finale dépend aussi
+  de la personne : elle se lit dans l'app du technicien. », liste clé-valeur,
+  actions « Modifier », « Placement », « Identifiants », « Archiver »). Les
+  règles de §3.5 et de §1.1 restent.
+- **Parc · Casiers** (`V3ParcCasiers`) : une carte par casier : puce de
+  connexion, code 22 px en mono, nom, **grande ligne** (« 8 jours sans signal »
+  ou « 16 h 24 dernier signal », §9.7 pour la durée), dernier signal, nombre de
+  cellules et mention « dernier état connu, pas l'état actuel » ou « observée à
+  HH h MM », cellules avec porte, serrure et équipement attendu (lignes à
+  icône), horaire et actions « Modifier l'horaire », « Opérations ». Légende de
+  page : « Trait plein : observé maintenant · Tirets : dernier état connu ».
+- **Activité · Anomalies** (`V3Activite`) : liste en cartes (« 3 anomalies · Par
+  gravité, puis de la plus récente à la plus ancienne »), filtres « État » et
+  « Gravité » en boutons, rangée sélectionnée en surface sélectionnée, dossier à
+  droite avec puces, titre, clé-valeur (équipement, cellule, opération,
+  preuves), rappel « Reconnaître indique que vous avez vu l'anomalie. Seul le
+  casier peut la résoudre, sur une observation cohérente. », actions
+  « Reconnaître » et « Voir dans l'audit ».
+- **Activité · Réservations et prêts** (`V3Prets`) : bascule « Prêts et
+  réservations · Opérations », filtres « État » et période; prêts ouverts du
+  plus ancien retard au plus récent; réservations « affichage de 3 sur N » avec
+  « Voir les N réservations »; dossier de prêt en lecture seule (puce « Lecture
+  seule » en pointillé), grande ligne de retard (§9.7), piste de l'opération
+  (« Demandée, Code du casier scanné, Autorisée, Porte ouverte, Observation
+  reçue, Retrait confirmé par le casier » avec instants), rappel « Un prêt en
+  retard ne rend pas l'équipement disponible. Le retour se confirme au casier,
+  pas ici. », liens « Voir dans l'audit », « Voir le casier ». Marqueurs de
+  chronologie : §8.5 inchangé.
+- **Activité · Audit** (`V3Audit`) : journal groupé par jour (« MERCREDI 25
+  NOVEMBRE »), rangées heure en mono · titre · détail · puce de résultat
+  (« Accepté », « Refusé », « À surveiller »), « Charger plus » (curseur serveur),
+  dossier d'événement en lecture seule avec clé-valeur (acteur, sujet,
+  transition, équipement, cellule, pour) et la phrase « Le journal ne s'efface
+  pas et ne se modifie pas. Chaque ligne vient du serveur. »
+
+### 9.5 Connexion et landing
+
+- **Connexion** (`V3Connexion`, `V3ConnexionEnCours`) : en-tête marque, lien
+  « Site public » et pilule de langue « FR | EN »; à gauche surligné
+  « L'ESSENTIEL, SOUS CONTRÔLE. », titre 104 px « Prêt. Autorisé. *Prouvé.* »
+  (« Prouvé. » en accent), description; à droite carte de verre 480 px :
+  « ESPACE ADMINISTRATEUR », « Connexion », « Accédez à Aegis Manager. », champs
+  à libellés persistants (hauteur 58 px, « Afficher » dans le champ mot de passe),
+  bouton principal pleine largeur « Se connecter » avec flèche, note « Compte
+  fourni par votre administrateur. »; pied « Aegis Manager · Administration »
+  et « Technicien ? Utilisez Aegis Mobile sur iPhone. ». Erreurs : selon les
+  états approuvés le 9 décembre 2026, l'avis se place au-dessus des champs, dans
+  la carte; les autres décisions de #79 restent (zone annoncée, aucun saut,
+  erreur de champ sous chaque champ).
+- **Landing** (`V3Landing`) : seuls le sélecteur de langue (pilule de verre
+  « FR | EN ») et « Se connecter » (bouton principal V3 avec ses états) changent.
+  Tout le reste de la page est inchangé, prouvé par comparaison de rendus.
+
+### 9.6 Acceptation et QA
+
+Les critères d'acceptation de #266 font foi; ils reprennent ceux de §2.6 et de
+§1.8 qui restent applicables (liens des tuiles, idempotence de « Reconnaître »,
+aucun zéro ni « rien à traiter » sur lecture en échec, instants, axe sans
+violation, aucun défilement horizontal). S'y ajoutent : trois entrées exactement
+et chaque ancienne section à deux clics au plus; la marque mène à Aujourd'hui;
+« Site public » ouvre un nouvel onglet et garde la session; chaque réglage
+d'Affichage arrête son mouvement et survit à un rechargement;
+`prefers-reduced-motion` l'emporte; onglet caché → ambiance en pause; 50 images
+par seconde au défilement d'Aujourd'hui avec ambiance en mouvement sur le
+portable de démonstration, sinon « Fixe » par défaut; aucun réglage ne change
+les données; contraste AA mesuré sur le verre dans les deux thèmes; rendus
+sombre, clair et mouvement réduit comparés aux planches par la QA. Captures dans
+`docs/design/manager-modernisation/captures/v3/`.
+
+### 9.7 Points à trancher par Philippe, sur image
+
+1. **Largeurs Compact et Étroit** : aucune planche V3 sous 1440 px. Web présente
+   une image rendue à 1024 et 390 px (Aujourd'hui, un Parc, une Activité, le
+   panneau de compte) avant de construire ces largeurs; Philippe refixe ensuite
+   les plafonds de §8.10. **Tranché le 9 décembre 2026** pour les plafonds :
+   3 600 / 4 000 px (§9.1).
+2. **Durées calculées** : « sans signal depuis 8 jours », « 7 j 23 h de retard »,
+   « échéance dans 148 jours » demandent une comparaison avec l'horloge du
+   client, interdite (§0.1, §8.5). Proposition de Design : la grande ligne montre
+   la **date et l'heure serveur** (« 25 nov. · 16 h 17 » avec « dernier
+   signal »; « 25 nov. · 17 h 15 » avec « due le »; « 30 avr. » avec « calibration
+   jusqu'au ») tant que le serveur ne fournit pas la durée évaluée.
+3. **Puces de statut** : les planches dessinent une petite marque de 9 px par
+   rôle; l'application a des icônes de 18 px approuvées (`StatusChip`).
+   Proposition de Design : garder les icônes de `StatusChip` (lisibilité,
+   accessibilité déjà vérifiées), dans la pilule et les couleurs des planches.
+4. **Tableaux du lot 3** : les planches montrent des listes en cartes; §3.3 a
+   décidé des tableaux pour Réservations, Prêts, Opérations et Audit. Proposition
+   de Design : tableaux conservés au-delà de 1024 px, habillés en verre; cartes
+   en dessous, comme déjà prévu.
+5. **États non dessinés** : erreurs de connexion (mot de passe refusé, trop de
+   tentatives, service indisponible, session expirée), en-tête du landing défilé
+   et sur mobile, tiroir de navigation sous 560 px, dialogues de `manager-forms/`
+   sur fond de verre. Chaque état reçoit une image approuvée avant construction.

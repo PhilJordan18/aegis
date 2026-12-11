@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react'
+import { useId, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type Ref } from 'react'
 import { useI18n } from '../../i18n/useI18n'
 import { operationAuditHref } from '../audit/operationAuditHref'
 import { transactionHref } from '../transactions/transactionHref'
@@ -7,6 +7,7 @@ import { Button, ButtonLink } from '../../ui/Button'
 import { Callout, DossierActions } from '../../ui/Callout'
 import { StatusChip } from '../../ui/StatusChip'
 import { StaleNotice } from '../catalog/StaleNotice'
+import { useRecompose } from '../display/useRecompose'
 import { UNRECOGNIZED } from '../catalog/contract'
 import { AnomalyAlert } from './AnomalyAlert'
 import type { AnomalyReadFailure } from './anomalyFailure'
@@ -51,6 +52,7 @@ export function AnomalyDossier({ anomaly, detail, loading, failure, stale, retry
   const groupId = useId()
   const alertRef = useRef<HTMLDivElement>(null)
   const focusLost = useRef(false)
+  const card = useRecompose<HTMLElement>()
   const t = m.anomalies
 
   // The stale notice that had focus is gone; its target exists only after this commit (WCAG 2.4.3).
@@ -62,16 +64,16 @@ export function AnomalyDossier({ anomaly, detail, loading, failure, stale, retry
 
   if (anomaly === undefined) {
     return (
-      <section className="ag-panel ag-dossier" aria-label={t.selectedOverline} aria-busy={loading || undefined}>
+      <section ref={card} className="ag-card ag-act-card ag-dossier" aria-label={t.selectedOverline} aria-busy={loading || undefined}>
         {failure !== null ? (
           <div className="ag-dossier__alert" ref={alertRef} tabIndex={-1}>
             <AnomalyAlert failure={failure} onRetry={onRetry} onBack={onBack} retrying={retrying} />
           </div>
         ) : (
           <div className="ag-dossier__skel" aria-hidden="true">
-            <span className="ag-skel__bar ag-skel__bar--title" />
-            <span className="ag-skel__bar ag-skel__bar--block" />
-            <span className="ag-skel__bar ag-skel__bar--facts" />
+            <span className="ag-sk ag-act-sk ag-act-sk--title" />
+            <span className="ag-sk ag-act-sk ag-act-sk--block" />
+            <span className="ag-sk ag-act-sk ag-act-sk--facts" />
           </div>
         )}
       </section>
@@ -79,9 +81,9 @@ export function AnomalyDossier({ anomaly, detail, loading, failure, stale, retry
   }
 
   return (
-    <section className="ag-panel ag-dossier" aria-labelledby={titleId}>
+    <section ref={card} className="ag-card ag-act-card ag-dossier" aria-labelledby={titleId}>
       {/* Scrolls on its own at ≥ 1024 px: focusable so the keyboard can scroll it (WCAG 2.1.1). */}
-      <div id={groupId} className="ag-dossier__scroll" tabIndex={0} role="group" aria-labelledby={titleId} ref={focusRef}>
+      <div id={groupId} className="ag-dossier__scroll ag-arrive" style={{ '--ag-i': 1 } as CSSProperties} tabIndex={0} role="group" aria-labelledby={titleId} ref={focusRef}>
         {stale && (
           <div className="ag-dossier__stale">
             <StaleNotice
@@ -212,6 +214,9 @@ function DossierBody({ anomaly, detail, loading, failure, retrying, titleId, onR
           {anomaly.status === 'OPEN' && <span className="ag-help">{t.acknowledgeHelp}</span>}
         </DossierActions>
       )}
+      <p className="ag-act-note">
+        <strong>{t.reminder}</strong> {t.reminderDetail}
+      </p>
 
       <Callout
         role={tone === 'none' ? 'neutral' : tone}

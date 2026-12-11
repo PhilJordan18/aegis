@@ -65,6 +65,22 @@ export interface AuthGateway {
   refreshSession(signal?: AbortSignal): Promise<GatewayResult<LoginResponse>>
   /** `POST /api/v1/auth/session/revoke` (09 §10.5): 204, idempotent, also without a cookie. */
   revokeSession(signal?: AbortSignal): Promise<GatewayResult<true>>
+  /**
+   * `POST /api/v1/auth/password` (09 §10.7, ADR-020): bearer only, exactly the two fields, no idempotency key and
+   * never replayed. 204 revokes every session of the account, this one included: the caller signs in again.
+   */
+  changePassword(accessToken: string, request: PasswordChangeRequest, signal?: AbortSignal): Promise<GatewayResult<true>>
+  /** `GET /api/v1/system/health` (09 §10.1): public, the minimal health of the service. */
+  serviceHealth(signal?: AbortSignal): Promise<GatewayResult<ServiceHealth>>
+}
+
+export interface PasswordChangeRequest {
+  readonly currentPassword: string
+  readonly newPassword: string
+}
+
+export interface ServiceHealth {
+  readonly up: boolean
 }
 
 /** Context default when no adapter is provided: every call honestly fails as unreachable. */
@@ -73,4 +89,6 @@ export const unconfiguredAuthGateway: AuthGateway = {
   currentProfile: async () => ({ kind: 'network', reason: 'notConfigured' }),
   refreshSession: async () => ({ kind: 'network', reason: 'notConfigured' }),
   revokeSession: async () => ({ kind: 'network', reason: 'notConfigured' }),
+  changePassword: async () => ({ kind: 'network', reason: 'notConfigured' }),
+  serviceHealth: async () => ({ kind: 'network', reason: 'notConfigured' }),
 }

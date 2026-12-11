@@ -229,14 +229,20 @@ jobs:
     # Xcode 26.3 (17C529) is pinned explicitly; this hosted configuration is
     # recorded as distinct from the development Mac (#67).
     runs-on: macos-26
-    # 75 min (#67, Philippe, 27 November): 45 min cancelled the first attempt of
-    # #253, #255, #256 and #257 (about 46-49 min, simulator load about 200, no test
-    # failure in their partial bundles) while #254 passed in 43m48s. Capacity only:
-    # tests, the single bounded retry and audit timeouts are unchanged. If 75 min
-    # expires, split the recipe from measured phase timings, not raise it again.
-    timeout-minutes: 75
+    # Split in three (#67, Philippe, 11 December): one standalone job reached its
+    # 75 min limit on #271 (UI tests 64 of 64.5 min of tests, about 4000 s). Each
+    # shard runs whole UI test classes balanced on those measured timings (about
+    # 21 min of tests each); the fast `pr` recipe stays one job. Capacity only:
+    # tests, the single bounded retry and audit timeouts are unchanged. If 45 min
+    # expires, rebalance the shards from measured class timings, not raise it.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.changes.outputs.ios_fast == 'true' && '["pr"]' || '["1", "2", "3"]') }}
+    timeout-minutes: 45
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      IOS_SHARD: ${{ matrix.shard != 'pr' && matrix.shard || '' }}
     defaults:
       run:
         working-directory: apps/ios
@@ -305,7 +311,7 @@ jobs:
             fi
           fi
           echo "IOS_RECIPE=$recipe" >> "$GITHUB_ENV"
-          echo "iOS recipe: **$recipe**" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "iOS recipe: **$recipe**${IOS_SHARD:+, shard **$IOS_SHARD** of 3}" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: iOS recipe
         # Philippe's decision of 25 November (#67): only the UI tests that failed
         # get one more attempt, two in total, on the same build. A persistent
@@ -318,7 +324,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ios-test-results
+          name: ios-test-results-${{ matrix.shard }}
           path: apps/ios/build/results/
           retention-days: 7
 

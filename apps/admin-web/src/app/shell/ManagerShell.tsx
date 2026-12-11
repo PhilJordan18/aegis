@@ -1,35 +1,27 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
 import { useSession } from '../../features/auth/session'
-import { AppearanceSwitch } from '../../features/appearance/AppearanceSwitch'
 import type { UserProfile } from '../../features/auth/contract'
-import { LanguageSwitch } from '../../features/language/LanguageSwitch'
-import type { Messages } from '../../i18n/messages'
-import { useNavBadges, type NavBadge } from '../../features/overview/navBadges'
+import type { PageHelpState } from '../../features/pageTools/usePageHelp'
 import { useI18n } from '../../i18n/useI18n'
-import { Brand } from '../../ui/Brand'
-import { Icon, type IconName } from '../../ui/Icon'
+import { Icon } from '../../ui/Icon'
 import { Link } from '../Link'
-import { pathOf } from '../routes'
+import { AccountPanel } from './AccountPanel'
+import { BarBrand } from './BarBrand'
+import { CountMark } from './CountMark'
+import { GROUPS, entryPath, sectionOf } from './navigation'
+import { useSectionBadges } from './sectionBadges'
 import './shell.css'
 
-/**
- * Order imposed by sections.md §5 and handoff §6 SidebarNav. Every section has its page: the Vue d'ensemble, Équipements
- * (the static preview in design-review builds, the protected page otherwise), Réservations et prêts, Casiers (the
- * read-only locker status), Anomalies and Audit (the read-only history). A section without a `path` would be drawn
- * as « à venir », with its legend.
- */
-const SECTIONS: readonly { id: keyof Messages['shell']['sections']; icon: IconName; path: string | null }[] = [
-  { id: 'overview', icon: 'grid', path: pathOf('overview') },
-  { id: 'equipment', icon: 'box', path: pathOf(__AEGIS_PREVIEW__ ? 'equipmentPreview' : 'equipment') },
-  { id: 'reservationsLoans', icon: 'calendar', path: pathOf('reservationsLoans') },
-  { id: 'lockers', icon: 'locker', path: pathOf('lockers') },
-  { id: 'anomalies', icon: 'alert', path: pathOf('anomalies') },
-  { id: 'audit', icon: 'list', path: pathOf('audit') },
-]
-
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+interface ShellProps {
+  readonly currentPath: string
+  readonly profile: UserProfile
+  readonly onSignOut: () => void
+  /** The page's help: the « Aide » button of the bar opens it under the page title. */
+  readonly help?: PageHelpState
+  readonly children: ReactNode
+}
 
 function initials(displayName: string, upperCase: (value: string) => string): string {
   return displayName
@@ -40,14 +32,12 @@ function initials(displayName: string, upperCase: (value: string) => string): st
     .join('')
 }
 
-interface ShellProps {
-  readonly currentPath: string
-  readonly profile: UserProfile
-  readonly onSignOut: () => void
-  readonly children: ReactNode
-}
-
-export function ManagerShell({ currentPath, profile, onSignOut, children }: ShellProps) {
+/**
+ * Manager V3 frame (#266, board « Aujourd'hui »): one bar with the logo (to Today), the three entries and, on the
+ * right, the page help and the avatar that opens the account panel. App mounts the ambient layer behind it; the
+ * main column is the scroll container (#249), so the bar stays in view.
+ */
+export function ManagerShell({ currentPath, profile, onSignOut, help, children }: ShellProps) {
   const { m } = useI18n()
   const session = useSession()
   const signOutState = session.status === 'authenticated' ? session.signOut : 'idle'
@@ -56,16 +46,27 @@ export function ManagerShell({ currentPath, profile, onSignOut, children }: Shel
       <a className="ag-skip" href="#contenu">
         {m.shell.skipLink}
       </a>
-      <nav className="ag-side" aria-label={m.shell.sectionsLabel}>
-        <div className="ag-side__brand">
-          <Brand />
+      <header className="ag-bar">
+        <BarBrand />
+        <GroupNav key={currentPath} currentPath={currentPath} />
+        <div className="ag-bar__end">
+          {help && (
+            <button
+              type="button"
+              className="ag-bar__icon"
+              aria-label={m.bar.help}
+              aria-expanded={help.open}
+              aria-controls={help.panelId}
+              onClick={help.toggle}
+            >
+              <Icon name="help" />
+            </button>
+          )}
+          <AccountMenu profile={profile} onSignOut={onSignOut} />
         </div>
-        <SectionList currentPath={currentPath} />
-        <AccountMenu profile={profile} onSignOut={onSignOut} />
-      </nav>
+      </header>
       <div className="ag-shell__main">
-        <CompactNav currentPath={currentPath} profile={profile} onSignOut={onSignOut} />
-        <div className="ag-shell__content">
+        <div className="ag-shell__content ag-page-enter" key={currentPath}>
           {/* Sign-out is a server revocation (ADR-016): until it is confirmed the session stays open, and says so. */}
           {signOutState === 'pending' && (
             <p className="ag-sr-only" role="status">
@@ -89,98 +90,92 @@ export function ManagerShell({ currentPath, profile, onSignOut, children }: Shel
 }
 
 /**
- * The badge is hidden from assistive technologies; the entry's name carries it (« Anomalies, 2 ouvertes »). An
- * unavailable count is a neutral dot, never a red zero (§1.6).
+ * The three entries. Under 560 px (board « Tiroir de navigation ») they move behind a menu button and open as a glass
+ * drawer under the bar, over a dimmed page; the button, Escape, a tap outside or choosing an entry closes it (the
+ * component is keyed by the path, so a new page starts closed). While open it is modal: the rest is inert and Tab
+ * wraps. Above 560 px the button is not rendered visible.
  */
-function badgeSpeech(badge: NavBadge, tone: 'anomaly' | 'unknown', m: Messages): string {
-  if (badge.kind === 'none') return ''
-  const anomalies = tone === 'anomaly'
-  if (badge.kind === 'unavailable') return anomalies ? m.shell.anomaliesBadgeUnavailable : m.shell.lateBadgeUnavailable
-  if (anomalies) return m.shell.anomaliesBadge({ count: badge.n })
-  return badge.partial ? m.shell.lateBadgePartial({ count: badge.n }) : m.shell.lateBadge({ count: badge.n })
-}
-
-function NavBadgeMark({ badge, tone }: { readonly badge: NavBadge; readonly tone: 'anomaly' | 'unknown' }) {
-  if (badge.kind === 'none') return null
-  if (badge.kind === 'unavailable') return <span className="ag-nav__badge ag-nav__badge--dot" aria-hidden="true" />
-  return (
-    <span className={`ag-nav__badge ag-nav__badge--${tone}`} aria-hidden="true">
-      {badge.n}
-      {badge.partial ? '+' : ''}
-    </span>
-  )
-}
-
-function SectionList({ currentPath }: { readonly currentPath: string }) {
+function GroupNav({ currentPath }: { readonly currentPath: string }) {
   const { m } = useI18n()
-  const badges = useNavBadges()
-  // The badge is hidden from assistive technologies; the entry's name carries it (« Anomalies, 2 ouvertes », §1.6).
-  const entryLabel = (id: (typeof SECTIONS)[number]['id']): string | undefined => {
-    const speech = id === 'anomalies' ? badgeSpeech(badges.anomalies, 'anomaly', m) : id === 'reservationsLoans' ? badgeSpeech(badges.late, 'unknown', m) : ''
-    return speech === '' ? undefined : `${m.shell.sections[id]}${speech}`
-  }
+  const badges = useSectionBadges()
+  const current = sectionOf(currentPath)?.group.id
+  const [open, setOpen] = useState(false)
+  const navId = useId()
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const navRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const button = buttonRef.current
+    const nav = navRef.current
+    // The open drawer is modal (QA #268): everything but the menu button and the entries is inert, and Tab wraps
+    // between them instead of reaching the dimmed page or leaving for the browser chrome.
+    const shell = button?.closest('.ag-shell')
+    const outside = shell
+      ? [...shell.querySelectorAll<HTMLElement>(':scope > :not(.ag-bar), :scope > .ag-bar > *')].filter(
+          (element) => element !== button && element !== nav && !element.classList.contains('ag-drawer-scrim'),
+        )
+      : []
+    for (const element of outside) element.inert = true
+    function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.defaultPrevented) return
+      if (event.key === 'Escape') {
+        setOpen(false)
+        button?.focus()
+        return
+      }
+      if (event.key !== 'Tab' || !button || !nav) return
+      const loop = [button, ...nav.querySelectorAll<HTMLElement>('a[href]')]
+      const index = loop.indexOf(document.activeElement as HTMLElement)
+      const next = index === -1 ? 0 : (index + (event.shiftKey ? -1 : 1) + loop.length) % loop.length
+      event.preventDefault()
+      loop[next]?.focus()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      for (const element of outside) element.inert = false
+    }
+  }, [open])
+
   return (
     <>
-      <ul className="ag-nav">
-        {SECTIONS.map((section) => (
-          <li key={section.id}>
-            {section.path !== null ? (
-              <Link
-                className="ag-nav__item"
-                to={section.path}
-                aria-current={section.path === currentPath ? 'page' : undefined}
-                aria-label={entryLabel(section.id)}
-              >
-                <Icon name={section.icon} />
-                {m.shell.sections[section.id]}
-                {section.id === 'anomalies' && <NavBadgeMark badge={badges.anomalies} tone="anomaly" />}
-                {section.id === 'reservationsLoans' && <NavBadgeMark badge={badges.late} tone="unknown" />}
-              </Link>
-            ) : (
-              <span className="ag-nav__item ag-nav__item--soon" aria-disabled="true">
-                <Icon name={section.icon} />
-                {m.shell.sections[section.id]}
-                <span className="ag-sr-only">{m.shell.soonSuffix}</span>
-                <span className="ag-soon" aria-hidden="true" />
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
-      {SECTIONS.some((section) => section.path === null) && (
-        <p className="ag-nav__legend" aria-hidden="true">
-          <span className="ag-soon" />
-          {m.shell.soonLegend}
-        </p>
-      )}
-    </>
-  )
-}
-
-function AccountDetails({ profile, onSignOut }: { readonly profile: UserProfile; readonly onSignOut: () => void }) {
-  const { m } = useI18n()
-  const session = useSession()
-  const pending = session.status === 'authenticated' && session.signOut === 'pending'
-  return (
-    <>
-      <div className="ag-menu__id">
-        <span className="ag-menu__name">{profile.displayName}</span>
-        <span className="ag-menu__mail">{profile.email}</span>
-      </div>
-      <div className="ag-menu__sep" />
-      <AppearanceSwitch />
-      <div className="ag-menu__sep" />
-      <LanguageSwitch />
-      <div className="ag-menu__sep" />
-      <button type="button" className="ag-menu__item" aria-disabled={pending || undefined} onClick={pending ? undefined : onSignOut}>
-        <Icon name="logout" />
-        {m.shell.signOut}
+      <button
+        ref={buttonRef}
+        type="button"
+        className="ag-bar__icon ag-bar__menu"
+        aria-label={open ? m.bar.closeMenu : m.bar.openMenu}
+        aria-expanded={open}
+        aria-controls={navId}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Icon name={open ? 'close' : 'menu'} />
       </button>
+      {open && <div className="ag-drawer-scrim" aria-hidden="true" onClick={() => setOpen(false)} />}
+      <nav ref={navRef} id={navId} className={`ag-nav3${open ? ' ag-nav3--open' : ''}`} aria-label={m.shell.sectionsLabel}>
+        {GROUPS.map((group) => (
+          <Link
+            key={group.id}
+            className="ag-nav3__pill"
+            to={entryPath(group)}
+            onClick={() => setOpen(false)}
+            // The entry marks where the page is; the sub-tab inside the page marks the page itself.
+            aria-current={group.id === current ? (group.sections.length === 1 ? 'page' : 'true') : undefined}
+            aria-label={group.id === 'activity' && badges.activity.speech !== '' ? `${m.bar.groups.activity}${badges.activity.speech}` : undefined}
+          >
+            {m.bar.groups[group.id]}
+            {group.id === 'activity' && <CountMark badge={badges.activity.badge} tone="anomaly" />}
+          </Link>
+        ))}
+      </nav>
     </>
   )
 }
 
-/** Disclosure, not role="menu": Tab moves through it, Escape and an outside click close it (handoff §6). */
+/**
+ * Disclosure, not role="menu": Tab moves through it, Escape and an outside click close it and give focus back to the
+ * avatar (handoff §6). The panel shows the account, or the Display settings in its place.
+ */
 function AccountMenu({ profile, onSignOut }: { readonly profile: UserProfile; readonly onSignOut: () => void }) {
   const { m, format } = useI18n()
   const [open, setOpen] = useState(false)
@@ -191,11 +186,15 @@ function AccountMenu({ profile, onSignOut }: { readonly profile: UserProfile; re
   useEffect(() => {
     if (!open) return
     function onPointerDown(event: PointerEvent) {
-      if (!containerRef.current?.contains(event.target as Node)) setOpen(false)
+      // A modal dialog opened from the panel (password) lives inside it, but its backdrop does not count as outside.
+      const target = event.target as Element
+      if (!containerRef.current?.contains(target) && !target.closest?.('dialog')) setOpen(false)
     }
-    // Escape closes the disclosure when focus is inside it, and gives focus back to its button.
     function onKeyDown(event: globalThis.KeyboardEvent) {
-      if (event.key !== 'Escape' || !containerRef.current?.contains(document.activeElement)) return
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      const active = document.activeElement
+      // Escape inside a modal dialog closes the dialog only.
+      if (!containerRef.current?.contains(active) || active?.closest('dialog')) return
       setOpen(false)
       buttonRef.current?.focus()
     }
@@ -207,116 +206,37 @@ function AccountMenu({ profile, onSignOut }: { readonly profile: UserProfile; re
     }
   }, [open])
 
+  const close = () => {
+    setOpen(false)
+    buttonRef.current?.focus()
+  }
+  const mark = initials(profile.displayName, format.upperCase)
+
   return (
     <div className="ag-account" ref={containerRef}>
       <button
         ref={buttonRef}
         type="button"
-        className="ag-account__button"
+        className="ag-avatar-btn"
+        aria-label={m.bar.account({ name: profile.displayName })}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((current) => !current)}
       >
-        <span className="ag-avatar" aria-hidden="true">
-          {initials(profile.displayName, format.upperCase)}
-        </span>
-        <span className="ag-account__who">
-          <span className="ag-account__name">{profile.displayName}</span>
-          <span className="ag-account__role">{m.shell.administratorRole}</span>
-        </span>
-        <Icon name="updown" className="ag-account__chevron" />
+        <span aria-hidden="true">{mark}</span>
       </button>
-      <div id={panelId} className="ag-menu" role="group" aria-label={m.shell.accountLabel} hidden={!open}>
-        <AccountDetails
-          profile={profile}
-          onSignOut={() => {
-            // The result, or its error, appears in the page: leave the disclosure and keep focus on its button.
-            setOpen(false)
-            buttonRef.current?.focus()
-            onSignOut()
-          }}
-        />
-      </div>
-    </div>
-  )
-}
-
-/** Below 1024 px: flat top bar and a modal drawer (native <dialog>: focus trapped, Escape, focus returned). */
-function CompactNav({ currentPath, profile, onSignOut }: Omit<ShellProps, 'children'>) {
-  const { m } = useI18n()
-  const dialogRef = useRef<HTMLDialogElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const titleId = useId()
-
-  function close() {
-    dialogRef.current?.close()
-  }
-
-  // A modal <dialog> makes the page inert, but Tab can still leave for the browser chrome: wrap it.
-  function wrapFocus(event: KeyboardEvent<HTMLDialogElement>) {
-    if (event.key !== 'Tab') return
-    const focusable = [...event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((element) => element.offsetParent !== null)
-    const first = focusable[0]
-    const last = focusable[focusable.length - 1]
-    if (!first || !last) return
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault()
-      last.focus()
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault()
-      first.focus()
-    }
-  }
-
-  return (
-    <>
-      <header className="ag-topbar">
-        <Brand />
-        <button
-          ref={triggerRef}
-          type="button"
-          className="ag-icon-button"
-          aria-label={m.shell.openMenu}
-          aria-haspopup="dialog"
-          onClick={() => dialogRef.current?.showModal()}
-        >
-          <Icon name="menu" />
-        </button>
-      </header>
-      <dialog
-        ref={dialogRef}
-        className="ag-drawer"
-        aria-labelledby={titleId}
-        onClose={() => triggerRef.current?.focus()}
-        onKeyDown={wrapFocus}
-        onClick={(event) => {
-          // Backdrop click, or a link followed from inside the drawer.
-          if (event.target === event.currentTarget || (event.target as Element).closest('a')) close()
+      <AccountPanel
+        id={panelId}
+        open={open}
+        profile={profile}
+        initials={mark}
+        onClose={close}
+        onSignOut={() => {
+          // The result, or its error, appears in the page: leave the panel and keep focus on the avatar.
+          close()
+          onSignOut()
         }}
-      >
-        <div className="ag-drawer__panel">
-          <div className="ag-drawer__head">
-            <h2 id={titleId} className="ag-drawer__title">
-              {m.shell.menuTitle}
-            </h2>
-            <button type="button" className="ag-icon-button" aria-label={m.shell.closeMenu} onClick={close}>
-              <Icon name="close" />
-            </button>
-          </div>
-          <nav aria-label={m.shell.sectionsLabel}>
-            <SectionList currentPath={currentPath} />
-          </nav>
-          <div className="ag-drawer__account" role="group" aria-label={m.shell.accountLabel}>
-            <AccountDetails
-              profile={profile}
-              onSignOut={() => {
-                close()
-                onSignOut()
-              }}
-            />
-          </div>
-        </div>
-      </dialog>
-    </>
+      />
+    </div>
   )
 }

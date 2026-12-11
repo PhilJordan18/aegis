@@ -209,7 +209,7 @@ export async function waitForLockerState(page: Page, mode: LockerMode, { english
   const long = { timeout: 20_000 }
   switch (mode) {
     case 'loading':
-      await page.locator('.ag-skel__bar').first().waitFor()
+      await page.locator('.ag-sk').first().waitFor()
       break
     case 'notFound':
     case 'serviceError':
@@ -225,7 +225,7 @@ export async function waitForLockerState(page: Page, mode: LockerMode, { english
       break
     default:
       await page.locator('.ag-lk__title').waitFor()
-      await page.locator('.ag-lk-table-wrap, .ag-lk__body .ag-help').first().waitFor()
+      await page.locator('.ag-lk-cells, .ag-lk__body .ag-help').filter({ visible: true }).first().waitFor()
   }
 }
 

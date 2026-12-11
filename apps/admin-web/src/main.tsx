@@ -5,6 +5,8 @@ import { createRoot } from 'react-dom/client'
 import './styles/fonts.css'
 import './styles/tokens.css'
 import './styles/base.css'
+import './styles/glass.css'
+import './styles/motion.css'
 import { clearCacheOnSessionChange, createQueryClient } from './api/serverState'
 import { App } from './app/App'
 import { createHistoryRouter, RouterContext } from './app/router'
@@ -12,6 +14,8 @@ import { AuditGatewayContext } from './features/audit/AuditGatewayContext'
 import { createHttpAuditGateway } from './features/audit/httpAuditGateway'
 import { createAppearanceController } from './features/appearance/appearance'
 import { AppearanceContext } from './features/appearance/useAppearance'
+import { createDisplayController } from './features/display/display'
+import { DisplayContext } from './features/display/useDisplay'
 import type { AuthGateway } from './features/auth/authGateway'
 import { AuthGatewayContext } from './features/auth/AuthGatewayContext'
 import { AnomalyGatewayContext } from './features/anomalies/AnomalyGatewayContext'
@@ -36,6 +40,7 @@ import { PreviewContext, type PreviewControls } from './preview/PreviewContext'
 const router = createHistoryRouter(window)
 const session = createSessionStore()
 const appearance = createAppearanceController(window)
+const display = createDisplayController(window)
 // Applies <html lang> before the first render; the explicit choice wins over the browser's languages.
 const locale = createLocaleController(window)
 const queryClient = createQueryClient()
@@ -79,6 +84,7 @@ createRoot(container).render(
     <QueryClientProvider client={queryClient}>
       <RouterContext value={router}>
         <AppearanceContext value={appearance}>
+          <DisplayContext value={display}>
           <LocaleContext value={locale}>
             <SessionContext value={session}>
               <AuthGatewayContext value={gateway}>
@@ -102,6 +108,7 @@ createRoot(container).render(
               </AuthGatewayContext>
             </SessionContext>
           </LocaleContext>
+          </DisplayContext>
         </AppearanceContext>
       </RouterContext>
     </QueryClientProvider>

@@ -57,7 +57,7 @@ describe('protected Équipements page', () => {
     const gateway = gatewayAnswering({ kind: 'ok', value: { ...adminProfile, displayName: 'Nom confirmé' }, requestId: null })
     renderProtected(gateway)
     expect(document.title).toBe('Équipements — Aegis Manager')
-    expect(screen.getByRole('heading', { level: 1, name: 'Équipements' })).toBeDefined()
+    expect(screen.getByRole('heading', { level: 1, name: 'Parc équipements' })).toBeDefined()
     expect(screen.getAllByText(adminProfile.displayName).length).toBeGreaterThan(0)
     await waitFor(() => expect(screen.getAllByText('Nom confirmé').length).toBeGreaterThan(0))
     expect(gateway.currentProfile).toHaveBeenCalledTimes(1)

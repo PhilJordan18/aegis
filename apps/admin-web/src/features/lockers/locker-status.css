@@ -1,88 +1,75 @@
 /*
- * Casiers: read-only locker status (PHY-01 #29). Same opaque surfaces and hairlines as Équipements;
- * panels, diagnostic block, facts and skeleton bars come from equipment.css. Opaque, no glass, no gradient.
+ * Parc · Casiers, V3 (#266, board V3ParcCasiers): one glass card per locker (`.ag-card` from glass.css), its compartments
+ * as small cards. A solid outline is observed now, a dashed one is the last known state. This file only places them.
  */
-.ag-lockers { flex: 1; min-height: 0; display: grid; grid-auto-rows: max-content; align-content: start; gap: 20px; overflow: auto; padding: 4px; }
-/* A locker panel is as tall as its content and the list scrolls: `.ag-panel` clips (overflow: hidden, min-height: 0), which
-   would cut the cells off in a short window instead of letting the list scroll. */
-.ag-lk { overflow: visible; min-height: auto; }
-.ag-lockers:focus-visible { outline-offset: -2px; }
-.ag-lockers--empty { overflow: visible; }
+.ag-lockers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.ag-lk-legend { font-size: 0.8125rem; color: var(--ag-text-2); }
+.ag-lk-pagefoot { font-size: 0.8125rem; color: var(--ag-text-2); }
+.ag-lk-card { min-height: 0; }
+.ag-lk-card:focus-visible { outline: 2px solid var(--ag-focus); outline-offset: 3px; }
 .ag-lk__empty-action { margin-top: 6px; }
+.ag-lk-card .ag-list__empty { padding: 0; }
 
-.ag-lk__body { padding: 24px 32px 20px; }
-.ag-lk__alert, .ag-lk__skel { padding: 24px 32px; display: grid; gap: 14px; align-content: start; }
-.ag-lk__skel .ag-skel__bar--title { width: 45%; height: 26px; }
-.ag-lk__skel .ag-skel__bar--block { width: 100%; height: 88px; border-radius: var(--ag-r-card); }
-.ag-lk__stale { margin-bottom: 16px; }
-.ag-lk__title {
-  margin-top: 8px; font-size: var(--ag-type-title-lg-size); line-height: var(--ag-type-title-lg-lh);
-  font-weight: var(--ag-type-title-lg-weight); letter-spacing: var(--ag-type-title-lg-track); overflow-wrap: anywhere;
-}
-.ag-lk__title:focus-visible { outline-offset: 4px; }
-/* The code moves whole to its own line when it fits there, and breaks only when it is longer than a line: a fixed no-wrap
-   overflowed a narrow panel for codes of 20 characters (WCAG 1.4.10). */
+.ag-lk__body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ag-lk__alert { display: grid; gap: 14px; align-content: start; }
+.ag-lk-card__top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ag-lk-card__go { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--ag-btn); color: var(--ag-btn-ink); }
+.ag-lk-card__names { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ag-lk__title { font-family: var(--ag-font-mono); font-size: 1.375rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.ag-lk__title:focus-visible { outline: 2px solid var(--ag-focus); outline-offset: 4px; }
+/* The code moves whole to its own line when it fits there, and breaks only when it is longer than a line (WCAG 1.4.10). */
 .ag-lk__code { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
-.ag-lk__links { margin-top: 12px; font-size: 0.9375rem; }
-.ag-lk__links .ag-link { min-height: 24px; display: inline-flex; align-items: center; }
-.ag-lk__top { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px 32px; align-items: start; }
-.ag-lk__top .ag-diag { margin-top: 0; }
-.ag-lk__signal { font-size: 0.875rem; font-weight: 500; color: var(--ag-text); }
-.ag-lk__window.ag-edit-card { padding: 16px; }
-.ag-lk__window-state { margin-top: 12px; font-size: var(--ag-eq-fact-value-size); font-weight: 600; }
-.ag-lk__window .ag-facts { margin-top: 12px; }
-.ag-lk__window .ag-help { margin-top: 12px; }
-.ag-lk__noschedule .ag-help { margin-top: 4px; }
-.ag-lk__sec { margin-top: 24px; }
-.ag-lk__foot { margin-top: 16px; }
+.ag-lk-card__name { color: var(--ag-text-2); overflow-wrap: anywhere; }
+.ag-lk-mono { font-family: var(--ag-font-mono); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 
-/* Compartments: a real table while the container is wide enough, stacked « label: value » lines below. */
-.ag-lk-table-wrap { margin-top: 12px; container-type: inline-size; }
-.ag-lk-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-.ag-lk-table th, .ag-lk-table td { padding: 10px 12px 10px 0; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--ag-separator); overflow-wrap: anywhere; }
-.ag-lk-table thead th { font-size: var(--ag-type-caption-size); font-weight: 500; color: var(--ag-text-2); white-space: nowrap; }
-.ag-lk-table tbody th { font-weight: 600; }
-.ag-lk-table__code { font-size: 0.9375rem; }
-.ag-lk-table tbody tr:last-child th, .ag-lk-table tbody tr:last-child td { border-bottom: 0; }
-.ag-lk-table__off th, .ag-lk-table__off td { color: var(--ag-text-2); }
-.ag-lk-table__none { color: var(--ag-text-2); }
-.ag-lk-table__label { display: none; }
+.ag-lk-card__signal { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; }
+.ag-lk-card__big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
+.ag-lk-card__big > .ag-tnum { font-size: 4rem; font-weight: 500; letter-spacing: -0.05em; line-height: 0.95; white-space: nowrap; }
+.ag-lk-card__unit { font-size: 1.0625rem; color: var(--ag-text-2); }
+.ag-lk-card__never { font-size: 1.5rem; font-weight: 500; letter-spacing: -0.02em; }
+.ag-lk-card__aside { display: flex; flex-direction: column; align-items: flex-end; text-align: right; font-size: 0.8125rem; color: var(--ag-text-2); }
+.ag-lk-card__note { font-size: 0.8125rem; color: var(--ag-text-2); }
+.ag-lk-card__note--unknown { color: var(--ag-unknown-fg); }
 
-@container (max-width: 759px) {
-  .ag-lk-table, .ag-lk-table tbody, .ag-lk-table tr, .ag-lk-table td, .ag-lk-table th { display: block; }
-  .ag-lk-table thead {
-    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-  }
-  .ag-lk-table tbody tr { padding: 12px 0; border-bottom: 1px solid var(--ag-separator); }
-  .ag-lk-table tbody tr:last-child { border-bottom: 0; }
-  .ag-lk-table th, .ag-lk-table td { border-bottom: 0; padding: 0; }
-  .ag-lk-table tbody th { margin-bottom: 6px; }
-  .ag-lk-table td { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; min-height: 30px; padding: 3px 0; }
-  .ag-lk-table__label { display: inline; font-size: var(--ag-type-caption-size); color: var(--ag-text-2); }
-}
+.ag-lk-card__cellshead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+.ag-lk-card__cellstitle { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9375rem; font-weight: 600; }
+.ag-lk-card__cellshead .ag-lk-card__aside { flex-direction: row; flex-wrap: wrap; gap: 0 8px; align-items: center; }
+.ag-lk-cells { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.ag-lk-cells--one { grid-template-columns: minmax(0, 1fr); }
+.ag-lk-cell { min-width: 0; border-radius: 18px; background: var(--ag-glass-ic); border: 1px solid var(--ag-glass-border); }
+.ag-lk-cell--stale { background: transparent; border: 1px dashed var(--ag-control-border); }
+.ag-lk-cell__in { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; font-size: 0.8125rem; }
+.ag-lk-cell__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-bottom: 4px; }
+.ag-lk-cell__code { font-family: var(--ag-font-mono); font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
+.ag-lk-cell__ln { display: flex; align-items: center; gap: 8px; }
+.ag-lk-cell__state { font-weight: 500; }
+.ag-lk-cell__meta { color: var(--ag-text-2); overflow-wrap: anywhere; }
+.ag-lk-cell--off .ag-lk-cell__code { color: var(--ag-text-2); }
 
-@media (max-width: 1279px) {
-  .ag-lk__top { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 1023px) {
-  .ag-lockers { overflow: visible; padding: 0; }
-  .ag-lk__body { padding: 20px; }
-  .ag-lk__alert, .ag-lk__skel { padding: 20px; }
-}
-@media (max-width: 479px) {
-  .ag-lk__body, .ag-lk__alert, .ag-lk__skel { padding: 16px; }
-}
+.ag-lk-card__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.ag-lk-card__window { font-size: 0.8125rem; color: var(--ag-text-2); }
+.ag-lk-card__zone { margin-top: 2px; }
+.ag-lk__stale { margin-bottom: 2px; }
 
+/* Skeleton: the final shapes of a card. */
+.ag-lk-sk { display: flex; flex-direction: column; gap: 14px; }
+.ag-lk-sk__chip { width: 96px; height: 28px; border-radius: 999px; }
+.ag-lk-sk__title { width: 60%; height: 26px; }
+.ag-lk-sk__big { width: 45%; height: 60px; border-radius: 14px; }
+.ag-lk-sk__cells { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ag-lk-sk__cells .ag-sk { height: 104px; border-radius: 18px; }
+
+@media (max-width: 1100px) {
+  .ag-lockers { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 559px) {
+  .ag-lk-cells { grid-template-columns: minmax(0, 1fr); }
+  .ag-lk-card__big > .ag-tnum { font-size: 3rem; }
+  .ag-lk-card__aside { align-items: flex-start; text-align: left; }
+}
 @media (forced-colors: active) {
-  .ag-lk-table th, .ag-lk-table td, .ag-lk-table tbody tr { border-color: CanvasText; }
+  .ag-lk-cell { border-color: CanvasText; }
 }
-
-/* The note over a table of last-known values: a plain sentence, no alert colour, since it describes data and is not a fault. */
-.ag-lk__lastknown { margin-bottom: 8px; font-size: var(--ag-type-small-size); line-height: 1.45; color: var(--ag-text-2); }
-
-/* Heading of the schedule with its edit action (CFG-02 #28, approved for P0). */
-.ag-lk__window-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.ag-lk__window-head .ag-sec-title { margin: 0; }
 
 /* Errors reported by the hub (#29): a plain list of the v3 chip and text styles, no alert colour on the whole block, since a
    reported error is information about the device, not a verdict on the locker. */

@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Link } from '../app/Link'
-import { PageHeading } from '../app/PageHeading'
 import { useLocation, useRouter } from '../app/router'
 import { pathOf } from '../app/routes'
 import { ManagerShell } from '../app/shell/ManagerShell'
@@ -11,13 +10,14 @@ import { useCurrentAdminProfile } from '../features/auth/useCurrentAdminProfile'
 import { operationChip, operationTypeLabel, shownOrder, transactionTimes } from '../features/transactions/transactionPresentation'
 import { classifyTransactionFailure } from '../features/transactions/transactionFailure'
 import { hasFilters, NO_FILTERS, readTransactionLocation, transactionHref, type TransactionFilterValues, type TransactionView } from '../features/transactions/transactionHref'
+import { ActivityHead } from '../features/transactions/ActivityHead'
 import { TransactionDossier } from '../features/transactions/TransactionDossier'
 import { TransactionFilters } from '../features/transactions/TransactionFilters'
 import { TransactionList } from '../features/transactions/TransactionList'
 import { useTransactionDetail, useTransactionList, type TransactionRecord } from '../features/transactions/useTransactionQueries'
 import { queryKeys } from '../api/queryKeys'
 import { LabelIndexNotice } from '../features/labels/LabelIndexNotice'
-import { HelpButton, HelpPanel } from '../features/pageTools/PageHelp'
+import { HelpPanel } from '../features/pageTools/PageHelp'
 import { RefreshControl } from '../features/pageTools/RefreshControl'
 import { usePageHelp } from '../features/pageTools/usePageHelp'
 import { LAB_TIME_ZONE } from '../features/catalog/assetPresentation'
@@ -25,7 +25,7 @@ import { refreshLabelIndex, useLabelIndex } from '../features/labels/useLabelInd
 import { useI18n } from '../i18n/useI18n'
 import '../app/page.css'
 import '../features/catalog/equipment.css'
-import { useRecordsLayout } from '../features/pageTools/useRecordsLayout'
+import { useActivityLayout } from '../features/transactions/useActivityLayout'
 import '../features/transactions/transactions.css'
 
 /** The dossier sits under the card rows below 1024 px, out of sight after a selection (Design §8.3). */
@@ -56,8 +56,8 @@ function recordName(record: TransactionRecord, i18n: ReturnType<typeof useI18n>)
  */
 export function ReservationsLoansPage({ sessionProfile }: { readonly sessionProfile: UserProfile }) {
   const i18n = useI18n()
-  // Design §8.3: card rows beside the dossier from 1024 px, the table beside a 480 px dossier from 1280 px.
-  const layout = useRecordsLayout()
+  // #266 decision: glass table beside a narrower dossier from 1024 px (full columns from 1280 px); cards below.
+  const layout = useActivityLayout()
   const { m } = i18n
   const t = m.reservations
   const labels = useLabelIndex()
@@ -141,22 +141,11 @@ export function ReservationsLoansPage({ sessionProfile }: { readonly sessionProf
   ]
 
   return (
-    <ManagerShell currentPath={pathOf('reservationsLoans')} profile={profile} onSignOut={signOut}>
-      <main id="contenu" className="ag-page" tabIndex={-1}>
-        <header className="ag-page__head">
-          <div className="ag-page__titles">
-            <PageHeading className="ag-page__title">{t.heading}</PageHeading>
-            <p className="ag-page__lead">{t.lead}</p>
-            <nav className="ag-tabs" aria-label={t.viewsLabel}>
-              {tabs.map((tab) => (
-                <Link key={tab.view} className="ag-tabs__tab" to={transactionHref({ view: tab.view })} aria-current={tab.view === view ? 'page' : undefined}>
-                  {tab.label}
-                </Link>
-              ))}
-            </nav>
-          </div>
-          <div className="ag-page__actions">
-            <HelpButton help={help} />
+    <ManagerShell currentPath={pathOf('reservationsLoans')} profile={profile} onSignOut={signOut} help={help}>
+      <main id="contenu" className="ag-page ag-act" tabIndex={-1}>
+        <ActivityHead
+          section="reservationsLoans"
+          actions={
             <RefreshControl
               busy={refreshing}
               readAt={shownPage === undefined || readAt === 0 ? null : readAt}
@@ -170,13 +159,27 @@ export function ReservationsLoansPage({ sessionProfile }: { readonly sessionProf
                 return read.isSuccess && (file === undefined || file.isSuccess)
               }}
             />
-          </div>
-        </header>
-
-        <HelpPanel help={help}>
-          <p>{m.pageTools.labHours({ zone: LAB_TIME_ZONE })}</p>
-          {labels.health === 'partial' && <p>{m.labels.partial}</p>}
-        </HelpPanel>
+          }
+          help={
+            <HelpPanel help={help}>
+              <p>{t.lead}</p>
+              <p>{m.pageTools.labHours({ zone: LAB_TIME_ZONE })}</p>
+              {labels.health === 'partial' && <p>{m.labels.partial}</p>}
+            </HelpPanel>
+          }
+          tools={
+            <>
+              <nav className="ag-glass ag-act-views" aria-label={t.viewsLabel}>
+                {tabs.map((tab) => (
+                  <Link key={tab.view} to={transactionHref({ view: tab.view })} aria-current={tab.view === view ? 'page' : undefined}>
+                    {tab.label}
+                  </Link>
+                ))}
+              </nav>
+              <TransactionFilters key={view} view={view} values={filters} onApply={apply} />
+            </>
+          }
+        />
 
         <LabelIndexNotice health={labels.health} onRetry={labels.retry} />
 
@@ -189,13 +192,6 @@ export function ReservationsLoansPage({ sessionProfile }: { readonly sessionProf
         <div className="ag-sr-only" role="status">
           {operationNote}
         </div>
-
-        <TransactionFilters
-          key={view}
-          view={view}
-          values={filters}
-          onApply={apply}
-        />
 
         <div className={`ag-eq${layout === 'cards' ? '' : ' ag-eq--table'}${showDossier ? '' : ' ag-eq--single'}`}>
           <TransactionList

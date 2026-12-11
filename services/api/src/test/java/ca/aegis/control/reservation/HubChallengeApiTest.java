@@ -32,6 +32,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -93,6 +94,17 @@ abstract class HubChallengeApiTest extends ApiIntegrationTest {
                 WHERE id = :id
                 """).param("past", ReservationFixtures.utc(ReservationFixtures.PAST)).param("id", device).update();
         boot(1);
+    }
+
+    /**
+     * The scans recorded here are real evidence in the shared test database: a returned or confirmed asset stays
+     * PRESENT, and so READY, for every context that evaluates stored observations. Archiving it keeps it out of the
+     * catalog that TechnicianCatalogApiTests checks globally, whatever order the classes run in.
+     */
+    @AfterEach
+    void withdrawTheAssetFromTheSharedCatalog() {
+        jdbc.sql("UPDATE aegis.assets SET archived_at = :now, updated_at = :now WHERE id = :id")
+                .param("now", ReservationFixtures.utc(clock.instant())).param("id", asset).update();
     }
 
     void assertEnded(UUID operation, String status, String challenge, String reason) throws Exception {
