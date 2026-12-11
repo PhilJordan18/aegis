@@ -201,10 +201,12 @@ final class V3EvidenceUITests: XCTestCase {
         app = launch(scenario: "checkout", tab: "activity", arguments: Self.largest, language: "en")
         prepare(app)
         submit(app)
-        XCTAssertTrue(element(app, "operation.countdown").waitForExistence(timeout: 15))
+        // The phase list, not the countdown: the scenario may already be
+        // confirmed, and both states show the eyebrow and the phases.
+        let phases = element(app, "operation.phases")
+        XCTAssertTrue(phases.waitForExistence(timeout: 15))
         settle(app)
         capture(app, "ax5-en-operation-progress-dark")
-        let phases = element(app, "operation.phases")
         for _ in 0..<6 where !(phases.exists && phases.isHittable) { app.swipeUp() }
         settle(app)
         capture(app, "ax5-en-operation-phases-dark")
