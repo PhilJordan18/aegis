@@ -78,6 +78,8 @@ PR_UI_TESTS=(
 # exceeded 75 min. Whole UI test classes, balanced on the class durations
 # measured on #271 (11 December 2026): about 1260 s each. Shard 3 runs every
 # standalone test the first two do not name, so a new class is never dropped.
+# On #274, Xcode 26.3 still ran the Swift Testing unit target in shard 3 despite
+# -skip-testing:AegisMobileTests (about 7 s): duplicated, never missing.
 STANDALONE_SHARD_1=(
     "AegisMobileTests"
     "AegisMobileUITests/CheckoutUITests"

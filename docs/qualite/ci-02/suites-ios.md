@@ -207,7 +207,9 @@ La liste non visuelle est volontairement étroite. La session iOS peut l'élargi
   unique dépassait 75 min sur #271 : environ 4000 s de tests, dont 3807 s de tests UI.
   - Le découpage se fait par classes de tests UI entières, équilibrées sur les durées
     mesurées sur #271 : environ 1260 s par shard.
-  - Les tests unitaires sont dans le shard 1.
+  - Les tests unitaires sont dans le shard 1. Sur #274, Xcode 26.3 les a aussi exécutés
+    dans le shard 3 malgré `-skip-testing:AegisMobileTests`. Ils sont donc en double,
+    jamais absents, pour environ 7 s.
   - Le shard 3 exécute tout ce que les deux premiers ne nomment pas, donc une nouvelle
     classe n'est jamais oubliée.
   - La recette `pr` reste un seul job « iOS tests (pr) ».
