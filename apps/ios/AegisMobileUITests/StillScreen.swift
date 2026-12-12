@@ -123,18 +123,30 @@ extension XCUIApplication {
     /// before the first full audit, which still runs once. Whether this is
     /// enough is measured from the result bundles, not assumed.
     ///
-    /// This adds a check and hides nothing: any issue it reports, or its
-    /// abandonment, fails the test, and its duration is recorded beside the
-    /// others.
+    /// Element detection has a cold start of its own, which that warm-up
+    /// does not pay: on the hosted runners of #271 and #274, 143 warm element
+    /// detections took 4.4 s at most, and 2 of the 5 first ones of a process
+    /// were abandoned at about 15 s. A second narrow call, element detection
+    /// alone, pays it as well.
+    ///
+    /// This adds checks and hides nothing: any issue they report, or their
+    /// abandonment, fails the test, and their durations are recorded beside
+    /// the others.
     @MainActor
     private func warmUpAccessibilityAudit() throws {
+        try warmUpCall(.sufficientElementDescription, "element descriptions")
+        try warmUpCall(.elementDetection, "element detection")
+    }
+
+    @MainActor
+    private func warmUpCall(_ types: XCUIAccessibilityAuditType, _ scope: String) throws {
         let start = Date.now
         func record(_ outcome: String) {
             let seconds = String(format: "%.1f", Date.now.timeIntervalSince(start))
-            XCTContext.runActivity(named: "Accessibility audit warm-up \(outcome) in \(seconds) s") { _ in }
+            XCTContext.runActivity(named: "Accessibility audit warm-up \(outcome) in \(seconds) s (\(scope))") { _ in }
         }
         do {
-            try performAccessibilityAudit(for: .sufficientElementDescription) { _ in false }
+            try performAccessibilityAudit(for: types) { _ in false }
             record("completed")
         } catch {
             record("ended with an error")
