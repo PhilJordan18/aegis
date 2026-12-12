@@ -20,6 +20,10 @@ enum class Reason : uint8_t {
   LockActuationFailed,
   PreviousExecutionUncertain,
   InternalDeviceError,
+  // Appended: the journal stores the numeric value, so earlier values never change.
+  LocalOperationInProgress,
+  CellUnreachable,
+  DoorStateUnsafe,
 };
 const char* reasonName(Reason reason);
 const char* reasonDetail(Reason reason);  // fixed diagnostic text, no received value
@@ -77,6 +81,8 @@ class CommandInbox {
   InboundResult accept(const Message& message, int64_t nowUnix, bool clockSynchronized);
   // Persists EXECUTING. False (no slot, or the write failed) means: do not actuate.
   bool begin(const Command& command, int64_t nowUnix);
+  // Journals a refusal decided before any actuation (cell or door state); it consumes nothing.
+  void reject(const Command& command, Reason reason, int64_t nowUnix);
   void finish(const Command& command, bool actuated);
   // Uncertain commands whose rejection was not yet published, one per call.
   const JournalEntry* nextUncertain() const;
@@ -96,7 +102,9 @@ class CommandInbox {
   uint32_t seq_ = 0;
 };
 
-// "2026-09-16T14:33:00Z" only, as the contract writes instants (§3.2).
+// "2026-09-16T14:33:00Z", with an optional fraction of 1 to 3 digits before the Z (doc 10 §3.3);
+// the backend writes milliseconds. The fraction is dropped: an instant rounds down to its second.
 bool parseInstant(const char* text, int64_t* unixSeconds);
+constexpr size_t INSTANT_IN_LEN = 25;  // "2026-09-16T14:33:00.123Z" and the terminator
 
 }  // namespace aegis

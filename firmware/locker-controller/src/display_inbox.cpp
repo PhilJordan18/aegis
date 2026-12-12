@@ -214,7 +214,7 @@ DisplayResult DisplayInbox::accept(const Message& message, const char* sessionId
   }
 
   DisplayInstruction& in = r.instruction;
-  char schema[8], type[32], lockerId[UUID_LEN], issued[24], expires[24], reasonCode[48];
+  char schema[8], type[32], lockerId[UUID_LEN], issued[INSTANT_IN_LEN], expires[INSTANT_IN_LEN], reasonCode[48];
   uint64_t revision = 0;
   Field fields[] = {
       {"schemaVersion", false, schema, sizeof(schema), nullptr},

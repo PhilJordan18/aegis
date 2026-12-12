@@ -10,6 +10,7 @@ trap 'rm -rf "$work"' EXIT
 
 # The cell sketch carries its own copy of the frame (see the header comment); they must not drift.
 cmp "$src/cell_frame.h" "$here/../../../cell-controller/src/cell_frame.h"
+cmp "$src/cell_state.h" "$here/../../../cell-controller/src/cell_state.h"
 
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -O0 -fsanitize=address,undefined \
   "$here/test_hub.cpp" "$src/hub_messages.cpp" "$src/hub_link.cpp" "$src/command_inbox.cpp" "$src/cell_link.cpp" "$src/display_inbox.cpp" "$src/i2c_display.cpp" -o "$work/test_hub"

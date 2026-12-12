@@ -1,16 +1,19 @@
 #pragma once
 
-// Hub <-> cell frame, version 3, on each RS-485 segment (ADR-002). Specified in
+// Hub <-> cell frame, version 4, on each RS-485 segment (ADR-002). Specified in
 // firmware/locker-controller/README.md, "Cell link frame". Aegis's own format, not Modbus.
 //
 // One ASCII line per frame:  <body>,<CRC-16/CCITT-FALSE of body, 4 uppercase hex>\n
 //   PING  hub -> cell : P,<seq 8 hex>
 //   SCAN  hub -> cell : S,<seq 8 hex>                    starts a scan window, then answered like a PING
 //   TAG?  hub -> cell : T,<seq 8 hex>,<index 2 hex>      asks for one tag of the finished window
-//   REPLY cell -> hub : R,<seq>,<cellAddress 2 hex>,<bootId 8 hex>,<resetCode 2 hex>,<lock><reader>,
+//   UNLOCK hub -> cell: U,<seq 8 hex>                    one capped lock pulse, then answered like a PING
+//   REPLY cell -> hub : R,<seq>,<cellAddress 2 hex>,<bootId 8 hex>,<resetCode 2 hex>,<lock><reader><door><pulse>,
 //                       <scan><tagCount 2 hex><scanReader>
 //     lock       : L locked, U unlocked, ? unknown        (latch status switch)
 //     reader     : H healthy, F faulted, ? unknown        (local UHF reader, between scans)
+//     door       : O open, C closed, ? unknown            (door switch)
+//     pulse      : A this UNLOCK started a pulse, N this UNLOCK was refused, - not an UNLOCK
 //     scan       : I no result, W window running, D window done
 //     scanReader : H, F or ? for the finished window      (- while there is no finished window)
 //   TAG   cell -> hub : E,<seq>,<cellAddress 2 hex>,<index 2 hex>,<readCount 4 hex>,<EPC, 2 to 32 hex>
@@ -90,6 +93,8 @@ inline bool parsePing(const char* body, uint32_t* seq, char kind = 'P') {
   return strlen(body) == 10 && body[0] == kind && body[1] == ',' && parseHex(body + 2, 8, seq);
 }
 inline bool parseScan(const char* body, uint32_t* seq) { return parsePing(body, seq, 'S'); }
+inline size_t encodeUnlock(uint32_t seq, char* out, size_t cap) { return encodePing(seq, out, cap, 'U'); }
+inline bool parseUnlock(const char* body, uint32_t* seq) { return parsePing(body, seq, 'U'); }
 
 inline size_t encodeTagRequest(uint32_t seq, uint8_t index, char* out, size_t cap) {
   char body[16];
@@ -151,6 +156,11 @@ constexpr char SCAN_NONE = 'I';
 constexpr char SCAN_RUNNING = 'W';
 constexpr char SCAN_DONE = 'D';
 constexpr char NO_WINDOW = '-';
+constexpr char DOOR_OPEN = 'O';
+constexpr char DOOR_CLOSED = 'C';
+constexpr char PULSE_STARTED = 'A';
+constexpr char PULSE_REFUSED = 'N';
+constexpr char NOT_UNLOCK = '-';
 
 struct Reply {
   uint32_t seq;
@@ -159,6 +169,8 @@ struct Reply {
   uint8_t resetCode;   // esp_reset_reason_t of the cell, for diagnosis only
   char lock = STATE_UNKNOWN;
   char reader = STATE_UNKNOWN;
+  char door = STATE_UNKNOWN;
+  char pulse = NOT_UNLOCK;
   char scan = SCAN_NONE;
   uint8_t tagCount = 0;
   char scanReader = NO_WINDOW;
@@ -166,6 +178,8 @@ struct Reply {
 
 inline bool isLock(char c) { return c == LOCK_LOCKED || c == LOCK_UNLOCKED || c == STATE_UNKNOWN; }
 inline bool isReader(char c) { return c == READER_HEALTHY || c == READER_FAULTED || c == STATE_UNKNOWN; }
+inline bool isDoor(char c) { return c == DOOR_OPEN || c == DOOR_CLOSED || c == STATE_UNKNOWN; }
+inline bool isPulse(char c) { return c == PULSE_STARTED || c == PULSE_REFUSED || c == NOT_UNLOCK; }
 inline bool isScan(char c) { return c == SCAN_NONE || c == SCAN_RUNNING || c == SCAN_DONE; }
 // A finished window carries its reader verdict; otherwise there is none.
 inline bool scanFits(char scan, uint8_t tags, char scanReader) {
@@ -174,38 +188,47 @@ inline bool scanFits(char scan, uint8_t tags, char scanReader) {
   return scanReader == NO_WINDOW && tags == 0;
 }
 
-// Contract values of doc 10 §14 (lockState, readerStatus).
+// Contract values of doc 10 §14 (lockState, readerStatus, doorState).
 inline const char* lockStateName(char c) {
   return c == LOCK_LOCKED ? "LOCKED" : c == LOCK_UNLOCKED ? "UNLOCKED" : "UNKNOWN";
+}
+inline const char* doorStateName(char c) {
+  return c == DOOR_OPEN ? "OPEN" : c == DOOR_CLOSED ? "CLOSED" : "UNKNOWN";
 }
 inline const char* readerStatusName(char c) {
   return c == READER_HEALTHY ? "HEALTHY" : c == READER_FAULTED ? "FAULTED" : "UNKNOWN";
 }
 
 inline size_t encodeReply(const Reply& r, char* out, size_t cap) {
-  if (!isLock(r.lock) || !isReader(r.reader) || !scanFits(r.scan, r.tagCount, r.scanReader)) return 0;
+  if (!isLock(r.lock) || !isReader(r.reader) || !isDoor(r.door) || !isPulse(r.pulse) ||
+      !scanFits(r.scan, r.tagCount, r.scanReader)) {
+    return 0;
+  }
   char body[40];
-  snprintf(body, sizeof(body), "R,%08lX,%02X,%08lX,%02X,%c%c,%c%02X%c", static_cast<unsigned long>(r.seq),
-           r.cellAddress, static_cast<unsigned long>(r.bootId), r.resetCode, r.lock, r.reader, r.scan, r.tagCount,
-           r.scanReader);
+  snprintf(body, sizeof(body), "R,%08lX,%02X,%08lX,%02X,%c%c%c%c,%c%02X%c", static_cast<unsigned long>(r.seq),
+           r.cellAddress, static_cast<unsigned long>(r.bootId), r.resetCode, r.lock, r.reader, r.door, r.pulse,
+           r.scan, r.tagCount, r.scanReader);
   return seal(body, out, cap);
 }
 
 inline bool parseReply(const char* b, Reply* r) {
   uint32_t address, reset, tags;
-  if (strlen(b) != 33 || b[0] != 'R' || b[1] != ',' || b[10] != ',' || b[13] != ',' || b[22] != ',' ||
-      b[25] != ',' || b[28] != ',' || !parseHex(b + 2, 8, &r->seq) || !parseHex(b + 11, 2, &address) ||
+  if (strlen(b) != 35 || b[0] != 'R' || b[1] != ',' || b[10] != ',' || b[13] != ',' || b[22] != ',' ||
+      b[25] != ',' || b[30] != ',' || !parseHex(b + 2, 8, &r->seq) || !parseHex(b + 11, 2, &address) ||
       !parseHex(b + 14, 8, &r->bootId) || !parseHex(b + 23, 2, &reset) || !isLock(b[26]) || !isReader(b[27]) ||
-      !parseHex(b + 30, 2, &tags) || tags > MAX_SCAN_TAGS || !scanFits(b[29], static_cast<uint8_t>(tags), b[32])) {
+      !isDoor(b[28]) || !isPulse(b[29]) || !parseHex(b + 32, 2, &tags) || tags > MAX_SCAN_TAGS ||
+      !scanFits(b[31], static_cast<uint8_t>(tags), b[34])) {
     return false;
   }
   r->cellAddress = static_cast<uint8_t>(address);
   r->resetCode = static_cast<uint8_t>(reset);
   r->lock = b[26];
   r->reader = b[27];
-  r->scan = b[29];
+  r->door = b[28];
+  r->pulse = b[29];
+  r->scan = b[31];
   r->tagCount = static_cast<uint8_t>(tags);
-  r->scanReader = b[32];
+  r->scanReader = b[34];
   return true;
 }
 

@@ -25,13 +25,16 @@ executes authorized commands (not implemented yet) and reports facts.
   compartment's `connectionStatus`: `UNKNOWN` until the first result, `CONNECTED` once the
   expected cell answers, `DISCONNECTED` after 3 polls in a row without a valid answer or as
   soon as **another** cell answers on that port (a swapped cable). While the link is `CONNECTED`,
-  `lockState` and `readerStatus` are what the cell put in its last counted answer; otherwise both
-  are `UNKNOWN`, never the last value seen. `doorState` stays `UNKNOWN` (no door sensor yet).
+  `lockState`, `readerStatus` and `doorState` are what the cell put in its last counted answer;
+  otherwise all are `UNKNOWN`, never the last value seen. Each door movement the cell reports
+  (`OPEN` ↔ `CLOSED`, never to or from `UNKNOWN`) is published as `DOOR_OPENED` / `DOOR_CLOSED`
+  (`events`, QoS 1, §11.1).
   A cell restart (new boot id) and each state change are logged on the serial monitor only.
 - Asks each `CONNECTED` cell for an RFID scan window (3 s, POC-01 thresholds of #19): once the
-  link comes up, each time the latch goes from `UNLOCKED` to `LOCKED`, and every 30 s. When the
+  link comes up, each time the door goes from `OPEN` to `CLOSED`, and every 30 s. When the
   window is done it fetches every tag, then publishes `RFID_SCAN_COMPLETED` on `events` (QoS 1,
-  §12.1) **without** `operationId`, as a monitoring scan outside an operation (§20):
+  §12.1); only the scan a door closing asked for carries the cell's `operationId` (below), the
+  others are monitoring scans without one (§20):
   `windowStartedAt` / `windowEndedAt` (to the second), the window's `readerStatus` and each tag's
   EPC with its `readCount`. An empty list with `HEALTHY` means a complete window saw no tag. The
   backend decides presence (at least 3 reads, §12.2). A scan interrupted by a lost link, a cell
@@ -69,23 +72,32 @@ executes authorized commands (not implemented yet) and reports facts.
   does not bound `compartments.code` yet, so such a cell would never get a QR.
 
 - `commands` is subscribed (QoS 1, on every connection) and checked (retained, uncorrelable, schema,
-  locker, cell, clock, `expiresAt`, duplicates). A command is persisted in NVS (one record per slot,
-  64 slots) as EXECUTING before `HubLink::onCommand`'s handler runs; a restart turns it into
-  `PREVIOUS_EXECUTION_UNCERTAIN`, reported once. Answers: `COMMAND_ACKNOWLEDGED`, `COMMAND_REJECTED`,
-  and `INBOUND_MESSAGE_INVALID` (one per case per 60 s). No handler is wired, so every valid command
-  is rejected `INTERNAL_DEVICE_ERROR` until the solenoid slice sets one.
+  locker, cell, clock, `expiresAt` with or without milliseconds, duplicates). Then, before anything
+  is consumed: another actuation still waiting for its cell → `LOCAL_OPERATION_IN_PROGRESS`, cell not
+  `CONNECTED` → `CELL_UNREACHABLE`, door not `CLOSED` (including `UNKNOWN`) → `DOOR_STATE_UNSAFE`;
+  these are journaled, so a redelivery gets the same rejection, but a new command of the operation
+  is evaluated again. Otherwise the command is persisted in NVS (one record per slot, 64 slots) as
+  EXECUTING and the hub sends the target cell one `UNLOCK` (FW-03, frame below). The cell's answer
+  gives `COMMAND_ACKNOWLEDGED` `ACCEPTED` (pulse started) or `COMMAND_REJECTED`
+  `LOCK_ACTUATION_FAILED` (refused, no answer, link lost); both consume the operation. A restart
+  while EXECUTING turns it into `PREVIOUS_EXECUTION_UNCERTAIN`, reported once.
+- From an accepted `UNLOCK` until that command's `expiresAt` (the operation's 120 s window), the
+  cell's `DOOR_OPENED`, `DOOR_CLOSED` and the scan its door closing asked for carry the command's
+  `operationId`, so the backend can chain ACK → opening → closing → scan (doc 06 §10.3). The
+  correlation lives in RAM: after a hub restart, events carry none.
 - Journal limits: the uncertain report is kept in RAM only (a second reboot before it is published
   loses it, a redelivery still gets the known rejection); a message over 1.5 KB is dropped without
   `INBOUND_MESSAGE_INVALID`; a record layout change makes old records read as empty.
-- `doorState` stays `UNKNOWN`: no cell has a door sensor yet (#30), so the latch closing stands in
-  for the door closing as the scan trigger.
-- Scans never carry an `operationId`: correlating a scan with an operation arrives with the lock
-  command (#42).
+- Door events and scans are dropped, not queued, while the hub is offline (§18 asks for a bounded
+  queue): a door movement during an outage leaves the operation to its backend deadline.
+- The lock pulse length is provisional (300 ms) until lock bench L2 (#21) measures it; there is no
+  local relock timer (§9.2): the rotary latch locks mechanically when the door closes.
 - A reader whose 5 V or ground is cut can still answer through its data wires (seen on the bench,
   2026-11-11) and so read `HEALTHY` with no working radio. Health from the serial line alone is
   therefore not proof that tags can be read; to be settled with PHY-02 (#31).
 - A change of `connectionStatus`, `lockState` or `readerStatus` waits for the next 10 s heartbeat;
-  no `LOCK_LOCKED` / `LOCK_UNLOCKED` event is published for it yet (§11.2, with #42).
+  no `LOCK_LOCKED` / `LOCK_UNLOCKED` event is published for it yet (§11.2; the backend does not need
+  them for a checkout).
 - No clean `OFFLINE` `SHUTDOWN` before a deliberate disconnect, no bounded local queue,
   no `DEVICE_ERROR`.
 - Credentials are compiled in from `secrets.h`, not provisioned into NVS as doc 10 §4.3
@@ -104,6 +116,7 @@ executes authorized commands (not implemented yet) and reports facts.
 | `src/display_frame.h` | Hub ↔ display node frame, self-contained so the CYD sketch can carry a byte-identical copy |
 | `src/cell_link.*` | Presence of the cell on one port: poll, timeout, wrong-cell check; host-testable |
 | `src/cell_frame.h` | Hub ↔ cell frame; copied in `firmware/cell-controller/src/`, `run.sh` checks the copies match |
+| `src/local_cell.h`, `src/cell_state.h` | Cell A1 served in memory on the hub's own pins (`LOCAL_CELL 1`); `cell_state.h` is copied in `firmware/cell-controller/src/`, `run.sh` checks the copies match |
 | `src/backoff.h`, `src/contract.h` | Reconnect schedule and contract constants |
 | `src/platform.h` | `Transport`, `CellPort`, `I2cBus` and `Platform` interfaces, the hardware boundary |
 | `src/esp_platform.*` | ESP32 implementations (NVS, clock, `esp-mqtt` over TLS, UART ports, I2C over `Wire`) |
@@ -114,7 +127,35 @@ The MQTT client is the ESP-IDF `esp-mqtt` bundled with the Arduino ESP32 core: i
 publishes at QoS 1, which `PubSubClient` cannot. Auto-reconnect is off because each
 attempt needs its own Last Will.
 
-## Cell link frame (version 3)
+## Bench wiring (`LOCAL_CELL 1`, hub d4:d4:da:79:74:98, 2026-12-12)
+
+The bench hub serves cell A1 on its own pins; segment 1 (32/33) is left for A2.
+
+| Hub pin | Goes to | Notes |
+|---|---|---|
+| GPIO 13 (UART1 RX) | M5 U107 TX | UHF reader, 115200 baud |
+| GPIO 14 (UART1 TX) | M5 U107 RX | |
+| GPIO 25 | MOSFET module TRIG | 10 kΩ from GPIO 25 to GND, permanently: the gate stays off while the pin floats at boot. Not GPIO 26 (wiring TRIG to 26 left the latch energised) |
+| GND | MOSFET trigger GND | Common ground with the 19 V side |
+| GPIO 27 | Latch switch, white wire | `INPUT_PULLUP`; other switch wire to GND. Contact closed = HIGH = UNLOCKED, so a loose wire also reads UNLOCKED / door OPEN |
+| GPIO 21 / 22 | CYD IO32 (SDA) / IO25 (SCL) | I2C 100 kHz, the CYD's own pull-ups |
+| 5V, GND | CYD serial connector P2 (5V, GND) | P2 TX/RX and the I2C connector's power pin unconnected |
+
+| Power | Wiring | Notes |
+|---|---|---|
+| 19 V adapter | MOSFET VIN+ / VIN− and DROK step-down input | Lock coil fed through the MOSFET: OUT+ → lock red, OUT− → lock black, one 1N5408 across OUT+/OUT− with its stripe on OUT+ |
+| DROK 5 V out (3 A) | M5 U107 5V/GND and the hub 5V | USB alone does not carry the M5 plus Wi-Fi: on USB the reader answers but reads poorly, and Wi-Fi fails to join |
+| Lock coil | PWM 2 kHz, duty 646/1023 | 12/19 of 19 V, about 12 V average (`LOCK_SUPPLY_V`, `LOCK_COIL_V`); 300 ms pulse per authorized unlock |
+
+The UHF reader is set to the US band (902-928 MHz) at every boot: it ships on China 900. Power stays at
+its 26 dBm maximum; more receiver gain (`F0`) read less. Keep cables off the reader's antenna face.
+
+At boot the hub shows a component check on the CYD (`SHOW_BOOT`) and logs one line, for example
+`boot check passed after 6200 ms: wifi OK clock OK server OK reader OK lock OK`. On staging the broker
+connection can take a little over 15 s, so a timed-out check with only `clock` and `server` pending is
+normal right after boot; `online: rescanning the cells` follows once connected.
+
+## Cell link frame (version 4)
 
 The hub ↔ cell protocol of each RS-485 segment, required by doc 12 §5 before
 implementation. It is Aegis's own format, kept from the POC-02 bench (issue #20,
@@ -127,10 +168,11 @@ implementation. It is Aegis's own format, kept from the POC-02 bench (issue #20,
 | PING (hub → cell) | `P,<seq>`: `seq` is 8 uppercase hex, incremented on every poll |
 | SCAN (hub → cell) | `S,<seq>`: starts a 3 s scan window unless one is running; answered by a REPLY. The hub sends it on each poll until a REPLY shows the window running |
 | TAG? (hub → cell) | `T,<seq>,<index>`: asks for tag `index` (2 hex) of the finished window; answered by a TAG |
-| REPLY (cell → hub) | `R,<seq>,<cellAddress>,<bootId>,<resetCode>,<lock><reader>,<scan><tagCount><scanReader>`: echoed `seq`, address 2 hex (A1 = `01`, A2 = `02`), random boot id 8 hex, `esp_reset_reason()` 2 hex; the latch (`L` locked, `U` unlocked, `?` unknown) and the UHF reader between scans (`H` healthy, `F` faulted, `?` unknown); the scan (`I` no result, `W` window running, `D` done), the finished window's tag count (2 hex, at most 8) and its reader verdict (`H`, `F`, `?`, or `-` when there is no finished window) |
+| UNLOCK (hub → cell) | `U,<seq>`: one lock pulse of the cell's fixed length (at most 1000 ms, refused during the 3 s cooldown after the previous one); answered by a REPLY whose `<pulse>` says whether it started. Sent once per accepted `UNLOCK_COMPARTMENT`, never retried: a lost answer is `LOCK_ACTUATION_FAILED`, never a second pulse |
+| REPLY (cell → hub) | `R,<seq>,<cellAddress>,<bootId>,<resetCode>,<lock><reader><door><pulse>,<scan><tagCount><scanReader>`: echoed `seq`, address 2 hex (A1 = `01`, A2 = `02`), random boot id 8 hex, `esp_reset_reason()` 2 hex; the latch (`L` locked, `U` unlocked, `?` unknown), the UHF reader between scans (`H` healthy, `F` faulted, `?` unknown), the door switch (`O` open, `C` closed, `?` unknown) and the answer to an UNLOCK (`A` pulse started, `N` refused, `-` not an UNLOCK); the scan (`I` no result, `W` window running, `D` done), the finished window's tag count (2 hex, at most 8) and its reader verdict (`H`, `F`, `?`, or `-` when there is no finished window) |
 | TAG (cell → hub) | `E,<seq>,<cellAddress>,<index>,<readCount>,<EPC>`: index 2 hex, read count 4 hex, EPC 2 to 32 uppercase hex |
-| Example | `P,0000001A,` + CRC, answered by `R,0000001A,01,B0071D01,01,LH,D01H,` + CRC; `T,0000001B,00,` + CRC answered by `E,0000001B,01,00,001E,E2004717CCC06422C2B80112,` + CRC |
-| Version | Version 2 added `<lock><reader>`, version 3 the scan fields and the SCAN, TAG? and TAG frames. An older reply no longer parses, so the hub reports such a cell `DISCONNECTED`: flash the hub and the cells together |
+| Example | `P,0000001A,` + CRC, answered by `R,0000001A,01,B0071D01,01,LHC-,D01H,` + CRC; `T,0000001B,00,` + CRC answered by `E,0000001B,01,00,001E,E2004717CCC06422C2B80112,` + CRC |
+| Version | Version 2 added `<lock><reader>`, version 3 the scan fields and the SCAN, TAG? and TAG frames, version 4 `<door><pulse>` and the UNLOCK frame. An older reply no longer parses, so the hub reports such a cell `DISCONNECTED`: flash the hub and the cells together |
 | Timing | Hub polls every 100 ms, waits 30 ms for the reply; the cell answers 2 ms after the PING so the hub's transceiver is back in receive |
 | Counted as an answer | Valid CRC, current `seq`, received before the hub gave up on that PING. A reply to an older PING, the hub's own PING echoed back, a corrupted or oversized frame never counts |
 
@@ -153,11 +195,13 @@ Binary, Aegis's own format, defined in `src/display_frame.h`.
 
 | Item | Value |
 |---|---|
-| Bus | I2C, hub master, CYD slave address `0x42`, 100 kHz, 4.7 kΩ external pull-ups to 3.3 V. Hub SDA GPIO 21, SCL GPIO 22 (free once the camera module is removed; not 26/27, 27 is the latch switch) |
+| Bus | I2C, hub master, CYD slave address `0x42`, 100 kHz. The CYD carries its own pull-ups (R33/R34, value not documented); external 4.7 kΩ to 3.3 V only if the bus fails without them. Hub SDA GPIO 21, SCL GPIO 22 (free once the camera module is removed; not 26/27, 27 is the latch switch) |
+| Power | Hub 5V → the 5V pin of the CYD serial connector P2 (1.25 mm 4P; the board's 5 V input, before its ME6217 3.3 V regulator), GND → GND. Leave P2 TX/RX and the power pin of the CYD I2C connector unconnected. About 160 mA with the display on (LCD Wiki) |
 | Command (master write) | `0xAE`, version `0x01`, `cmd`, `seq` u32 LE, `len`, `payload[len]`, CRC-16/CCITT-FALSE big endian over everything before it. At most 255 bytes |
 | `SHOW_CHALLENGE` `0x01` | `ttlMs` u16 LE, `action` (0 CHECKOUT, 1 RETURN), `codeLen` + code (≤ 8 printable ASCII), `uriLen` + URI (≤ 230) |
 | `SHOW_STATUS` `0x02` | `ttlMs`, `action`, `codeLen` + code, `statusLen` + status (≤ 24 printable ASCII; the CYD shows a generic screen for a status it does not know) |
 | `CLEAR` `0x03`, `PING` `0x04` | Empty payload |
+| `SHOW_BOOT` `0x05` | `ttlMs` u16 LE, `secsLeft`, `count` (≤ 8), one state per row (0 PENDING, 1 OK, 2 FAULT) in the order Wi-Fi, clock, server, reader, lock. The hub's boot check: sent every 500 ms with a 2 s `ttlMs`, never awaited, never over a QR or status; it ends with `CLEAR` 1.5 s after every row is OK, or 15 s after boot, and logs `boot check passed/timed out` with each row |
 | Status (master read, 16 bytes) | `0xEA`, version, `fwVer`, `bootId` u32 LE, `seq` u32 LE of the last frame handled, `state` (0 IDLE, 1 DRAWING, 2 SHOWN, 3 FAILED), `err` (0 NONE, 1 BAD_CRC, 2 BAD_LEN, 3 BAD_VERSION, 4 UNKNOWN_CMD, 5 URI_TOO_LONG, 6 DRAW_FAILED), reserved, CRC-16 BE of the first 14 bytes |
 | `ttlMs` | Time left to the hub's local deadline, rounded down, at most 60000. The hub also sends `CLEAR` at that deadline and, for a QR, when the MQTT connection is lost |
 | Proof of draw | A valid status with `state` SHOWN and the `seq` we sent; any other `seq` is stale and ignored. `seq` starts at a random value at boot and grows by one per frame |

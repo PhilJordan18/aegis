@@ -66,8 +66,13 @@ struct ObservedTag {
   uint32_t readCount;
 };
 
-// Doc 10 §12.1, on `events`, QoS 1, not retained. Outside an operation there is no operationId (§20).
-bool buildRfidScanCompleted(Message* out, const Envelope& env, const char* compartmentId, const char* windowStartedAt,
+// Doc 10 §11.1, on `events`, QoS 1, not retained: DOOR_OPENED or DOOR_CLOSED with the matching
+// doorState. `operationId` is null outside an operation.
+bool buildDoorEvent(Message* out, const Envelope& env, const char* operationId, const char* compartmentId, bool open);
+
+// Doc 10 §12.1, on `events`, QoS 1, not retained. Outside an operation `operationId` is null (§20).
+bool buildRfidScanCompleted(Message* out, const Envelope& env, const char* operationId, const char* compartmentId,
+                            const char* windowStartedAt,
                             const char* windowEndedAt, const char* readerStatus, const ObservedTag* tags,
                             size_t tagCount);
 

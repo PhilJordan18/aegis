@@ -1,7 +1,8 @@
 #pragma once
 
-// What a cell observes locally and reports in each REPLY (cell_frame.h): its latch and the health
-// of its UHF reader. Plain logic with the time passed in, so tests/host can run it off target.
+// What a cell observes locally and reports in each REPLY (cell_frame.h): its latch, its door, the
+// health of its UHF reader, and the lock pulse it fires on the hub's UNLOCK. Plain logic with the
+// time passed in, so tests/host can run it off target.
 
 #include <cstddef>
 #include <cstdint>
@@ -20,6 +21,11 @@ constexpr uint8_t UHF_HEAD = 0xBB;
 constexpr uint8_t UHF_END = 0x7E;
 constexpr size_t UHF_MAX_PARAMS = 64;  // a tag notification carries 17; longer frames are dropped
 constexpr uint8_t UHF_SINGLE_POLL[] = {0xBB, 0x00, 0x22, 0x00, 0x00, 0x22, 0x7E};
+// Work area US 902-928 MHz, Canada's band; the module ships set to China 900, sent at every boot.
+// Floor bench, 2026-12-12: 31 % of polls read the tag against about 15 % on China 900, and more
+// receiver gain (F0) read less. shortcut: not resent if the reader alone is power-cycled; resend on
+// a FAULTED -> HEALTHY change if that happens in the field.
+constexpr uint8_t UHF_SET_REGION_US[] = {0xBB, 0x00, 0x07, 0x00, 0x01, 0x02, 0x0A, 0x7E};
 
 // Splits the reader's byte stream into frames. push() returns true when `buf` holds a frame whose
 // end byte and checksum are right; anything else is skipped until the next head byte.
@@ -182,15 +188,13 @@ class ScanWindow {
   bool overflow_ = false;
 };
 
-// ---------------------------------------------------------------- latch status switch
-// The Sutertech rotary latch's white/yellow switch, read with a pull-up. POC-03 L0 (#21): the
-// contact is open while the striker is held, closed once it is out. A broken switch wire also
-// reads open, so a cut wire reports LOCKED: the dry contact cannot tell the two apart.
+// ---------------------------------------------------------------- dry contacts
+// A dry contact read with a pull-up, debounced. `contactClosed` is the raw reading after the
+// sketch applied the pin polarity of that switch.
 constexpr uint32_t LATCH_DEBOUNCE_MS = 30;
 
-class LatchSwitch {
+class Contact {
  public:
-  // `contactClosed` is the raw reading (pin LOW with the pull-up).
   void begin(bool contactClosed) {
     stable_ = raw_ = contactClosed;
     known_ = true;
@@ -206,16 +210,76 @@ class LatchSwitch {
     }
     if (raw_ != stable_ && now - sinceMs_ >= LATCH_DEBOUNCE_MS) stable_ = raw_;
   }
+
+ protected:
+  bool known_ = false;
+  bool stable_ = false;
+
+ private:
+  bool raw_ = false;
+  uint32_t sinceMs_ = 0;
+};
+
+// The Sutertech rotary latch's white/yellow switch. POC-03 L0 (#21): the contact is open while
+// the striker is held, closed once it is out. A broken switch wire also reads open, so a cut wire
+// reports LOCKED: the dry contact cannot tell the two apart.
+class LatchSwitch : public Contact {
+ public:
   char state() const {
     if (!known_) return cellframe::STATE_UNKNOWN;
     return stable_ ? cellframe::LOCK_UNLOCKED : cellframe::LOCK_LOCKED;
   }
+};
+
+// The door switch: contact closed means door closed.
+class DoorSwitch : public Contact {
+ public:
+  char state() const {
+    if (!known_) return cellframe::STATE_UNKNOWN;
+    return stable_ ? cellframe::DOOR_CLOSED : cellframe::DOOR_OPEN;
+  }
+};
+
+// Door state read from the latch switch, for a cell without a door switch (human decision of
+// 2026-11-25): the rotary latch only holds the striker while the door is shut, so "held" (LOCKED)
+// means CLOSED and "released" (UNLOCKED) means OPEN. A release nobody follows by opening the door
+// still reads OPEN; the backend's RFID scan after the closing remains the proof of the checkout.
+inline char doorFromLatch(char lock) {
+  if (lock == cellframe::LOCK_LOCKED) return cellframe::DOOR_CLOSED;
+  if (lock == cellframe::LOCK_UNLOCKED) return cellframe::DOOR_OPEN;
+  return cellframe::STATE_UNKNOWN;
+}
+
+// ---------------------------------------------------------------- lock pulse (FW-03, #42)
+// The latch is released by a pulse and locks mechanically at rest (doc 12 §8). The gate is never
+// held: a pulse lasts its fixed length, capped like the lock bench (#21), and a new one is refused
+// until LOCK_COOLDOWN_MS after the previous one ended. The cell decides nothing else: the hub
+// sends UNLOCK only for a command it accepted and journaled.
+constexpr uint32_t LOCK_PULSE_MIN_MS = 50;
+constexpr uint32_t LOCK_PULSE_MAX_MS = 1000;
+constexpr uint32_t LOCK_COOLDOWN_MS = 3000;
+
+class LockPulse {
+ public:
+  explicit LockPulse(uint32_t pulseMs) : pulseMs_(pulseMs) {}
+  // True when this call started a pulse; the caller then drives the gate with update().
+  bool start(uint32_t now) {
+    if (on_ || (fired_ && now - startMs_ < pulseMs_ + LOCK_COOLDOWN_MS)) return false;
+    fired_ = on_ = true;
+    startMs_ = now;
+    return true;
+  }
+  // Gate level to drive now; call it every loop. Once off it stays off, even when millis() wraps.
+  bool update(uint32_t now) {
+    if (on_ && now - startMs_ >= pulseMs_) on_ = false;
+    return on_;
+  }
 
  private:
-  bool known_ = false;
-  bool stable_ = false;
-  bool raw_ = false;
-  uint32_t sinceMs_ = 0;
+  const uint32_t pulseMs_;
+  bool fired_ = false;
+  bool on_ = false;
+  uint32_t startMs_ = 0;
 };
 
 }  // namespace cell

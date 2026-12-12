@@ -30,6 +30,35 @@ const char* CellLink::readerStatus() const {
   return cellframe::readerStatusName(status_ == Status::Connected ? readerHealth_ : cellframe::STATE_UNKNOWN);
 }
 
+const char* CellLink::doorState() const {
+  return cellframe::doorStateName(status_ == Status::Connected ? door_ : cellframe::STATE_UNKNOWN);
+}
+
+bool CellLink::takeDoorChange(bool* open) {
+  if (!doorChanged_) return false;
+  doorChanged_ = false;
+  *open = door_ == cellframe::DOOR_OPEN;
+  return true;
+}
+
+bool CellLink::requestUnlock() {
+  if (status_ != Status::Connected || unlock_ == Unlock::Requested || unlock_ == Unlock::Sent) return false;
+  unlock_ = Unlock::Requested;
+  return true;
+}
+
+Actuation CellLink::unlockOutcome() {
+  switch (unlock_) {
+    case Unlock::Requested:
+    case Unlock::Sent: return Actuation::Pending;
+    case Unlock::Engaged: unlock_ = Unlock::Idle; return Actuation::Engaged;
+    case Unlock::Failed:
+    case Unlock::Idle: break;
+  }
+  unlock_ = Unlock::Idle;
+  return Actuation::Failed;
+}
+
 bool CellLink::takeScan(ScanResult* out) {
   if (scan_ != Scan::Ready) return false;
   *out = result_;
@@ -40,7 +69,12 @@ bool CellLink::takeScan(ScanResult* out) {
 void CellLink::set(Status status, const char* why) {
   if (status == status_) return;
   status_ = status;
-  if (status != Status::Connected) abandonScan("link lost");
+  if (status != Status::Connected) {
+    abandonScan("link lost");
+    if (unlock_ == Unlock::Requested || unlock_ == Unlock::Sent) unlock_ = Unlock::Failed;
+    door_ = cellframe::STATE_UNKNOWN;  // a door seen again after the link returns is not a movement
+    doorChanged_ = false;
+  }
   char line[96];
   snprintf(line, sizeof(line), "cell %u: %s (%s)", expected_, connectionStatus(), why);
   platform_.log(line);
@@ -63,6 +97,7 @@ void CellLink::trackScan(const cellframe::Reply& reply) {
         scan_ = Scan::Running;
         result_ = ScanResult{};
         result_.startedMs = sentMs_;
+        result_.afterDoorClose = scanAfterClose_;
       }
       break;
     case Scan::Running:
@@ -112,13 +147,22 @@ void CellLink::onReply(const cellframe::Reply& reply) {
   }
   bootKnown_ = true;
   bootId_ = reply.bootId;
-  if (reply.lock != lock_ || reply.reader != readerHealth_) {
+  if (reply.lock != lock_ || reply.reader != readerHealth_ || reply.door != door_) {
     char line[96];
-    snprintf(line, sizeof(line), "cell %u: lock %s, reader %s", expected_, cellframe::lockStateName(reply.lock),
+    snprintf(line, sizeof(line), "cell %u: lock %s, door %s, reader %s", expected_,
+             cellframe::lockStateName(reply.lock), cellframe::doorStateName(reply.door),
              cellframe::readerStatusName(reply.reader));
     platform_.log(line);
   }
-  if (lock_ == cellframe::LOCK_UNLOCKED && reply.lock == cellframe::LOCK_LOCKED) latchClosed_ = true;
+  if (sentKind_ == 'U' && unlock_ == Unlock::Sent) {
+    unlock_ = reply.pulse == cellframe::PULSE_STARTED ? Unlock::Engaged : Unlock::Failed;
+  }
+  const bool known = door_ != cellframe::STATE_UNKNOWN && reply.door != cellframe::STATE_UNKNOWN;
+  if (known && reply.door != door_) {
+    doorChanged_ = true;
+    if (reply.door == cellframe::DOOR_CLOSED) doorClosed_ = true;
+  }
+  door_ = reply.door;
   lock_ = reply.lock;
   readerHealth_ = reply.reader;
   set(Status::Connected, "answered");
@@ -135,6 +179,7 @@ void CellLink::onTag(uint8_t index, const cellframe::Tag& tag) {
 
 void CellLink::onMiss() {
   waiting_ = false;
+  if (sentKind_ == 'U' && unlock_ == Unlock::Sent) unlock_ = Unlock::Failed;
   if (++misses_ >= CELL_ABSENT_AFTER_MISSES) set(Status::Disconnected, "no valid answer");
 }
 
@@ -151,7 +196,7 @@ void CellLink::readPort() {
     uint32_t seq;
     uint8_t index, address;
     if (cellframe::parsePing(reader_.buf, &seq) || cellframe::parseScan(reader_.buf, &seq) ||
-        cellframe::parseTagRequest(reader_.buf, &seq, &index)) {
+        cellframe::parseUnlock(reader_.buf, &seq) || cellframe::parseTagRequest(reader_.buf, &seq, &index)) {
       continue;  // our own request echoed by the transceiver
     }
     // An answer to an earlier poll never counts. The current one is read before the timeout
@@ -171,16 +216,22 @@ void CellLink::readPort() {
 
 void CellLink::sendPoll(uint32_t now) {
   if (status_ == Status::Connected && scan_ == Scan::Idle &&
-      (latchClosed_ || !scanEver_ || due(now, lastScanMs_ + CELL_SCAN_INTERVAL_MS))) {
+      (doorClosed_ || !scanEver_ || due(now, lastScanMs_ + CELL_SCAN_INTERVAL_MS))) {
     scan_ = Scan::Requested;
     scanEver_ = true;
-    latchClosed_ = false;
+    scanAfterClose_ = doorClosed_;
+    doorClosed_ = false;
     lastScanMs_ = now;
   }
   char frame[cellframe::MAX_LINE];
   size_t n;
   ++seq_;
-  if (scan_ == Scan::Requested) {
+  // An UNLOCK goes first: it never waits behind a scan window.
+  if (unlock_ == Unlock::Requested) {
+    sentKind_ = 'U';
+    unlock_ = Unlock::Sent;
+    n = cellframe::encodeUnlock(seq_, frame, sizeof(frame));
+  } else if (scan_ == Scan::Requested) {
     sentKind_ = 'S';
     n = cellframe::encodeScan(seq_, frame, sizeof(frame));
   } else if (scan_ == Scan::Fetching) {

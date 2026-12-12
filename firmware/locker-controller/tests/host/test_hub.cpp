@@ -14,6 +14,7 @@
 #include "../../src/display_frame.h"
 #include "../../src/hub_link.h"
 #include "../../src/i2c_display.h"
+#include "../../src/local_cell.h"
 
 using namespace aegis;
 
@@ -305,9 +306,30 @@ Message command(const char* messageId, const char* operationId, const char* expi
 
 int g_calls = 0;
 bool g_actuates = true;
-bool actuate(const Command&) {
-  g_calls++;
-  return g_actuates;
+// Answers at once, like a cell whose UNLOCK reply arrives in the same loop.
+struct FakeActuator : Actuator {
+  int lastAddress = 0;
+  bool start(int cellAddress) override {
+    g_calls++;
+    lastAddress = cellAddress;
+    return true;
+  }
+  Actuation poll(int) override {
+    if (g_hold) return Actuation::Pending;
+    return g_actuates ? Actuation::Engaged : Actuation::Failed;
+  }
+  bool g_hold = false;  // the cell has not answered the UNLOCK yet
+} g_actuator;
+
+CellObservation g_cell;
+CellObservation cellsAsSet(int) { return g_cell; }
+
+// An actuator that answers at once and a connected cell with its door closed.
+void arm(HubLink& hub) {
+  g_actuator.g_hold = false;
+  g_cell = {"CONNECTED", "HEALTHY", "LOCKED", "CLOSED"};
+  hub.onCommand(&g_actuator);
+  hub.cellStatus(cellsAsSet);
 }
 
 // 1789000000 is 2026-09-10T00:26:40Z, so :28:00 is still valid and :20:00 is expired.
@@ -360,7 +382,7 @@ void commandIsActedOnceAndAnswered() {
   Rig r;
   g_calls = 0;
   g_actuates = true;
-  r.hub.onCommand(actuate);
+  arm(r.hub);
   r.connectOnce();
 
   auto out = deliver(r.hub, r.transport, command(MSG_ID, OP_ID, LATER));
@@ -382,7 +404,7 @@ void commandIsActedOnceAndAnswered() {
 void refusalsAreAnsweredAndRemembered() {
   Rig r;
   g_calls = 0;
-  r.hub.onCommand(actuate);
+  arm(r.hub);
   r.connectOnce();
 
   auto out = deliver(r.hub, r.transport, command(MSG_ID, OP_ID, EARLIER));
@@ -409,7 +431,7 @@ void failedActuationIsRejectedAndConsumes() {
   Rig r;
   g_calls = 0;
   g_actuates = false;
-  r.hub.onCommand(actuate);
+  arm(r.hub);
   r.connectOnce();
   auto out = deliver(r.hub, r.transport, command(MSG_ID, OP_ID, LATER));
   assert(field(out[0], "reason") == "LOCK_ACTUATION_FAILED");
@@ -426,7 +448,7 @@ void unsafeJournalOrMissingHandlerNeverActuates() {
   auto out = deliver(r.hub, r.transport, command(MSG_ID, OP_ID, LATER));
   assert(field(out[0], "reason") == "INTERNAL_DEVICE_ERROR");
 
-  r.hub.onCommand(actuate);
+  arm(r.hub);
   r.platform.journalFails = true;  // EXECUTING cannot be stored: no actuation
   out = deliver(r.hub, r.transport, command("11111111-1111-4111-8111-111111111111", OP2, LATER));
   assert(field(out[0], "reason") == "INTERNAL_DEVICE_ERROR" && g_calls == 0);
@@ -435,14 +457,14 @@ void unsafeJournalOrMissingHandlerNeverActuates() {
 void journalSurvivesAReboot() {
   Rig r;
   g_calls = 0;
-  r.hub.onCommand(actuate);
+  arm(r.hub);
   r.connectOnce();
   deliver(r.hub, r.transport, command(MSG_ID, OP_ID, LATER));
   assert(g_calls == 1);
 
   FakeTransport t2;  // reboot: same flash, new objects
   HubLink hub2(CONFIG, t2, r.platform);
-  hub2.onCommand(actuate);
+  arm(hub2);
   bringUp(hub2, t2, r.platform);
   auto out = deliver(hub2, t2, command(MSG_ID, OP_ID, LATER));
   assert(field(out[0], "result") == "ALREADY_APPLIED" && g_calls == 1);
@@ -462,7 +484,7 @@ void commandInterruptedByRebootIsUncertainAndNeverRepeated() {
   }
   FakeTransport t;
   HubLink hub(CONFIG, t, p);
-  hub.onCommand(actuate);
+  arm(hub);
   bringUp(hub, t, p);
   int reports = 0;
   for (const Message& m : t.published) {
@@ -485,7 +507,7 @@ void commandInterruptedByRebootIsUncertainAndNeverRepeated() {
 void invalidInboundIsReportedWithinTheRateLimit() {
   Rig r;
   g_calls = 0;
-  r.hub.onCommand(actuate);
+  arm(r.hub);
   r.connectOnce();
 
   auto out = deliver(r.hub, r.transport, command(MSG_ID, OP_ID, LATER, true));  // retained, otherwise valid
@@ -511,9 +533,118 @@ void invalidInboundIsReportedWithinTheRateLimit() {
   assert(g_calls == 1);
 }
 
+void cellOrDoorRefusalsConsumeNothing() {
+  Rig r;
+  g_calls = 0;
+  g_actuates = true;
+  arm(r.hub);
+  r.connectOnce();
+
+  g_cell = {"DISCONNECTED", "UNKNOWN", "UNKNOWN", "UNKNOWN"};
+  auto out = deliver(r.hub, r.transport, command(MSG_ID, OP_ID, LATER));
+  assert(type(out[0]) == "COMMAND_REJECTED" && field(out[0], "reason") == "CELL_UNREACHABLE");
+  g_cell = {"CONNECTED", "HEALTHY", "LOCKED", "OPEN"};
+  out = deliver(r.hub, r.transport, command("11111111-1111-4111-8111-111111111111", OP_ID, LATER));
+  assert(field(out[0], "reason") == "DOOR_STATE_UNSAFE");
+  g_cell.doorState = "UNKNOWN";  // an unread door is not a safe door
+  out = deliver(r.hub, r.transport, command("33333333-3333-4333-8333-333333333333", OP_ID, LATER));
+  assert(field(out[0], "reason") == "DOOR_STATE_UNSAFE" && g_calls == 0);
+
+  g_cell.doorState = "CLOSED";
+  out = deliver(r.hub, r.transport, command(MSG_ID, OP_ID, LATER));  // a known rejection stays a rejection
+  assert(field(out[0], "reason") == "CELL_UNREACHABLE" && g_calls == 0);
+  out = deliver(r.hub, r.transport, command("44444444-4444-4444-8444-444444444444", OP_ID, LATER));
+  assert(field(out[0], "result") == "ACCEPTED" && g_calls == 1 && g_actuator.lastAddress == 1);
+}
+
+void answerWaitsForTheCellAndOneActuationAtATime() {
+  Rig r;
+  g_calls = 0;
+  g_actuates = true;
+  arm(r.hub);
+  r.connectOnce();
+  g_actuator.g_hold = true;
+  auto out = deliver(r.hub, r.transport, command(MSG_ID, OP_ID, LATER));
+  assert(out.empty() && g_calls == 1);  // EXECUTING, waiting for the cell
+  out = deliver(r.hub, r.transport, command("11111111-1111-4111-8111-111111111111", OP2, LATER));
+  assert(field(out[0], "reason") == "LOCAL_OPERATION_IN_PROGRESS" && g_calls == 1);
+  out = deliver(r.hub, r.transport, command(MSG_ID, OP_ID, LATER));  // a redelivery while executing
+  assert(field(out[0], "reason") == "PREVIOUS_EXECUTION_UNCERTAIN" && g_calls == 1);
+  g_actuator.g_hold = false;
+  size_t before = r.transport.published.size();
+  r.hub.loop();
+  assert(r.transport.published.size() == before + 1);
+  const Message& ack = r.transport.published.back();
+  assert(type(ack) == "COMMAND_ACKNOWLEDGED" && field(ack, "commandMessageId") == MSG_ID);
+  out = deliver(r.hub, r.transport, command("11111111-1111-4111-8111-111111111111", OP2, LATER));
+  assert(field(out[0], "reason") == "LOCAL_OPERATION_IN_PROGRESS");  // the known rejection, not re-evaluated
+  out = deliver(r.hub, r.transport, command("55555555-5555-4555-8555-555555555555", OP2, LATER));
+  assert(field(out[0], "result") == "ACCEPTED" && g_calls == 2);
+}
+
+ScanResult sampleScan(FakePlatform& platform);
+
+void doorEventsCarryTheOperationUntilItsCommandExpires() {
+  Rig r;
+  g_calls = 0;
+  g_actuates = true;
+  arm(r.hub);
+  assert(!r.hub.publishDoor(1, true));  // offline: dropped
+  r.connectOnce();
+  assert(r.hub.publishDoor(1, true));
+  const Message& outside = r.transport.published.back();
+  assert(type(outside) == "DOOR_OPENED" && !has(outside, "operationId"));
+  assert(field(outside, "doorState") == "OPEN" && field(outside, "compartmentId") == CELL1);
+  assert(outside.qos == 1 && !outside.retain && strstr(outside.topic, "/events") != nullptr);
+  assert(!r.hub.publishDoor(9, true));  // no such cell
+
+  deliver(r.hub, r.transport, command(MSG_ID, OP_ID, LATER));
+  const long ackSequence = number(r.transport.published.back(), "sequence");
+  assert(r.hub.publishDoor(1, true));
+  Message opened = r.transport.published.back();
+  assert(type(opened) == "DOOR_OPENED" && field(opened, "operationId") == OP_ID);
+  assert(number(opened, "sequence") > ackSequence);
+  assert(r.hub.publishDoor(2, true) && !has(r.transport.published.back(), "operationId"));  // another cell
+  assert(r.hub.publishDoor(1, false));
+  Message closed = r.transport.published.back();
+  assert(type(closed) == "DOOR_CLOSED" && field(closed, "doorState") == "CLOSED" &&
+         field(closed, "operationId") == OP_ID);
+
+  r.platform.now += 100000;
+  ScanResult scan = sampleScan(r.platform);
+  assert(r.hub.publishScan(1, scan) && !has(r.transport.published.back(), "operationId"));  // monitoring scan
+  scan.afterDoorClose = true;
+  assert(r.hub.publishScan(1, scan) && field(r.transport.published.back(), "operationId") == OP_ID);
+
+  r.platform.unix = 1789000080;  // LATER, the command's expiresAt
+  assert(r.hub.publishDoor(1, true) && !has(r.transport.published.back(), "operationId"));
+  assert(r.hub.publishScan(1, scan) && !has(r.transport.published.back(), "operationId"));
+}
+
+void backendMillisecondInstantsAreAccepted() {
+  Rig r;
+  g_calls = 0;
+  g_actuates = true;
+  arm(r.hub);
+  r.connectOnce();
+  Message m = command(MSG_ID, OP_ID, "2026-09-10T00:28:00.123Z");
+  std::string payload(m.payload);
+  payload.replace(payload.find("00:00:00Z"), 9, "00:00:00.000Z");
+  strcpy(m.payload, payload.c_str());
+  assert(has(m, "\"issuedAt\":\"2026-09-10T00:00:00.000Z\""));
+  auto out = deliver(r.hub, r.transport, m);
+  assert(field(out[0], "result") == "ACCEPTED" && g_calls == 1);
+}
+
 void parseInstantRules() {
   int64_t t = 0;
   assert(parseInstant("2026-09-10T00:26:40Z", &t) && t == 1789000000);
+  assert(parseInstant("2026-09-10T00:26:40.9Z", &t) && t == 1789000000);
+  assert(parseInstant("2026-09-10T00:26:40.123Z", &t) && t == 1789000000);
+  assert(!parseInstant("2026-09-10T00:26:40.Z", &t));
+  assert(!parseInstant("2026-09-10T00:26:40.1234Z", &t));
+  assert(!parseInstant("2026-09-10T00:26:40,123Z", &t));
+  assert(!parseInstant("2026-09-10T00:26:40.12aZ", &t));
   assert(parseInstant("1970-01-01T00:00:00Z", &t) && t == 0);
   assert(!parseInstant("2026-09-10 00:26:40Z", &t));
   assert(!parseInstant("2026-09-10T00:26:40+00:00", &t));
@@ -559,16 +690,17 @@ Request lastRequest(FakePort& port) {
   assert(cellframe::unseal(buf.data()));
   Request r{buf[0], 0, 0};
   assert(cellframe::parsePing(buf.data(), &r.seq) || cellframe::parseScan(buf.data(), &r.seq) ||
-         cellframe::parseTagRequest(buf.data(), &r.seq, &r.index));
+         cellframe::parseUnlock(buf.data(), &r.seq) || cellframe::parseTagRequest(buf.data(), &r.seq, &r.index));
   return r;
 }
 
 uint32_t lastPing(FakePort& port) { return lastRequest(port).seq; }
 
 std::string replyFrame(uint32_t seq, uint8_t address, uint32_t bootId = 0xB0071D01, uint8_t reset = 1,
-                       char lock = 'L', char reader = 'H', char scan = 'I', uint8_t tags = 0, char scanReader = '-') {
+                       char lock = 'L', char reader = 'H', char scan = 'I', uint8_t tags = 0, char scanReader = '-',
+                       char door = 'C', char pulse = '-') {
   char frame[cellframe::MAX_LINE];
-  cellframe::Reply reply{seq, address, bootId, reset, lock, reader, scan, tags, scanReader};
+  cellframe::Reply reply{seq, address, bootId, reset, lock, reader, door, pulse, scan, tags, scanReader};
   size_t n = cellframe::encodeReply(reply, frame, sizeof(frame));
   assert(n > 0);
   return std::string(frame, n);
@@ -590,6 +722,10 @@ struct FakeCell {
   uint8_t address = 1;
   char lock = 'L';
   char reader = 'H';
+  char door = 'C';
+  bool refuseUnlock = false;
+  uint32_t unlocks = 0;         // UNLOCKs answered
+  uint32_t unlockRequests = 0;  // UNLOCKs received, answered or not
   bool silent = false;
   char scan = 'I';
   uint32_t windowEndsMs = 0;
@@ -599,6 +735,7 @@ struct FakeCell {
 
   void answer(FakePort& port, uint32_t now) {
     Request q = lastRequest(port);
+    if (q.kind == 'U') unlockRequests++;
     if (silent) return;
     if (scan == 'W' && static_cast<int32_t>(now - windowEndsMs) >= 0) scan = 'D';
     if (q.kind == 'T') {
@@ -612,9 +749,14 @@ struct FakeCell {
       windowEndsMs = now + 3000;
       scansStarted++;
     }
+    char pulse = '-';
+    if (q.kind == 'U') {
+      unlocks++;
+      pulse = refuseUnlock ? 'N' : 'A';
+    }
     bool done = scan == 'D';
     port.receive(replyFrame(q.seq, address, 0xB0071D01, 1, lock, reader, scan,
-                            done ? static_cast<uint8_t>(tags.size()) : 0, done ? scanReader : '-'));
+                            done ? static_cast<uint8_t>(tags.size()) : 0, done ? scanReader : '-', door, pulse));
   }
 };
 
@@ -657,32 +799,46 @@ void cellFrameFormat() {
   assert(n == 16 && strncmp(frame, "P,0000001A,", 11) == 0 && frame[15] == '\n');
 
   std::string reply = replyFrame(0xDEADBEEF, 2, 0x01020304, 0x0F, 'U', 'F');
-  assert(reply.size() == 39 && reply.compare(0, 34, "R,DEADBEEF,02,01020304,0F,UF,I00-,") == 0);
+  assert(reply.size() == 41 && reply.compare(0, 36, "R,DEADBEEF,02,01020304,0F,UFC-,I00-,") == 0);
   std::vector<char> buf(reply.begin(), reply.end() - 1);
   buf.push_back('\0');
   assert(cellframe::unseal(buf.data()));
   cellframe::Reply r;
   assert(cellframe::parseReply(buf.data(), &r));
   assert(r.seq == 0xDEADBEEF && r.cellAddress == 2 && r.bootId == 0x01020304 && r.resetCode == 0x0F);
-  assert(r.lock == 'U' && r.reader == 'F');
+  assert(r.lock == 'U' && r.reader == 'F' && r.door == 'C' && r.pulse == '-');
 
-  char corrupted[] = "R,DEADBEEF,02,01020304,0E,UF,I00-,0000";
+  char corrupted[] = "R,DEADBEEF,02,01020304,0E,UFC-,I00-,0000";
   assert(!cellframe::unseal(corrupted));
-  char lower[] = "R,deadbeef,02,01020304,0F,LH,I00-";
+  char lower[] = "R,deadbeef,02,01020304,0F,LHC-,I00-";
   assert(!cellframe::parseReply(lower, &r));
   char version2[] = "R,DEADBEEF,02,01020304,0F,LH";  // a cell still on frame version 2
   assert(!cellframe::parseReply(version2, &r));
-  char badState[] = "R,DEADBEEF,02,01020304,0F,XH,I00-";
+  char version3[] = "R,DEADBEEF,02,01020304,0F,LH,I00-";  // a cell still on frame version 3
+  assert(!cellframe::parseReply(version3, &r));
+  char badState[] = "R,DEADBEEF,02,01020304,0F,XHC-,I00-";
   assert(!cellframe::parseReply(badState, &r));
-  char unknown[] = "R,DEADBEEF,02,01020304,0F,??,I00-";
-  assert(cellframe::parseReply(unknown, &r) && r.lock == '?' && r.reader == '?' && r.scan == 'I');
-  char done[] = "R,DEADBEEF,02,01020304,0F,LH,D02F";
+  char badDoor[] = "R,DEADBEEF,02,01020304,0F,LHX-,I00-";
+  assert(!cellframe::parseReply(badDoor, &r));
+  char badPulse[] = "R,DEADBEEF,02,01020304,0F,LHCX,I00-";
+  assert(!cellframe::parseReply(badPulse, &r));
+  char unknown[] = "R,DEADBEEF,02,01020304,0F,?" "?" "?" "?,I00-";
+  assert(!cellframe::parseReply(unknown, &r));  // '?' is not a pulse answer
+  char unknownStates[] = "R,DEADBEEF,02,01020304,0F,?" "?" "?-,I00-";
+  assert(cellframe::parseReply(unknownStates, &r) && r.lock == '?' && r.reader == '?' && r.door == '?' &&
+         r.scan == 'I');
+  char openStarted[] = "R,DEADBEEF,02,01020304,0F,UHOA,I00-";
+  assert(cellframe::parseReply(openStarted, &r) && r.door == 'O' && r.pulse == 'A');
+  char done[] = "R,DEADBEEF,02,01020304,0F,LHC-,D02F";
   assert(cellframe::parseReply(done, &r) && r.scan == 'D' && r.tagCount == 2 && r.scanReader == 'F');
-  char runningWithTags[] = "R,DEADBEEF,02,01020304,0F,LH,W01H";  // only a finished window has tags
+  char runningWithTags[] = "R,DEADBEEF,02,01020304,0F,LHC-,W01H";  // only a finished window has tags
   assert(!cellframe::parseReply(runningWithTags, &r));
-  char tooManyTags[] = "R,DEADBEEF,02,01020304,0F,LH,D09H";
+  char tooManyTags[] = "R,DEADBEEF,02,01020304,0F,LHC-,D09H";
   assert(!cellframe::parseReply(tooManyTags, &r));
   assert(cellframe::encodeReply(cellframe::Reply{1, 1, 1, 1, 'X', 'H'}, frame, sizeof(frame)) == 0);
+
+  n = cellframe::encodeUnlock(0x1E, frame, sizeof(frame));
+  assert(n == 16 && strncmp(frame, "U,0000001E,", 11) == 0);
 
   // SCAN, TAG? and TAG
   n = cellframe::encodeScan(0x1B, frame, sizeof(frame));
@@ -850,8 +1006,8 @@ void silentOrForeignCellStateIsNeverReported() {
 }
 
 CellObservation fakeCellStatus(int cellAddress) {
-  if (cellAddress == 1) return {"CONNECTED", "HEALTHY", "LOCKED"};
-  return {"DISCONNECTED", "UNKNOWN", "UNKNOWN"};
+  if (cellAddress == 1) return {"CONNECTED", "HEALTHY", "LOCKED", "CLOSED"};
+  return {"DISCONNECTED", "UNKNOWN", "UNKNOWN", "UNKNOWN"};
 }
 
 void heartbeatReportsEachCell() {
@@ -861,7 +1017,7 @@ void heartbeatReportsEachCell() {
   const Message& heartbeat = r.transport.published.back();
   assert(has(heartbeat, "\"type\":\"HEARTBEAT\""));
   assert(has(heartbeat, "\"cellAddress\":1,\"connectionStatus\":\"CONNECTED\",\"readerStatus\":\"HEALTHY\","
-                        "\"doorState\":\"UNKNOWN\",\"lockState\":\"LOCKED\""));
+                        "\"doorState\":\"CLOSED\",\"lockState\":\"LOCKED\""));
   assert(has(heartbeat, "\"cellAddress\":2,\"connectionStatus\":\"DISCONNECTED\",\"readerStatus\":\"UNKNOWN\","
                         "\"doorState\":\"UNKNOWN\",\"lockState\":\"UNKNOWN\""));
 }
@@ -904,19 +1060,114 @@ void emptyAndFaultedWindowsAreReportedToo() {
   assert(scan.reader == 'F' && scan.tagCount == 0);
 }
 
-void nextScanAfterThirtySecondsOrWhenTheLatchCloses() {
+void nextScanAfterThirtySecondsOrWhenTheDoorCloses() {
   CellRig r;
   ScanResult scan;
-  assert(pollUntilScan(r, &scan));
-  for (int i = 0; i < 100; i++) r.answer(1, 'L');  // 10 s, latch stays locked
+  assert(pollUntilScan(r, &scan) && !scan.afterDoorClose);
+  for (int i = 0; i < 100; i++) r.answer(1, 'L');  // 10 s, door stays closed
+  r.answer(1, 'U');  // the latch alone never asks for a scan
+  r.answer(1, 'L');
   assert(r.cell.scansStarted == 1);
-  r.answer(1, 'U');
-  r.answer(1, 'L');  // the striker is pushed in
+  r.cell.door = 'O';
+  r.poll();
+  r.cell.door = 'C';
+  r.poll();
   r.poll();
   assert(r.cell.scansStarted == 2);
-  assert(pollUntilScan(r, &scan));
+  assert(pollUntilScan(r, &scan) && scan.afterDoorClose);
   for (int i = 0; i < 400 && r.cell.scansStarted == 2; i++) r.poll();
   assert(r.cell.scansStarted == 3);  // the 30 s monitoring scan
+  assert(pollUntilScan(r, &scan) && !scan.afterDoorClose);
+}
+
+void rescanStartsAWindowAtTheNextIdlePoll() {
+  CellRig r;
+  ScanResult scan;
+  assert(pollUntilScan(r, &scan) && r.cell.scansStarted == 1);
+  r.poll();
+  assert(r.cell.scansStarted == 1);  // nothing due before 30 s
+  r.link.rescan();
+  r.poll();
+  r.poll();
+  assert(r.cell.scansStarted == 2);
+  assert(pollUntilScan(r, &scan) && !scan.afterDoorClose);
+}
+
+void doorChangesAreReportedOnceAndNeverFromUnknown() {
+  CellRig r;
+  bool open = false;
+  r.poll();
+  assert(strcmp(r.link.doorState(), "CLOSED") == 0 && !r.link.takeDoorChange(&open));  // first reading
+  r.cell.door = 'O';
+  r.poll();
+  assert(strcmp(r.link.doorState(), "OPEN") == 0 && r.link.takeDoorChange(&open) && open);
+  assert(!r.link.takeDoorChange(&open));  // once
+  r.cell.door = 'C';
+  r.poll();
+  assert(r.link.takeDoorChange(&open) && !open);
+  r.cell.door = '?';
+  r.poll();
+  r.cell.door = 'O';
+  r.poll();
+  assert(!r.link.takeDoorChange(&open));  // through UNKNOWN: not a movement
+  r.silence();
+  r.silence();
+  r.silence();
+  assert(strcmp(r.link.doorState(), "UNKNOWN") == 0);
+  r.cell.door = 'C';
+  r.answer();
+  assert(strcmp(r.link.doorState(), "CLOSED") == 0 && !r.link.takeDoorChange(&open));
+}
+
+void unlockIsSentOnceAndAnswered() {
+  CellRig r;
+  assert(!r.link.requestUnlock());  // not connected yet
+  r.poll();
+  assert(r.link.requestUnlock() && !r.link.requestUnlock());
+  assert(r.link.unlockOutcome() == Actuation::Pending);
+  r.poll();
+  assert(r.cell.unlocks == 1 && r.link.unlockOutcome() == Actuation::Engaged);
+  for (int i = 0; i < 5; i++) r.poll();
+  assert(r.cell.unlocks == 1);
+
+  r.cell.refuseUnlock = true;  // cooldown on the cell
+  assert(r.link.requestUnlock());
+  r.poll();
+  assert(r.cell.unlocks == 2 && r.link.unlockOutcome() == Actuation::Failed);
+
+  r.cell.refuseUnlock = false;
+  assert(r.link.requestUnlock());
+  r.silence();  // the answer is lost: a failure, never a second UNLOCK
+  assert(r.link.unlockOutcome() == Actuation::Failed);
+  for (int i = 0; i < 5; i++) r.answer();
+  assert(r.cell.unlockRequests == 3 && r.cell.unlocks == 2);
+}
+
+void unlockGoesBeforeAScanAndLinkLossFailsIt() {
+  CellRig r;
+  for (int i = 0; i < 3; i++) r.poll();
+  assert(r.cell.scan == 'W');
+  assert(r.link.requestUnlock());
+  r.link.loop();
+  assert(lastRequest(r.port).kind == 'U');
+  r.platform.now += CELL_POLL_INTERVAL_MS;
+  r.link.loop();  // that UNLOCK timed out unanswered
+  assert(r.link.unlockOutcome() == Actuation::Failed);
+  ScanResult scan;
+  assert(pollUntilScan(r, &scan));  // the window is still collected
+
+  r.silence();
+  r.silence();
+  assert(r.link.requestUnlock());
+  r.cell.silent = true;
+  r.link.loop();  // UNLOCK sent, no answer: third miss, DISCONNECTED
+  r.platform.now += CELL_POLL_INTERVAL_MS;
+  r.link.loop();
+  assert(strcmp(r.link.connectionStatus(), "DISCONNECTED") == 0);
+  assert(r.link.unlockOutcome() == Actuation::Failed && r.cell.unlocks == 0);
+  r.cell.silent = false;
+  for (int i = 0; i < 5; i++) r.poll();
+  assert(r.cell.unlockRequests <= 1);  // never re-sent once the link returns
 }
 
 void scanIsAbandonedWhenTheLinkDrops() {
@@ -1582,6 +1833,32 @@ void challengeUriFitsTheFrame() {
   assert(!screen.showChallenge(uri, "CHECKOUT", "A1", 60001));  // ttl over 60 s
 }
 
+// The boot check screen: written without moving drawState(), never over a challenge, and the
+// idle PING keeps the screen available while boot frames go out every 500 ms.
+void bootScreenNeverTakesTheChallengeSlot() {
+  I2cRig r;
+  const uint8_t items[] = {df::BOOT_OK, df::BOOT_PENDING, df::BOOT_FAULT, df::BOOT_OK, df::BOOT_OK};
+  for (int i = 0; i < 10; i++) {
+    r.screen.showBoot(items, 5, 15, 2000);
+    r.run(500);
+  }
+  assert(r.cyd.count(df::SHOW_BOOT) >= 8 && r.screen.available());
+  assert(r.screen.drawState() == Display::DrawState::Idle);
+  const df::Command boot = r.cyd.last(df::SHOW_BOOT);
+  assert(boot.count == 5 && boot.items[2] == df::BOOT_FAULT && boot.secsLeft == 15 && boot.ttlMs == 2000);
+
+  assert(r.screen.showChallenge("aegis://c?t=1", "CHECKOUT", "A1", 60000));
+  const int boots = r.cyd.count(df::SHOW_BOOT);
+  assert(!r.screen.showBoot(items, 5, 14, 2000));  // the challenge is in flight
+  r.run(200);
+  assert(r.screen.drawState() == Display::DrawState::Drawn && r.cyd.count(df::SHOW_BOOT) == boots);
+  assert(!r.screen.showBoot(items, 5, 14, 2000));  // the QR is on screen
+  r.screen.clear();
+  r.run(50);
+  assert(!r.screen.showBoot(items, 0, 14, 2000));  // no row
+  assert(r.screen.showBoot(items, 5, 14, 2000));
+}
+
 void displayAvailabilityFollowsTheStatus() {
   FakePlatform p;
   FakeCyd cyd(&p.now);
@@ -1844,6 +2121,13 @@ void dumpPayloads(const char* path) {
   empty.tagCount = 0;
   empty.reader = 'F';
   r.hub.publishScan(1, empty);
+  r.hub.publishDoor(1, true);
+  arm(r.hub);
+  deliver(r.hub, r.transport, command(MSG_ID, OP_ID, LATER));
+  r.hub.publishDoor(1, false);
+  ScanResult closing = sampleScan(r.platform);
+  closing.afterDoorClose = true;
+  r.hub.publishScan(1, closing);
   FILE* f = fopen(path, "w");
   assert(f != nullptr);
   fprintf(f, "%s\n", r.transport.wills[0].payload);
@@ -1859,6 +2143,45 @@ void dumpPayloads(const char* path) {
 }
 
 }  // namespace
+
+// A cell on the hub's own pins answers the hub's CellLink in memory: CONNECTED with its latch, one
+// UNLOCK drives the gate for the pulse, a second inside the cooldown is refused.
+void localCellAnswersTheHubInMemory() {
+  FakePlatform platform;
+  LocalCell local(1, 300, platform, 0xB0071D01, 1);
+  local.latch.begin(false);  // contact open: striker held, LOCKED
+  CellLink link(1, local, platform);
+  auto run = [&](uint32_t ms) {
+    for (uint32_t t = 0; t < ms; t += 10) {
+      link.loop();
+      platform.now += 10;
+    }
+  };
+  run(300);
+  assert(strcmp(link.connectionStatus(), "CONNECTED") == 0);
+  assert(strcmp(link.lockState(), "LOCKED") == 0);
+  assert(!local.gateOn());
+
+  assert(link.requestUnlock());
+  Actuation outcome = Actuation::Pending;
+  for (int i = 0; i < 50 && outcome == Actuation::Pending; i++) {
+    run(10);
+    outcome = link.unlockOutcome();
+  }
+  assert(outcome == Actuation::Engaged);
+  assert(local.gateOn());
+  run(400);
+  assert(!local.gateOn());
+
+  assert(link.requestUnlock());  // inside the 3 s cooldown
+  outcome = Actuation::Pending;
+  for (int i = 0; i < 50 && outcome == Actuation::Pending; i++) {
+    run(10);
+    outcome = link.unlockOutcome();
+  }
+  assert(outcome == Actuation::Failed);
+  assert(!local.gateOn());
+}
 
 int main(int argc, char** argv) {
   waitsForNetworkAndClock();
@@ -1880,6 +2203,10 @@ int main(int argc, char** argv) {
   journalSurvivesAReboot();
   commandInterruptedByRebootIsUncertainAndNeverRepeated();
   invalidInboundIsReportedWithinTheRateLimit();
+  cellOrDoorRefusalsConsumeNothing();
+  answerWaitsForTheCellAndOneActuationAtATime();
+  doorEventsCarryTheOperationUntilItsCommandExpires();
+  backendMillisecondInstantsAreAccepted();
   parseInstantRules();
   cellFrameFormat();
   lineReaderDropsOversizedLines();
@@ -1890,13 +2217,18 @@ int main(int argc, char** argv) {
   replyHeldByABusyLoopStillCounts();
   pingsArePacedAndNeverOverlap();
   portsAreIndependent();
+  localCellAnswersTheHubInMemory();
   cellReportsItsLatchAndReader();
   silentOrForeignCellStateIsNeverReported();
   heartbeatReportsEachCell();
   heartbeatWithoutSourceIsUnknown();
   firstScanStartsOnceConnectedAndFetchesEveryTag();
   emptyAndFaultedWindowsAreReportedToo();
-  nextScanAfterThirtySecondsOrWhenTheLatchCloses();
+  nextScanAfterThirtySecondsOrWhenTheDoorCloses();
+  rescanStartsAWindowAtTheNextIdlePoll();
+  doorChangesAreReportedOnceAndNeverFromUnknown();
+  unlockIsSentOnceAndAnswered();
+  unlockGoesBeforeAScanAndLinkLossFailsIt();
   scanIsAbandonedWhenTheLinkDrops();
   tagFromAnotherCellOrIndexNeverCounts();
   scanIsPublishedAsRfidScanCompleted();
@@ -1911,6 +2243,7 @@ int main(int argc, char** argv) {
   lostConnectionAndRebootClearTheQr();
   unreadableDisplayMessagesAreReportedInvalid();
   displayFrameFormat();
+  bootScreenNeverTakesTheChallengeSlot();
   challengeUriFitsTheFrame();
   displayAvailabilityFollowsTheStatus();
   challengeIsDisplayedOnlyOnceTheNodeShowsOurSeq();

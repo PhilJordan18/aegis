@@ -105,18 +105,41 @@ void HubLink::tryPublishRestarted() {
   }
 }
 
+CellObservation HubLink::observe(int cellAddress) const {
+  return cellStatus_ != nullptr ? cellStatus_(cellAddress)
+                                : CellObservation{"UNKNOWN", "UNKNOWN", "UNKNOWN", "UNKNOWN"};
+}
+
+int HubLink::addressOf(const char* compartmentId) const {
+  for (size_t i = 0; i < config_.compartmentCount; i++) {
+    if (strcmp(config_.compartments[i].compartmentId, compartmentId) == 0) return config_.compartments[i].cellAddress;
+  }
+  return -1;
+}
+
+int HubLink::indexOf(int cellAddress) const {
+  for (size_t i = 0; i < config_.compartmentCount && i < MAX_COMPARTMENTS; i++) {
+    if (config_.compartments[i].cellAddress == cellAddress) return static_cast<int>(i);
+  }
+  return -1;
+}
+
+// The cell's operation while its command has not expired, else null (see publishDoor).
+const char* HubLink::activeOperation(size_t index) const {
+  const ActiveOperation& op = operations_[index];
+  return op.operationId[0] != '\0' && platform_.unixSeconds() < op.expiresAt ? op.operationId : nullptr;
+}
+
 void HubLink::publishHeartbeat(uint32_t now) {
   nextHeartbeatMs_ = now + HEARTBEAT_INTERVAL_MS;
 
-  // No door sensor is read yet, so doorState stays UNKNOWN rather than guessed (§12.2).
   CompartmentFacts compartments[MAX_COMPARTMENTS];
   size_t count = config_.compartmentCount < MAX_COMPARTMENTS ? config_.compartmentCount : MAX_COMPARTMENTS;
   for (size_t i = 0; i < count; i++) {
     const int address = config_.compartments[i].cellAddress;
-    const CellObservation cell =
-        cellStatus_ != nullptr ? cellStatus_(address) : CellObservation{"UNKNOWN", "UNKNOWN", "UNKNOWN"};
+    const CellObservation cell = observe(address);
     compartments[i] = CompartmentFacts{config_.compartments[i].compartmentId, address, cell.connectionStatus,
-                                       cell.readerStatus, "UNKNOWN", cell.lockState};
+                                       cell.readerStatus, cell.doorState, cell.lockState};
   }
 
   EnvelopeBuf buf;
@@ -127,13 +150,22 @@ void HubLink::publishHeartbeat(uint32_t now) {
   if (buildHeartbeat(&heartbeat, buf.env, facts)) transport_.publish(heartbeat);
 }
 
+bool HubLink::publishDoor(int cellAddress, bool open) {
+  const int index = indexOf(cellAddress);
+  if (state_ != State::Online || index < 0) return false;
+  EnvelopeBuf buf;
+  Message m;
+  fill(&buf);
+  return buildDoorEvent(&m, buf.env, activeOperation(static_cast<size_t>(index)),
+                        config_.compartments[index].compartmentId, open) &&
+         transport_.publish(m);
+}
+
 bool HubLink::publishScan(int cellAddress, const ScanResult& scan) {
-  if (state_ != State::Online) return false;
-  const char* compartmentId = nullptr;
-  for (size_t i = 0; i < config_.compartmentCount; i++) {
-    if (config_.compartments[i].cellAddress == cellAddress) compartmentId = config_.compartments[i].compartmentId;
-  }
-  if (compartmentId == nullptr) return false;
+  const int index = indexOf(cellAddress);
+  if (state_ != State::Online || index < 0) return false;
+  const char* compartmentId = config_.compartments[index].compartmentId;
+  const char* operationId = scan.afterDoorClose ? activeOperation(static_cast<size_t>(index)) : nullptr;
 
   // The window was timed on the monotonic clock; its instants are counted back from now.
   const uint32_t now = platform_.nowMs();
@@ -148,7 +180,7 @@ bool HubLink::publishScan(int cellAddress, const ScanResult& scan) {
 
   EnvelopeBuf buf;
   fill(&buf);
-  if (!buildRfidScanCompleted(&outbound_, buf.env, compartmentId, startedAt, endedAt,
+  if (!buildRfidScanCompleted(&outbound_, buf.env, operationId, compartmentId, startedAt, endedAt,
                               cellframe::readerStatusName(scan.reader), tags, count)) {
     platform_.log("RFID scan does not fit, dropped");
     return false;
@@ -238,18 +270,58 @@ void HubLink::reportUncertain() {
 }
 
 void HubLink::execute(const Command& c) {
-  // shortcut: with no handler nothing is journaled, so the same command is refused again each time.
-  if (handler_ == nullptr || !inbox_.begin(c, platform_.unixSeconds())) {
+  // shortcut: with no actuator nothing is journaled, so the same command is refused again each time.
+  if (actuator_ == nullptr) {
     publishRejected(c.messageId, c.operationId, c.compartmentId, Reason::InternalDeviceError);
     return;
   }
-  const bool ok = handler_(c);
-  inbox_.finish(c, ok);
-  if (ok) {
-    publishAck(c.messageId, c.operationId, c.compartmentId, "ACCEPTED");
+  const int64_t now = platform_.unixSeconds();
+  const int address = addressOf(c.compartmentId);  // known: accept() checked the compartment
+  // §9.1 steps 9 to 11, before anything is consumed: one actuation at a time, a cell that answers
+  // and a door known closed.
+  Reason refused = Reason::None;
+  if (pending_.active) {
+    refused = Reason::LocalOperationInProgress;
   } else {
-    publishRejected(c.messageId, c.operationId, c.compartmentId, Reason::LockActuationFailed);
+    const CellObservation cell = observe(address);
+    if (strcmp(cell.connectionStatus, "CONNECTED") != 0) {
+      refused = Reason::CellUnreachable;
+    } else if (strcmp(cell.doorState, "CLOSED") != 0) {
+      refused = Reason::DoorStateUnsafe;
+    }
   }
+  if (refused != Reason::None) {
+    inbox_.reject(c, refused, now);
+    publishRejected(c.messageId, c.operationId, c.compartmentId, refused);
+    return;
+  }
+  if (!inbox_.begin(c, now)) {
+    publishRejected(c.messageId, c.operationId, c.compartmentId, Reason::InternalDeviceError);
+    return;
+  }
+  pending_.active = true;
+  pending_.command = c;
+  pending_.cellAddress = address;
+  settle(actuator_->start(address) ? actuator_->poll(address) : Actuation::Failed);
+}
+
+// Records and answers the outcome of the pending actuation once the cell has given it.
+void HubLink::settle(Actuation outcome) {
+  if (!pending_.active || outcome == Actuation::Pending) return;
+  pending_.active = false;
+  const Command& c = pending_.command;
+  const bool ok = outcome == Actuation::Engaged;
+  inbox_.finish(c, ok);
+  if (!ok) {
+    publishRejected(c.messageId, c.operationId, c.compartmentId, Reason::LockActuationFailed);
+    return;
+  }
+  const int index = indexOf(pending_.cellAddress);
+  if (index >= 0) {
+    strcpy(operations_[index].operationId, c.operationId);
+    operations_[index].expiresAt = c.expiresAt;
+  }
+  publishAck(c.messageId, c.operationId, c.compartmentId, "ACCEPTED");
 }
 
 void HubLink::handleDisplay(uint32_t now) {
@@ -317,6 +389,9 @@ void HubLink::handleInbound() {
 
 void HubLink::loop() {
   const uint32_t now = platform_.nowMs();
+  // The cell answers an UNLOCK within one poll, online or not; offline, the answer is lost but the
+  // journal keeps the outcome for the redelivery (§10.1).
+  if (pending_.active) settle(actuator_->poll(pending_.cellAddress));
   // The local deadline holds even offline and without any clearing message (§27.1, §27.3).
   if (display_ != nullptr) {
     display_->loop(platform_.unixSeconds());
