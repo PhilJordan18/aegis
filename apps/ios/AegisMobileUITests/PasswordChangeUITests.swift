@@ -96,7 +96,13 @@ final class PasswordChangeUITests: XCTestCase {
         XCTAssertTrue(fill.waitForExistence(timeout: 5), "iOS offered no strong password for the new password")
         attach(app, "fr-strong-password-offer")
         fill.tap()
-        app.buttons["password.submit"].tap()
+        // The fill closes the keyboard and the form moves back down. A tap
+        // computed while it moved landed beside the button on loaded hosted
+        // runners (#271, #274): the button is tapped once the form is still.
+        XCTAssertTrue(app.waitForStillScreen(), "The form kept moving after the strong password fill.")
+        let submit = app.buttons["password.submit"]
+        for _ in 0..<6 where !submit.isHittable { app.swipeUp() }
+        submit.tap()
         XCTAssertTrue(app.staticTexts[Language.french["changed"]].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["password.current.error"].exists)
     }
