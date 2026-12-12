@@ -91,4 +91,24 @@ enum RenderedContrast {
         let value = Double(component) / 255
         return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
     }
+
+    /// `SurfaceContrast` on an image: each ink against the surface it is
+    /// drawn on, the shades of a gradient read as one surface (#267). One
+    /// point along the edges, where a panel draws its border, is left out.
+    static func onSurfaces(of image: UIImage) -> Double? {
+        guard let cgImage = image.cgImage, cgImage.width > 0, cgImage.height > 0,
+              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let width = cgImage.width, height = cgImage.height
+        var pixels = [UInt32](repeating: 0, count: width * height)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height,
+                                          bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
+                                          bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return nil }
+        let edge = max(1, Int((SurfaceContrast.edgePoints * image.scale).rounded()))
+        return SurfaceContrast.ratio(pixels: pixels, width: width, height: height, edge: edge)
+    }
 }

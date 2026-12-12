@@ -281,16 +281,6 @@
         }
       }
     },
-    "Aucune réservation en cours." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No reservation in progress."
-          }
-        }
-      }
-    },
     "Aucune réservation ni prêt en cours." : {
       "localizations" : {
         "en" : {
@@ -907,16 +897,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In maintenance"
-          }
-        }
-      }
-    },
-    "En retard depuis %@ — rapportez l’équipement." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Overdue since %@. Please bring the equipment back."
           }
         }
       }
@@ -1862,16 +1842,6 @@
         }
       }
     },
-    "Retour guidé" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guided return"
-          }
-        }
-      }
-    },
     "Retour indisponible pour le moment. Actualisez pour vérifier à nouveau." : {
       "localizations" : {
         "en" : {
@@ -1928,16 +1898,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Checkout in progress"
-          }
-        }
-      }
-    },
-    "Retrait guidé" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guided checkout"
           }
         }
       }
@@ -2410,16 +2370,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Version"
-          }
-        }
-      }
-    },
-    "Voir les équipements" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Browse equipment"
           }
         }
       }
@@ -3580,36 +3530,6 @@
         }
       }
     },
-    "Vérifié à %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checked at %@"
-          }
-        }
-      }
-    },
-    "Dernière vérification réussie à %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last successful check at %@"
-          }
-        }
-      }
-    },
-    "Actualisation en cours" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Refreshing"
-          }
-        }
-      }
-    },
     "Actualiser l’activité" : {
       "localizations" : {
         "en" : {
@@ -3636,6 +3556,306 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn’t refresh. Not up to date."
+          }
+        }
+      }
+    },
+    "%lld équipements" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld item"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld items"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld équipement"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld équipements"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Aucune" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
+    "C’est confirmé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s confirmed"
+          }
+        }
+      }
+    },
+    "Dernier état : Prêt en retard" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last status: Overdue loan"
+          }
+        }
+      }
+    },
+    "Effacer la recherche" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear search"
+          }
+        }
+      }
+    },
+    "En cours" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In progress"
+          }
+        }
+      }
+    },
+    "En retard de %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overdue by %@"
+          }
+        }
+      }
+    },
+    "Expiré à %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expired at %@"
+          }
+        }
+      }
+    },
+    "Le retour est confirmé par le casier, pas par l’application." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The return is confirmed by the locker, not by the app."
+          }
+        }
+      }
+    },
+    "Le retrait est confirmé par le casier, pas par l’application." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The checkout is confirmed by the locker, not by the app."
+          }
+        }
+      }
+    },
+    "L’état réel est celui que le casier rapporte." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The real state is the one the locker reports."
+          }
+        }
+      }
+    },
+    "Parcourir les équipements" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browse equipment"
+          }
+        }
+      }
+    },
+    "Prêt en retard" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overdue loan"
+          }
+        }
+      }
+    },
+    "Retour interrompu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Return stopped"
+          }
+        }
+      }
+    },
+    "Retrait interrompu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checkout stopped"
+          }
+        }
+      }
+    },
+    "Réservation" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reservation"
+          }
+        }
+      }
+    },
+    "Vous n’avez pas de réservation active." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have no active reservation."
+          }
+        }
+      }
+    },
+    "de retard" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "overdue"
+          }
+        }
+      }
+    },
+    "dû le %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "due %@"
+          }
+        }
+      }
+    },
+    "À retirer en cellule %@ · casier %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check out from compartment %@ · locker %@"
+          }
+        }
+      }
+    },
+    "À retourner en cellule %@ · casier %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Return to compartment %@ · locker %@"
+          }
+        }
+      }
+    },
+    "État lu à %@, heure du casier." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status read at %@, locker time."
+          }
+        }
+      }
+    },
+    "envoyée" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sent"
+          }
+        }
+      }
+    },
+    "lu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "read"
+          }
+        }
+      }
+    },
+    "accordée" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "granted"
+          }
+        }
+      }
+    },
+    "transmise" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sent"
+          }
+        }
+      }
+    },
+    "ouverte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "open"
           }
         }
       }

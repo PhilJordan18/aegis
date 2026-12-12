@@ -10,6 +10,9 @@
 #   extended    The remaining UI tests: both languages, both appearances,
 #               largest text sizes and accessibility audits. pr and extended
 #               together run exactly the standalone tests.
+#   evidence    The design-review captures (V3EvidenceUITests): dark, light,
+#               Reduce Motion and largest-size screenshots for QA. Run on
+#               demand; no other recipe runs them.
 #   live        Tests against a running Aegis Control with demo accounts. Fails
 #               when a variable is missing, the API is unreachable, or a live
 #               test is skipped.
@@ -50,6 +53,9 @@ LIVE_TESTS=(
 LIVE_TEST_COUNT=14
 # The journey against a disposable stack: scripts/live-journey.sh owns it and its bridge; no recipe runs it.
 JOURNEY_TESTS=("AegisMobileUITests/OperationLiveUITests")
+# Captures for the design review, about 12 minutes on the hosted runner, which
+# took the standalone job past its limit (#271): only the evidence recipe runs them.
+EVIDENCE_TESTS=("AegisMobileUITests/V3EvidenceUITests")
 
 # One UI test per critical path, in one language. Every other standalone UI
 # test runs in extended, so no test is dropped by the split.
@@ -92,7 +98,7 @@ STANDALONE_SHARD_2=(
 )
 
 usage() {
-    echo "usage: $0 standalone|pr|extended|live" >&2
+    echo "usage: $0 standalone|pr|extended|live|evidence" >&2
     exit 64
 }
 
@@ -142,7 +148,8 @@ standalone() {
         *) echo "error: IOS_SHARD must be empty, 1, 2 or 3" >&2; exit 64 ;;
     esac
     # The macOS /bin/bash 3.2 treats an empty array as unbound under set -u.
-    run_tests "$bundle" ${shard[@]+"${shard[@]}"} "${LIVE_TESTS[@]/#/-skip-testing:}" "${JOURNEY_TESTS[@]/#/-skip-testing:}" || status=$?
+    run_tests "$bundle" ${shard[@]+"${shard[@]}"} "${LIVE_TESTS[@]/#/-skip-testing:}" "${JOURNEY_TESTS[@]/#/-skip-testing:}" \
+        "${EVIDENCE_TESTS[@]/#/-skip-testing:}" || status=$?
     check_results "$bundle" standalone
     python3 scripts/check-strings.py "$DERIVED_DATA"
     return "$status"
@@ -160,8 +167,16 @@ pr() {
 extended() {
     local bundle="$RESULTS_DIR/extended.xcresult" status=0
     run_tests "$bundle" -only-testing:AegisMobileUITests "${PR_UI_TESTS[@]/#/-skip-testing:}" \
-        "${LIVE_TESTS[@]/#/-skip-testing:}" "${JOURNEY_TESTS[@]/#/-skip-testing:}" || status=$?
+        "${LIVE_TESTS[@]/#/-skip-testing:}" "${JOURNEY_TESTS[@]/#/-skip-testing:}" \
+        "${EVIDENCE_TESTS[@]/#/-skip-testing:}" || status=$?
     check_results "$bundle" extended
+    return "$status"
+}
+
+evidence() {
+    local bundle="$RESULTS_DIR/evidence.xcresult" status=0
+    run_tests "$bundle" "${EVIDENCE_TESTS[@]/#/-only-testing:}" || status=$?
+    check_results "$bundle" evidence
     return "$status"
 }
 
@@ -194,5 +209,6 @@ case "${1:-}" in
     pr) pr ;;
     extended) extended ;;
     live) live ;;
+    evidence) evidence ;;
     *) usage ;;
 esac

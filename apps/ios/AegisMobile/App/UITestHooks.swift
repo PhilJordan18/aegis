@@ -302,7 +302,10 @@ struct ScenarioTransport: HTTPTransport {
         guard request.value(forHTTPHeaderField: "Authorization") == "Bearer scenario-token" else {
             return problem(request, 401, "AUTH_TOKEN_INVALID")
         }
-        if scenario == .catalogOffline, listReads.next() == 2 {
+        // The filter counts read one-item pages; they are not list reads.
+        let isCount = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems?
+            .contains { $0.name == "size" && $0.value == "1" } == true
+        if scenario == .catalogOffline, !isCount, listReads.next() == 2 {
             throw URLError(.notConnectedToInternet)
         }
         let items = switch scenario {

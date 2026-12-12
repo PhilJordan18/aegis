@@ -37,24 +37,16 @@ extension AssetStatus.Tone {
     }
 }
 
-/// Capsule with symbol and text. A stale status keeps its symbol, turns
-/// neutral and is named "Dernier état" (handoff §1, §8.1).
+/// V3 capsule: the status shape, then the text. A stale status keeps its
+/// shape, turns neutral and is named "Dernier état" (handoff §1, §8.1).
 struct StatusChip: View {
     let status: AssetStatus
     var stale = false
 
     var body: some View {
         let tone = stale ? AssetStatus.Tone.neutral : status.tone
-        Label {
-            Text(stale ? String(localized: "Dernier état : \(status.label)") : status.label)
-        } icon: {
-            Image(systemName: status.symbol).foregroundStyle(tone.icon)
-        }
-        .font(.subheadline.weight(.semibold))
-        .foregroundStyle(tone.text)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(tone.fill, in: Capsule())
+        GlassChip(text: stale ? String(localized: "Dernier état : \(status.label)") : status.label,
+                  mark: status.tone.mark, foreground: tone.text, fill: tone.fill, markColour: tone.markColour)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenLabel)
         .accessibilityIdentifier("asset.status")
@@ -99,7 +91,7 @@ struct FactRow: View {
                 .foregroundStyle(Color.brandText)
                 .frame(maxWidth: stacked ? nil : .infinity, alignment: .leading)
             Text(value)
-                .foregroundStyle(Color.brandMuted)
+                .foregroundStyle(Glass.secondaryText)
                 .multilineTextAlignment(stacked ? .leading : .trailing)
         }
         .fixedSize(horizontal: false, vertical: true)

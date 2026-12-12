@@ -83,7 +83,7 @@ struct AssetSheetScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("asset.notFound")
             Button("Retour à la liste") { dismiss() }
-                .buttonStyle(SecondaryButtonStyle())
+                .buttonStyle(GlassButtonStyle(kind: .ghost))
                 .accessibilityIdentifier("asset.backToList")
         }
         .padding(.vertical, 40)
@@ -158,11 +158,11 @@ private struct ReserveSection: View {
         VStack(alignment: .leading, spacing: 10) {
             if mine != nil {
                 Button("Voir mon activité", action: showActivity)
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(GlassButtonStyle(kind: .ghost))
                     .accessibilityIdentifier("asset.viewActivity")
             } else {
                 Button("Réserver", action: reserve)
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(GlassButtonStyle(kind: .solid))
                     .disabled(reason != nil)
                     .accessibilityIdentifier("asset.reserve")
                 if let reason {

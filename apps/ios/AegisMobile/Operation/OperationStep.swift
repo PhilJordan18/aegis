@@ -117,7 +117,7 @@ struct OperationStep: Equatable, Sendable {
         case .anomaly:
             self.init(title: String(localized: "Intervention requise"),
                       instruction: String(localized: "Ne réessayez pas. Un administrateur doit vérifier la cellule \(compartment)."),
-                      phase: 6, tone: .failure, ending: .anomaly)
+                      phase: Self.anomalyPhase(operation), tone: .failure, ending: .anomaly)
         case nil:
             // §8.5: an unknown status implies no success, authorization or
             // physical action; following goes on until `terminalAt`. Doc 09 §3
@@ -131,6 +131,12 @@ struct OperationStep: Equatable, Sendable {
     /// Where a stopped operation stopped, from the evidence the server recorded
     /// (§8.5): a phase counts as done only once its evidence exists, so an
     /// authorization that expired before any command marks « Autorisation ».
+    /// An anomaly can come before the door (a cell offline after the command,
+    /// doc 05): « Porte » is done only if the service recorded the opening.
+    private static func anomalyPhase(_ operation: LockerOperationView) -> Int {
+        operation.doorOpenedAt == nil ? stoppedPhase(operation) : 6
+    }
+
     private static func stoppedPhase(_ operation: LockerOperationView) -> Int {
         if operation.authorizedAt == nil { return 2 }
         if operation.commandSentAt == nil { return 3 }
@@ -155,6 +161,34 @@ struct OperationStep: Equatable, Sendable {
         self.deadline = deadline
         self.canScan = canScan
         self.awaitsDisplay = awaitsDisplay
+    }
+
+    /// The time the service recorded for a phase, or nil when it recorded none.
+    static func recordedAt(phase: Int, in operation: LockerOperationView) -> Date? {
+        switch phase {
+        case 1: operation.createdAt
+        case 2: operation.localProofValidatedAt
+        case 3: operation.authorizedAt
+        case 4: operation.acknowledgedAt ?? operation.commandSentAt
+        case 5: operation.doorOpenedAt
+        case 6: operation.confirmedAt
+        default: nil
+        }
+    }
+
+    /// The state word after a done phase (« Demande · envoyée »), only when
+    /// the service recorded that phase's own state; otherwise the name alone.
+    /// « Vérification » has none: its end is the outcome above.
+    static func stateWord(phase: Int, in operation: LockerOperationView) -> String? {
+        switch phase {
+        // Every operation the service returns carries its creation time.
+        case 1: String(localized: "envoyée")
+        case 2: operation.localProofValidatedAt == nil ? nil : String(localized: "lu")
+        case 3: operation.authorizedAt == nil ? nil : String(localized: "accordée")
+        case 4: operation.commandSentAt == nil ? nil : String(localized: "transmise")
+        case 5: operation.doorOpenedAt == nil ? nil : String(localized: "ouverte")
+        default: nil
+        }
     }
 
     static var phaseNames: [String] {

@@ -27,11 +27,11 @@ struct ReservationSheetScreen: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 12) {
                     equipment
                     timeCard
                     Label("La réservation n’ouvre aucune porte.", systemImage: "lock")
-                        .font(.subheadline)
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Color.brandText)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("reservation.noDoor")
@@ -43,10 +43,14 @@ struct ReservationSheetScreen: View {
                 .frame(maxWidth: 640, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
-            .background(Color.brandTop.ignoresSafeArea())
+            .background { AmbientBackground() }
             .safeAreaInset(edge: .bottom) { confirmBar }
             .navigationTitle("Réserver")
             .navigationBarTitleDisplayMode(.inline)
+            // An opaque bar: the accent link over the blue ambient glow fell
+            // below 4.5:1.
+            .toolbarBackground(Glass.canvas, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Fermer") { dismiss() }
@@ -72,7 +76,7 @@ struct ReservationSheetScreen: View {
     }
 
     private var equipment: some View {
-        CatalogCard {
+        SheetCard {
             Text(verbatim: model.asset.model.name)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Color.brandText)
@@ -80,15 +84,15 @@ struct ReservationSheetScreen: View {
                 .accessibilityAddTraits(.isHeader)
             Text(verbatim: AssetPresentation.identityLine(for: model.asset))
                 .font(.body.monospacedDigit())
-                .foregroundStyle(Color.brandMuted)
+                .foregroundStyle(Glass.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
-            Divider()
+            Rectangle().fill(Glass.panelEdge).frame(height: 1).accessibilityHidden(true)
             FactRow(label: String(localized: "Cellule"), value: AssetPresentation.compartment(model.asset.placement))
         }
     }
 
     private var timeCard: some View {
-        CatalogCard {
+        SheetCard {
             Text("Réserver jusqu’à")
                 .font(.headline)
                 .foregroundStyle(Color.brandText)
@@ -96,7 +100,7 @@ struct ReservationSheetScreen: View {
             if model.hours == .loading {
                 HStack(spacing: 8) {
                     ProgressView()
-                    Text("Lecture des heures du casier…").foregroundStyle(Color.brandMuted)
+                    Text("Lecture des heures du casier…").foregroundStyle(Glass.secondaryText)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("reservation.hoursLoading")
@@ -111,8 +115,11 @@ struct ReservationSheetScreen: View {
                 .pickerStyle(.menu)
                 .labelsHidden()
                 .tint(Color.brandAccent)
+                .fontWeight(.semibold)
                 .disabled(model.isSending)
                 .frame(minHeight: 44)
+                // The `.pick` well of the board around the native menu.
+                .fieldSurface()
                 .accessibilityIdentifier("reservation.until")
             }
             if let hoursNote {
@@ -124,11 +131,11 @@ struct ReservationSheetScreen: View {
             }
             Text("Retirez l’équipement avant cette heure. Elle sera aussi l’heure de retour prévue.")
                 .font(.subheadline)
-                .foregroundStyle(Color.brandMuted)
+                .foregroundStyle(Glass.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
             Text("Heures du casier : \(AegisTime.zoneName(model.zone)).")
                 .font(.footnote)
-                .foregroundStyle(Color.brandMuted)
+                .foregroundStyle(Glass.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -152,8 +159,9 @@ struct ReservationSheetScreen: View {
         }
     }
 
+    /// The V3 error banner, then its single action as a ghost pill.
     private func outcome(_ problem: ReservationProblem) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             Label {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(problem.message).font(.subheadline.weight(.semibold))
@@ -166,41 +174,56 @@ struct ReservationSheetScreen: View {
                 Image(systemName: problem == .unreachable ? "wifi.slash" : "exclamationmark.circle.fill")
             }
             .foregroundStyle(Color.errorText)
+            .bannerSurface()
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("reservation.problem")
             if problem.keepsKey {
                 // The same intent: `confirm()` reuses its key.
                 Button("Réessayer") { Task { await model.confirm() } }
-                    .buttonStyle(CompactButtonStyle())
+                    .buttonStyle(GlassButtonStyle(kind: .ghost))
                     .accessibilityIdentifier("reservation.retry")
             } else if problem == .refused(.userHasReservation) {
                 Button("Voir mon activité", action: showActivity)
-                    .buttonStyle(CompactButtonStyle())
+                    .buttonStyle(GlassButtonStyle(kind: .ghost))
                     .accessibilityIdentifier("reservation.viewActivity")
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.errorFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var confirmBar: some View {
-        Button {
+        // Busy, the pill keeps its label and sheen and ignores taps.
+        GlassButton(kind: .solid, busy: model.isSending) {
             Task { await model.confirm() }
         } label: {
-            HStack(spacing: 10) {
-                if model.isSending { ProgressView().tint(Color.brandMuted) }
-                Text(model.isSending ? String(localized: "Réservation…") : String(localized: "Confirmer la réservation"))
-            }
+            Text(model.isSending ? String(localized: "Réservation…") : String(localized: "Confirmer la réservation"))
         }
-        .buttonStyle(PrimaryButtonStyle())
-        .disabled(!model.canConfirm)
+        .disabled(!model.canConfirm && !model.isSending)
         .accessibilityIdentifier("reservation.confirm")
         .padding(.horizontal, 20)
         .padding(.top, 10)
         .padding(.bottom, 8)
         .frame(maxWidth: 640)
         .frame(maxWidth: .infinity)
-        .background(Color.brandTop.ignoresSafeArea())
+        // Opaque, so what scrolls under the bar is hidden by it.
+        .background {
+            Glass.canvas
+                .overlay(alignment: .top) { Rectangle().fill(Glass.panelEdge).frame(height: 1) }
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// A glass card of the sheet (`.pc`).
+private struct SheetCard<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) { content }
+            .padding(.horizontal, 18)
+            .padding(.top, 16)
+            .padding(.bottom, 18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassPanel()
     }
 }

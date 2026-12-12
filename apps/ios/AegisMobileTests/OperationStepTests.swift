@@ -59,6 +59,7 @@ struct OperationStepTests {
     private static let authorizedAt = "2026-09-16T14:31:10Z"
     private static let commandSentAt = "2026-09-16T14:31:11Z"
     private static let acknowledgedAt = "2026-09-16T14:31:12Z"
+    private static let doorOpenedAt = "2026-09-16T14:31:14Z"
 
     /// A stopped operation marks the phase its recorded evidence reached, never
     /// a later one: an authorization that expired before any command (doc 05
@@ -160,5 +161,72 @@ struct OperationStepTests {
         #expect(step(acknowledged).instruction != step(acknowledged, kind: .return).instruction)
         #expect(step(acknowledged).instruction?.contains("Multimètre 1") == true)
         #expect(OperationStep.phaseNames.count == OperationStep.phaseCount)
+    }
+
+    // MARK: Phase rows (#267)
+
+    /// A phase row carries a state word or a time only when the service
+    /// recorded that phase: a status alone never invents « lu », « accordée »,
+    /// « transmise » or « ouverte », nor their time.
+    @Test(arguments: [2, 3, 4, 5, 6])
+    func noPhaseShowsAWordOrATimeTheServiceDidNotRecord(phase: Int) {
+        let operation = OperationFixtures.view(status: "OBSERVATION_RECEIVED", requiredAction: "WAIT",
+                                               authorizedAt: nil, commandSentAt: nil, acknowledgedAt: nil)
+        #expect(operation.localProofValidatedAt == nil && operation.doorOpenedAt == nil)
+        #expect(OperationStep.stateWord(phase: phase, in: operation) == nil)
+        #expect(OperationStep.recordedAt(phase: phase, in: operation) == nil)
+    }
+
+    @Test func eachRecordedPhaseShowsItsWordAndTheServiceTime() {
+        let operation = OperationFixtures.view(status: "COMMAND_ACKNOWLEDGED", requiredAction: "WAIT",
+                                               authorizedAt: Self.authorizedAt, commandSentAt: Self.commandSentAt,
+                                               acknowledgedAt: Self.acknowledgedAt)
+        #expect(OperationStep.stateWord(phase: 1, in: operation) == String(localized: "envoyée"))
+        #expect(OperationStep.recordedAt(phase: 1, in: operation) == operation.createdAt)
+        #expect(OperationStep.stateWord(phase: 3, in: operation) == String(localized: "accordée"))
+        #expect(OperationStep.recordedAt(phase: 3, in: operation) == operation.authorizedAt)
+        #expect(OperationStep.stateWord(phase: 4, in: operation) == String(localized: "transmise"))
+        // The acknowledgement, when there is one, is the command's time.
+        #expect(OperationStep.recordedAt(phase: 4, in: operation) == operation.acknowledgedAt)
+        #expect(OperationStep.stateWord(phase: 6, in: operation) == nil)
+    }
+
+    /// Rows before `phase` are drawn done: no state in progress reaches 7,
+    /// where « Vérification » itself would be done.
+    @Test(arguments: ["REQUESTED", "AWAITING_LOCAL_PROOF", "AUTHORIZED", "COMMAND_SENT",
+                      "COMMAND_ACKNOWLEDGED", "DOOR_OPENED", "OBSERVATION_RECEIVED"])
+    func theCurrentPhaseIsNeverDone(status: String) {
+        let action = status == "AWAITING_LOCAL_PROOF" ? "SCAN_HUB_QR" : "WAIT"
+        let step = step(OperationFixtures.view(status: status, requiredAction: action))
+        #expect((1...6).contains(step.phase))
+    }
+
+    /// A row drawn done always has the service's own time: no terminal state
+    /// marks « Porte » or an earlier phase done without its record (#267).
+    @Test(arguments: [
+        ("ANOMALY", nil, nil, nil, nil), ("ANOMALY", authorizedAt, commandSentAt, nil, nil),
+        ("ANOMALY", authorizedAt, commandSentAt, acknowledgedAt, nil),
+        ("ANOMALY", authorizedAt, commandSentAt, acknowledgedAt, doorOpenedAt),
+        ("FAILED", authorizedAt, commandSentAt, acknowledgedAt, nil),
+        ("EXPIRED", nil, nil, nil, nil), ("EXPIRED", authorizedAt, commandSentAt, nil, nil),
+    ] as [(String, String?, String?, String?, String?)])
+    func aTerminalStateMarksNoRowDoneWithoutItsRecord(status: String, authorized: String?, sent: String?,
+                                                       acknowledged: String?, opened: String?) {
+        let operation = OperationFixtures.view(status: status, requiredAction: "NONE", terminalAt: Self.deadline,
+                                               authorizedAt: authorized, commandSentAt: sent,
+                                               acknowledgedAt: acknowledged, doorOpenedAt: opened)
+        let step = step(operation)
+        // Phase 2 (the code read) is implied by the authorization.
+        for phase in 1..<step.phase where phase != 2 {
+            #expect(OperationStep.recordedAt(phase: phase, in: operation) != nil, "phase \(phase) of \(status)")
+        }
+    }
+
+    @Test func anAnomalyBeforeTheDoorStopsOnTheDoorRow() {
+        let operation = OperationFixtures.view(status: "ANOMALY", requiredAction: "NONE", terminalAt: Self.deadline,
+                                               authorizedAt: Self.authorizedAt, commandSentAt: Self.commandSentAt,
+                                               acknowledgedAt: Self.acknowledgedAt)
+        #expect(step(operation).phase == 5)
+        #expect(step(operation).ending == .anomaly)
     }
 }

@@ -21,6 +21,30 @@ enum BoundaryContrast {
     }
 
     static func measure(_ image: UIImage) -> Measure? {
+        guard let rows = rowColours(image) else { return nil }
+        let height = rows.count
+        let fill = rows[0], outside = rows[height - 1]
+        var borders: [UInt32: Int] = [:]
+        for colour in rows.dropFirst().dropLast() where colour != fill && colour != outside {
+            borders[colour, default: 0] += 1
+        }
+        guard let border = borders.max(by: { $0.value < $1.value })?.key else { return nil }
+        let line = luminance(border)
+        return Measure(border: border, inside: contrast(line, luminance(fill)),
+                       outside: contrast(line, luminance(outside)))
+    }
+
+    /// A filled control without a border (V3 lead buttons, #267): the first
+    /// row of the strip is its fill, the last the outside; nil when they
+    /// are the same colour.
+    static func fillEdge(_ image: UIImage) -> (fill: UInt32, outside: UInt32, ratio: Double)? {
+        guard let rows = rowColours(image), rows[0] != rows[rows.count - 1] else { return nil }
+        let fill = rows[0], outside = rows[rows.count - 1]
+        return (fill, outside, contrast(luminance(fill), luminance(outside)))
+    }
+
+    /// Each row reduced to its most common exact colour.
+    private static func rowColours(_ image: UIImage) -> [UInt32]? {
         guard let cgImage = image.cgImage, cgImage.width > 0, cgImage.height > 2,
               let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         let width = cgImage.width, height = cgImage.height
@@ -33,20 +57,11 @@ enum BoundaryContrast {
             return true
         }
         guard drawn else { return nil }
-        let rows: [UInt32] = (0..<height).map { row in
+        return (0..<height).map { row in
             var counts: [UInt32: Int] = [:]
             for pixel in pixels[(row * width)..<((row + 1) * width)] { counts[pixel & 0x00FF_FFFF, default: 0] += 1 }
             return counts.max { $0.value < $1.value }!.key
         }
-        let fill = rows[0], outside = rows[height - 1]
-        var borders: [UInt32: Int] = [:]
-        for colour in rows.dropFirst().dropLast() where colour != fill && colour != outside {
-            borders[colour, default: 0] += 1
-        }
-        guard let border = borders.max(by: { $0.value < $1.value })?.key else { return nil }
-        let line = luminance(border)
-        return Measure(border: border, inside: contrast(line, luminance(fill)),
-                       outside: contrast(line, luminance(outside)))
     }
 
     private static func contrast(_ a: Double, _ b: Double) -> Double {
