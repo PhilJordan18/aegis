@@ -166,7 +166,8 @@ Binary, Aegis's own format, defined in `src/display_frame.h`.
 
 | Item | Value |
 |---|---|
-| Bus | I2C, hub master, CYD slave address `0x42`, 100 kHz, 4.7 kΩ external pull-ups to 3.3 V. Hub SDA GPIO 21, SCL GPIO 22 (free once the camera module is removed; not 26/27, 27 is the latch switch) |
+| Bus | I2C, hub master, CYD slave address `0x42`, 100 kHz. The CYD carries its own pull-ups (R33/R34, value not documented); external 4.7 kΩ to 3.3 V only if the bus fails without them. Hub SDA GPIO 21, SCL GPIO 22 (free once the camera module is removed; not 26/27, 27 is the latch switch) |
+| Power | Hub 5V → the 5V pin of the CYD serial connector P2 (1.25 mm 4P; the board's 5 V input, before its ME6217 3.3 V regulator), GND → GND. Leave P2 TX/RX and the power pin of the CYD I2C connector unconnected. About 160 mA with the display on (LCD Wiki) |
 | Command (master write) | `0xAE`, version `0x01`, `cmd`, `seq` u32 LE, `len`, `payload[len]`, CRC-16/CCITT-FALSE big endian over everything before it. At most 255 bytes |
 | `SHOW_CHALLENGE` `0x01` | `ttlMs` u16 LE, `action` (0 CHECKOUT, 1 RETURN), `codeLen` + code (≤ 8 printable ASCII), `uriLen` + URI (≤ 230) |
 | `SHOW_STATUS` `0x02` | `ttlMs`, `action`, `codeLen` + code, `statusLen` + status (≤ 24 printable ASCII; the CYD shows a generic screen for a status it does not know) |

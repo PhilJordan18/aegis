@@ -8,6 +8,7 @@
 
 #include <WiFi.h>
 #include <Wire.h>
+#include <esp_system.h>
 #include <time.h>
 
 #include "secrets.h"
@@ -15,8 +16,9 @@
 #include "src/esp_platform.h"
 #include "src/hub_link.h"
 #include "src/i2c_display.h"
+#include "src/local_cell.h"
 
-constexpr const char* FIRMWARE_VERSION = "0.5.0";
+constexpr const char* FIRMWARE_VERSION = "0.5.1";
 
 // One UART per segment, never a shared bus. Segment 1 keeps the pins of the POC-02 bench; on the
 // Freenove WROVER camera board 16/17 belong to PSRAM and 4/5/18-27/34-39 to the camera, so
@@ -26,6 +28,30 @@ constexpr int PORT1_RX_PIN = 32;
 constexpr int PORT1_TX_PIN = 33;
 constexpr int PORT2_RX_PIN = 13;
 constexpr int PORT2_TX_PIN = 14;
+
+// 1: A1 is wired on the hub's own pins, as on cell A1 (the bench board flashed as hub on
+// 2026-12-09), and segment 1 (32/33) serves A2; 13/14 then carry the UHF reader, not segment 2.
+// 0: two RS-485 segments, A1 on 32/33 and A2 on 13/14.
+#ifndef LOCAL_CELL
+#define LOCAL_CELL 1
+#endif
+// Reader as on the cell: the unit's TX on 13, its RX on 14.
+constexpr int UHF_RX_PIN = 13;
+constexpr int UHF_TX_PIN = 14;
+constexpr uint32_t UHF_BAUD = 115200;
+// Lock as on the cell: MOSFET module TRIG on 25 (10 kOhm to GND), latch switch white wire on 27.
+constexpr int LOCK_GATE_PIN = 25;
+constexpr int LATCH_SWITCH_PIN = 27;
+constexpr int LATCH_CLOSED_LEVEL = HIGH;  // contact closed = striker out = UNLOCKED, as on cell A1
+// shortcut: same provisional pulse as the cell until lock bench L2 (#21) measures the real one.
+constexpr uint32_t LOCK_PULSE_MS = 300;
+// The bench supply is 19 V and the latch coil is rated 12 V: PWM at 12/19 keeps the average at 12 V
+// (proven on the lock bench, 2026-12-09). Set LOCK_SUPPLY_V to 12 on a 12 V supply for a 100 % gate.
+constexpr float LOCK_SUPPLY_V = 19.0f;
+constexpr float LOCK_COIL_V = 12.0f;
+constexpr uint32_t LOCK_PWM_HZ = 2000;
+constexpr uint8_t LOCK_PWM_BITS = 10;
+constexpr uint32_t LOCK_PWM_ON = static_cast<uint32_t>(1023 * LOCK_COIL_V / LOCK_SUPPLY_V);
 
 static const aegis::CompartmentConfig kCompartments[] = {
     {COMPARTMENT_A1_ID, 1},
@@ -37,7 +63,10 @@ static const aegis::HubConfig kHubConfig = {LOCKER_ID, FIRMWARE_VERSION, kCompar
 static const aegis::MqttSettings kMqtt = {MQTT_HOST, MQTT_PORT, MQTT_CA_PEM, "aegis-locker-" DEVICE_KEY, LOCKER_ID,
                                           MQTT_PASSWORD};
 
-// The CYD display node: I2C slave 0x42 at 100 kHz, 4.7 kOhm pull-ups to 3.3 V on SDA and SCL.
+// The CYD display node: I2C slave 0x42 at 100 kHz. The CYD carries its own I2C pull-ups (R33/R34).
+// Wiring: hub GPIO 21 -> CYD IO32 (SDA), GPIO 22 -> CYD IO25 (SCL), GND -> GND on the I2C connector (P3/P4).
+// Power: hub 5V -> the 5V pin of the CYD serial connector P2 (its 5 V input), GND -> GND; TX/RX of P2 stay
+// unconnected. Leave the power pin of the CYD I2C connector unconnected: its voltage is not documented.
 // 21/22 are free once the camera module is removed; not 26/27 (27 is the latch switch).
 constexpr int DISPLAY_SDA_PIN = 21;
 constexpr int DISPLAY_SCL_PIN = 22;
@@ -52,9 +81,16 @@ static aegis::EspMqttTransport transport(kMqtt);
 static aegis::HubLink hub(kHubConfig, transport, platform);
 
 static aegis::EspCellPort port1(Serial2);
+#if LOCAL_CELL
+static aegis::LocalCell localCell(1, LOCK_PULSE_MS, platform, esp_random(), static_cast<uint8_t>(esp_reset_reason()));
+static aegis::cell::UhfFrameReader uhfReader;
+static aegis::CellLink cellA1(1, localCell, platform);
+static aegis::CellLink cellA2(2, port1, platform);
+#else
 static aegis::EspCellPort port2(Serial1);
 static aegis::CellLink cellA1(1, port1, platform);
 static aegis::CellLink cellA2(2, port2, platform);
+#endif
 
 static aegis::CellLink* cellAt(int cellAddress) {
   if (cellAddress == 1) return &cellA1;
@@ -85,10 +121,57 @@ struct CellActuator : aegis::Actuator {
 };
 static CellActuator actuator;
 
+#if LOCAL_CELL
+static bool contactClosed() { return digitalRead(LATCH_SWITCH_PIN) == LATCH_CLOSED_LEVEL; }
+
+// The cell sketch's loop, minus the RS-485 answers that LocalCell gives in memory.
+static void runLocalCell() {
+  const uint32_t now = millis();
+  ledcWrite(LOCK_GATE_PIN, localCell.gateOn() ? LOCK_PWM_ON : 0);
+  localCell.latch.sample(contactClosed(), now);
+  while (Serial1.available() > 0) {
+    if (!uhfReader.push(static_cast<uint8_t>(Serial1.read()))) continue;
+    localCell.reader.onValidFrame();
+    localCell.scan.onValidFrame();
+    const uint8_t* epc;
+    size_t len;
+    if (aegis::cell::tagEpc(uhfReader, &epc, &len)) localCell.scan.onTag(epc, len);
+  }
+  // While a window runs it owns the reader's polls (every 100 ms); otherwise one per second.
+  bool poll = localCell.scan.state() == aegis::cellframe::SCAN_RUNNING ? localCell.scan.pollDue(now)
+                                                                        : localCell.reader.pollDue(now);
+  if (poll) Serial1.write(aegis::cell::UHF_SINGLE_POLL, sizeof(aegis::cell::UHF_SINGLE_POLL));
+
+  static char reportedLock = '\0', reportedReader = '\0';
+  if (localCell.latch.state() != reportedLock || localCell.reader.status() != reportedReader) {
+    reportedLock = localCell.latch.state();
+    reportedReader = localCell.reader.status();
+    Serial.printf("local cell 1: lock %s, reader %s\n", aegis::cellframe::lockStateName(reportedLock),
+                  aegis::cellframe::readerStatusName(reportedReader));
+  }
+}
+#endif
+
 void setup() {
+#if LOCAL_CELL
+  // Level first, then direction: a reboot never pulses the lock (doc 12 §8).
+  digitalWrite(LOCK_GATE_PIN, LOW);
+  pinMode(LOCK_GATE_PIN, OUTPUT);
+  pinMode(LATCH_SWITCH_PIN, INPUT_PULLUP);
+  ledcAttach(LOCK_GATE_PIN, LOCK_PWM_HZ, LOCK_PWM_BITS);
+  ledcWrite(LOCK_GATE_PIN, 0);
+#endif
   Serial.begin(115200);
   Serial2.begin(CELL_BAUD, SERIAL_8N1, PORT1_RX_PIN, PORT1_TX_PIN);
+#if LOCAL_CELL
+  Serial1.begin(UHF_BAUD, SERIAL_8N1, UHF_RX_PIN, UHF_TX_PIN);
+  delay(5);
+  localCell.latch.begin(contactClosed());
+  Serial.printf("local cell 1 on the hub: reader rx=%d tx=%d, gate %d (PWM %u/1023), latch %d\n", UHF_RX_PIN,
+                UHF_TX_PIN, LOCK_GATE_PIN, static_cast<unsigned>(LOCK_PWM_ON), LATCH_SWITCH_PIN);
+#else
   Serial1.begin(CELL_BAUD, SERIAL_8N1, PORT2_RX_PIN, PORT2_TX_PIN);
+#endif
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
@@ -118,6 +201,9 @@ static void publishDoor(aegis::CellLink& cell) {
 }
 
 void loop() {
+#if LOCAL_CELL
+  runLocalCell();
+#endif
   cellA1.loop();
   cellA2.loop();
   screen.loop();

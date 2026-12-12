@@ -14,6 +14,7 @@
 #include "../../src/display_frame.h"
 #include "../../src/hub_link.h"
 #include "../../src/i2c_display.h"
+#include "../../src/local_cell.h"
 
 using namespace aegis;
 
@@ -2104,6 +2105,45 @@ void dumpPayloads(const char* path) {
 
 }  // namespace
 
+// A cell on the hub's own pins answers the hub's CellLink in memory: CONNECTED with its latch, one
+// UNLOCK drives the gate for the pulse, a second inside the cooldown is refused.
+void localCellAnswersTheHubInMemory() {
+  FakePlatform platform;
+  LocalCell local(1, 300, platform, 0xB0071D01, 1);
+  local.latch.begin(false);  // contact open: striker held, LOCKED
+  CellLink link(1, local, platform);
+  auto run = [&](uint32_t ms) {
+    for (uint32_t t = 0; t < ms; t += 10) {
+      link.loop();
+      platform.now += 10;
+    }
+  };
+  run(300);
+  assert(strcmp(link.connectionStatus(), "CONNECTED") == 0);
+  assert(strcmp(link.lockState(), "LOCKED") == 0);
+  assert(!local.gateOn());
+
+  assert(link.requestUnlock());
+  Actuation outcome = Actuation::Pending;
+  for (int i = 0; i < 50 && outcome == Actuation::Pending; i++) {
+    run(10);
+    outcome = link.unlockOutcome();
+  }
+  assert(outcome == Actuation::Engaged);
+  assert(local.gateOn());
+  run(400);
+  assert(!local.gateOn());
+
+  assert(link.requestUnlock());  // inside the 3 s cooldown
+  outcome = Actuation::Pending;
+  for (int i = 0; i < 50 && outcome == Actuation::Pending; i++) {
+    run(10);
+    outcome = link.unlockOutcome();
+  }
+  assert(outcome == Actuation::Failed);
+  assert(!local.gateOn());
+}
+
 int main(int argc, char** argv) {
   waitsForNetworkAndClock();
   connectionPublishesWillOnlineRestartedHeartbeatInOrder();
@@ -2138,6 +2178,7 @@ int main(int argc, char** argv) {
   replyHeldByABusyLoopStillCounts();
   pingsArePacedAndNeverOverlap();
   portsAreIndependent();
+  localCellAnswersTheHubInMemory();
   cellReportsItsLatchAndReader();
   silentOrForeignCellStateIsNeverReported();
   heartbeatReportsEachCell();
