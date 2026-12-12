@@ -63,7 +63,7 @@ class CustodySchemaTests {
     void migratedDatabase() {
         database = databases.create("custody");
         jdbc = JdbcClient.create(new DriverManagerDataSource(server.url(database), server.user(), server.password()));
-        assertEquals(14, flyway(absentRole).migrate().migrationsExecuted);
+        assertEquals(15, flyway(absentRole).migrate().migrationsExecuted);
         model = jdbc.sql("INSERT INTO aegis.asset_models (name) VALUES ('Multimeter') RETURNING id")
                 .query(UUID.class).single();
     }
@@ -80,9 +80,10 @@ class CustodySchemaTests {
                 "ck_reservations_terminal_date:c", "fk_reservations_asset:f", "fk_reservations_user:f",
                 "reservations_pkey:p", "uq_reservations_id_asset_user:u"), constraints("reservations"));
         assertEquals(List.of(
-                "ck_locker_operations_authorization_pair:c", "ck_locker_operations_chronology:c",
-                "ck_locker_operations_confirmation:c", "ck_locker_operations_expiration:c",
-                "ck_locker_operations_failure_reason:c", "ck_locker_operations_local_proof:c",
+                "ck_locker_operations_asset:c", "ck_locker_operations_authorization_pair:c",
+                "ck_locker_operations_chronology:c", "ck_locker_operations_confirmation:c",
+                "ck_locker_operations_expiration:c", "ck_locker_operations_failure_reason:c",
+                "ck_locker_operations_local_proof:c", "ck_locker_operations_reason:c",
                 "ck_locker_operations_source:c", "ck_locker_operations_status:c",
                 "ck_locker_operations_status_jalons:c", "ck_locker_operations_terminal:c",
                 "ck_locker_operations_terminal_date:c", "ck_locker_operations_type:c",
@@ -259,6 +260,60 @@ class CustodySchemaTests {
         assertEquals(List.of("ANOMALY", "CONFIRMED", "FAILED"), jdbc.sql("""
                 SELECT status FROM aegis.locker_operations WHERE locker_id = :locker ORDER BY status
                 """).param("locker", site.locker()).query(String.class).list());
+    }
+
+    /** V013, ADR-021: a MANAGER_OPEN has no source, no local proof and a reason; CHECKOUT and RETURN stay strict. */
+    @Test
+    void managerOpeningsSkipTheLocalProofButKeepAReasonWhileCustodyOperationsKeepTheirAsset() {
+        Site site = site("A");
+        Site neighbour = site("B", site.locker(), 2);
+        UUID reservation = reserve(site);
+        Map<String, Object> opening = managerOpen(site, "AUTHORIZED");
+
+        assertViolation("23514", "ck_locker_operations_asset", () -> insertOperation(with(
+                checkout(site, reservation, "FAILED"), "asset_id", null)));
+        assertViolation("23514", "ck_locker_operations_asset", () -> insertOperation(with(
+                checkout(site, reservation, "FAILED"), "expected_asset_identifier_id", null)));
+        assertViolation("23514", "ck_locker_operations_asset", () -> insertOperation(with(
+                returning(site, UUID.randomUUID(), "FAILED"), "asset_id", null)));
+        assertViolation("23514", "ck_locker_operations_asset", () -> insertOperation(with(opening,
+                "asset_id", null)));
+        assertViolation("23514", "ck_locker_operations_reason", () -> insertOperation(with(
+                checkout(site, reservation, "FAILED"), "reason", "A reason nobody asked for")));
+        assertViolation("23514", "ck_locker_operations_reason", () -> insertOperation(with(opening,
+                "reason", null)));
+        assertViolation("23514", "ck_locker_operations_reason", () -> insertOperation(with(opening,
+                "reason", "   too short   ")));
+        assertViolation("23514", "ck_locker_operations_reason", () -> insertOperation(with(opening,
+                "reason", "x".repeat(501))));
+        assertViolation("23514", "ck_locker_operations_source", () -> insertOperation(with(opening,
+                "reservation_id", reservation)));
+        assertViolation("23514", "ck_locker_operations_local_proof", () -> insertOperation(with(opening,
+                "local_proof_validated_at", AUTHORIZED)));
+        for (String status : List.of("REQUESTED", "AWAITING_LOCAL_PROOF")) {
+            assertViolation("23514", "ck_locker_operations_local_proof", () -> insertOperation(with(
+                    managerOpen(site, "AUTHORIZED"), "status", status)));
+        }
+        // A CHECKOUT keeps its local proof: the exemption belongs to MANAGER_OPEN alone.
+        assertViolation("23514", "ck_locker_operations_local_proof", () -> insertOperation(with(
+                checkout(site, reservation, "AUTHORIZED"), "local_proof_validated_at", null)));
+
+        // An empty compartment, then a placed asset without an active tag, then the nominal path to CONFIRMED.
+        UUID empty = insertOperation(with(opening, "asset_id", null, "expected_asset_identifier_id", null,
+                "status", "ANOMALY", "terminal_at", AUTHORIZED.plusSeconds(120), "failure_reason", "EXPIRED"));
+        UUID untagged = insertOperation(with(opening, "expected_asset_identifier_id", null, "reason",
+                "x".repeat(500), "status", "FAILED", "terminal_at", AUTHORIZED, "failure_reason", "REJECTED"));
+        UUID operation = insertOperation(opening);
+        assertViolation("23505", "ux_locker_operations_one_open_per_locker",
+                () -> insertOperation(checkout(neighbour, reserve(neighbour), "REQUESTED")));
+        assertViolation("23505", "ux_locker_operations_one_open_per_locker",
+                () -> insertOperation(managerOpen(neighbour, "AUTHORIZED")));
+        for (String status : NOMINAL_PATH.subList(3, NOMINAL_PATH.size())) {
+            update("locker_operations", operation, with(milestones(status), "local_proof_validated_at", null));
+        }
+        assertEquals(List.of("ANOMALY", "CONFIRMED", "FAILED"), jdbc.sql("""
+                SELECT status FROM aegis.locker_operations WHERE id IN (:ids) ORDER BY status
+                """).param("ids", List.of(empty, untagged, operation)).query(String.class).list());
     }
 
     /** Document 08, section 5.1: every non-terminal status holds the locker, AWAITING_LOCAL_PROOF included. */
@@ -658,6 +713,12 @@ class CustodySchemaTests {
         Map<String, Object> columns = operation("RETURN", site, status);
         columns.put("loan_id", loan);
         return columns;
+    }
+
+    /** Born AUTHORIZED without local proof (ADR-021). */
+    private static Map<String, Object> managerOpen(Site site, String status) {
+        return with(operation("MANAGER_OPEN", site, status), "local_proof_validated_at", null,
+                "reason", "Inspection of a jammed door");
     }
 
     private static Map<String, Object> operation(String type, Site site, String status) {

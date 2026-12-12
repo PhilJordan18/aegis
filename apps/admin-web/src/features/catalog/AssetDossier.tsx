@@ -21,6 +21,7 @@ import {
   serviceStateLabel,
 } from './assetPresentation'
 import { auditHref, NO_FILTERS as NO_AUDIT_FILTERS } from '../audit/auditFilters'
+import { ManagerOpenAction } from '../lockers/ManagerOpenDialog'
 import { NO_FILTERS as NO_TRANSACTION_FILTERS, transactionHref } from '../transactions/transactionHref'
 import { CatalogAlert } from './CatalogAlert'
 import type { CatalogFailure } from './catalogFailure'
@@ -198,7 +199,20 @@ function DossierBody({ asset, titleId, stale, retrying, onRetry, returnFocus, ac
         <dt>{t.settingAccessLevel}</dt>
         <dd>{accessLevelLabel(asset.requiredAccessLevel, i18n)}</dd>
         <dt>{t.factPlacement}</dt>
-        <dd className="ag-fleet-mono">{asset.placement ? `${asset.placement.lockerCode} · ${asset.placement.compartmentCode}` : t.noPlacement}</dd>
+        <dd>
+          <span className="ag-fleet-mono">{asset.placement ? `${asset.placement.lockerCode} · ${asset.placement.compartmentCode}` : t.noPlacement}</span>
+          {asset.placement !== null && asset.archivedAt === null && (
+            <span className="ag-kv__help">
+              <ManagerOpenAction
+                lockerId={asset.placement.lockerId}
+                lockerCode={asset.placement.lockerCode}
+                compartmentId={asset.placement.compartmentId}
+                compartmentCode={asset.placement.compartmentCode}
+                assetCode={asset.assetCode}
+              />
+            </span>
+          )}
+        </dd>
         <dt>{t.factPresence}</dt>
         <dd>
           {presenceLabel(asset.presence, i18n)}

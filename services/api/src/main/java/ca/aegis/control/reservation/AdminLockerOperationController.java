@@ -1,7 +1,6 @@
 package ca.aegis.control.reservation;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.transaction.annotation.Isolation;
@@ -12,10 +11,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import ca.aegis.control.asset.AssetSummary;
-import ca.aegis.control.asset.ReservableAssets;
-import ca.aegis.control.identity.UserSummaries;
-import ca.aegis.control.identity.UserSummary;
 import ca.aegis.control.reservation.LockerOperationReads.AdminFilter;
 import ca.aegis.control.shared.web.PageQuery;
 import ca.aegis.control.shared.web.PageResponse;
@@ -31,13 +26,11 @@ import ca.aegis.control.shared.web.ResourceNotFoundException;
 class AdminLockerOperationController {
 
     private final LockerOperationReads operations;
-    private final ReservableAssets assets;
-    private final UserSummaries users;
+    private final AdminLockerOperationViews views;
 
-    AdminLockerOperationController(LockerOperationReads operations, ReservableAssets assets, UserSummaries users) {
+    AdminLockerOperationController(LockerOperationReads operations, AdminLockerOperationViews views) {
         this.operations = operations;
-        this.assets = assets;
-        this.users = users;
+        this.views = views;
     }
 
     /** The count and the page see one snapshot. */
@@ -56,21 +49,13 @@ class AdminLockerOperationController {
         filters.validate();
         PageQuery query = PageQuery.parse(page, size);
         long total = operations.count(filter);
-        return PageResponse.of(total == 0 ? List.of() : summarized(operations.page(filter, query)), query, total);
+        return PageResponse.of(total == 0 ? List.of() : views.of(operations.page(filter, query)), query, total);
     }
 
     @GetMapping("/{operationId}")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     AdminLockerOperationView get(@PathVariable UUID operationId) {
-        return summarized(List.of(operations.find(operationId).orElseThrow(ResourceNotFoundException::new)))
+        return views.of(List.of(operations.find(operationId).orElseThrow(ResourceNotFoundException::new)))
                 .getFirst();
-    }
-
-    /** One query per kind of summary for the whole page; every operation has a user and an asset. */
-    private List<AdminLockerOperationView> summarized(List<LockerOperationView> page) {
-        Map<UUID, AssetSummary> summaries = assets.summaries(page.stream().map(LockerOperationView::assetId).toList());
-        Map<UUID, UserSummary> people = users.of(page.stream().map(LockerOperationView::userId).toList());
-        return page.stream().map(operation -> AdminLockerOperationView.of(operation,
-                people.get(operation.userId()), summaries.get(operation.assetId()))).toList();
     }
 }

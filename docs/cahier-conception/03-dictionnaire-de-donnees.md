@@ -5,6 +5,7 @@
 **Mise à jour ciblée :** 23 septembre 2026 — paramètres QR approuvés, vocabulaire inchangé.
 **Mise à jour ciblée :** 21 octobre 2026 — `bootCount` et connexions MQTT du schéma 2.0 (#63).
 **Mise à jour ciblée :** 22 octobre 2026 — double effet de `reservedUntil` et copie dans `dueAt` (§4.12, §4.13), alignés sur `02-scope.md` et `06` §11.1; règles inchangées (#35).
+**Mise à jour ciblée :** 12 décembre 2026 — type `MANAGER_OPEN`, `assetId` nullable pour ce type seul et `reason` (§4.14, §6), [ADR-021](../adr/ADR-021-ouverture-a-distance-manager.md) accepté (#277).
 **Statut :** Version de référence pour le cahier de conception  
 **Source principale :** `02-scope.md` v0.3 (9 septembre 2026)
 
@@ -284,20 +285,23 @@ Workflow temporaire et corrélé qui relie une intention utilisateur, une décis
 | Attribut logique | Description |
 |---|---|
 | `id` / `operationId` | Identifiant unique exposé dans les échanges. |
-| `type` | `CHECKOUT` ou `RETURN`. |
+| `type` | `CHECKOUT`, `RETURN` ou `MANAGER_OPEN` (ouverture à distance par un Manager, ADR-021). |
 | `status` | Voir 5.7. |
-| `userId` | Utilisateur ayant initié l’action. |
-| `assetId` | Actif attendu. |
+| `userId` | Utilisateur ayant initié l’action; le Manager pour `MANAGER_OPEN`. |
+| `assetId` | Actif attendu. Pour `MANAGER_OPEN`, instantané de l’actif placé dans la cellule à la création; nul seulement si la cellule n’a aucun placement actif. |
 | `compartmentId` | Compartiment à ouvrir. |
 | `reservationId` | Réservation concernée pour un retrait. |
 | `loanId` | Prêt concerné pour un retour. |
 | `createdAt`, `authorizedAt`, `commandSentAt`, `acknowledgedAt`, `expiresAt`, `confirmedAt` | Jalons temporels du workflow. |
+| `reason` | Motif de l’ouverture Manager, 10 à 500 caractères; requis pour `MANAGER_OPEN` et nul pour les autres types. Jamais effacé. |
 | `localAccessChallengeId` | Défi QR associé, sans exposer son secret. |
-| `localProofValidatedAt` | Instant de validation et de consommation du défi; égal à `authorizedAt`. |
+| `localProofValidatedAt` | Instant de validation et de consommation du défi; égal à `authorizedAt`. Toujours nul pour `MANAGER_OPEN`. |
 | `failureReason` | Raison technique ou métier en cas d’échec. |
 | `anomalyId` | Anomalie liée, lorsque créée. |
 
 Une réservation, même distante, ne déclenche aucune ouverture. Une demande de retrait ou de retour crée une opération `AWAITING_LOCAL_PROOF`. Son `authorizedAt` et son `expiresAt` restent nuls jusqu’à la validation du QR par le backend. Pendant cette attente, un prêt `ACTIVE` reste `ACTIVE`.
+
+Seule exception (ADR-021) : une opération `MANAGER_OPEN`, créée par un Manager avec motif et mot de passe ressaisi, naît `AUTHORIZED` sans défi, réservation ni prêt (`authorizedAt = createdAt`). Elle vérifie le contenu de la cellule par le scan qui suit la fermeture et ne modifie jamais une réservation ni un prêt.
 
 Une opération est la seule racine autorisée d’une commande de déverrouillage. Une fois `CONFIRMED`, `FAILED`, `EXPIRED` ou `ANOMALY`, elle ne peut plus être rejouée.
 
@@ -624,6 +628,7 @@ INCONSISTENT_PHYSICAL_STATE
 19. Une anomalie ne passe à `RESOLVED` qu’après réception d’une preuve physique cohérente; l’administrateur peut seulement la reconnaître et documenter la correction.
 20. Une cellule ne dialogue jamais directement avec MQTT : ses observations RFID, de porte et de serrure transitent par le hub.
 21. Un actif observé dans sa cellule alors qu’un prêt reste ouvert demeure `BORROWED` et produit `ASSET_PRESENT_WITH_ACTIVE_LOAN`; seul un retour corrélé et confirmé peut terminer le prêt.
+22. Une opération `MANAGER_OPEN` ne crée, ne clôt et ne modifie jamais une réservation ni un prêt; elle est la seule ouverture sans preuve locale et reste soumise à la sérialisation des opérations par locker (ADR-021).
 
 ## 7. Décisions d’équipe intégrées
 

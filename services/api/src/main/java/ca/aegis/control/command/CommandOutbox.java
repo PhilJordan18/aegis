@@ -37,7 +37,7 @@ public class CommandOutbox {
 
     /**
      * Queues the single {@code UNLOCK_COMPARTMENT} of an {@code AUTHORIZED} operation whose local challenge is
-     * consumed. The target is the compartment and locker the operation was authorized for, never a value from the
+     * consumed, or of a {@code MANAGER_OPEN} born authorized without one (ADR-021). The target is the compartment and locker the operation was authorized for, never a value from the
      * caller, and the command expires with the operation.
      *
      * @throws CommandRefusedException when the operation is unknown, not authorized, without a consumed challenge,
@@ -56,7 +56,7 @@ public class CommandOutbox {
     public UnlockCommand enqueueUnlock(UUID operationId, Instant decidedAt) {
         // The row lock orders this command after any concurrent transition of the same operation.
         OperationTarget operation = jdbc.sql("""
-                SELECT o.status, o.locker_id, o.compartment_id, o.expires_at,
+                SELECT o.type, o.status, o.locker_id, o.compartment_id, o.expires_at,
                        EXISTS (SELECT 1 FROM aegis.local_access_challenges c
                                WHERE c.operation_id = o.id AND c.status = 'CONSUMED') AS challenge_consumed,
                        EXISTS (SELECT 1 FROM aegis.command_outbox x WHERE x.operation_id = o.id) AS command_exists
@@ -65,7 +65,7 @@ public class CommandOutbox {
                 FOR NO KEY UPDATE OF o
                 """)
                 .param("id", operationId)
-                .query((row, number) -> new OperationTarget(row.getString("status"),
+                .query((row, number) -> new OperationTarget(row.getString("type"), row.getString("status"),
                         row.getObject("locker_id", UUID.class), row.getObject("compartment_id", UUID.class),
                         row.getObject("expires_at", OffsetDateTime.class), row.getBoolean("challenge_consumed"),
                         row.getBoolean("command_exists")))
@@ -77,7 +77,8 @@ public class CommandOutbox {
         if (!"AUTHORIZED".equals(operation.status())) {
             throw new CommandRefusedException(Reason.OPERATION_NOT_AUTHORIZED);
         }
-        if (!operation.challengeConsumed()) {
+        // ADR-021: a MANAGER_OPEN has no challenge; ck_locker_operations_local_proof keeps it authorized without one.
+        if (!operation.challengeConsumed() && !"MANAGER_OPEN".equals(operation.type())) {
             throw new CommandRefusedException(Reason.LOCAL_CHALLENGE_NOT_CONSUMED);
         }
         Instant issuedAt = decidedAt.truncatedTo(ChronoUnit.MILLIS);
@@ -113,7 +114,7 @@ public class CommandOutbox {
         return instant.atOffset(ZoneOffset.UTC);
     }
 
-    private record OperationTarget(String status, UUID lockerId, UUID compartmentId, OffsetDateTime expiresAt,
+    private record OperationTarget(String type, String status, UUID lockerId, UUID compartmentId, OffsetDateTime expiresAt,
             boolean challengeConsumed, boolean commandExists) {
     }
 }

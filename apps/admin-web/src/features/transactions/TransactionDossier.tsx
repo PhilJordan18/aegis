@@ -380,7 +380,7 @@ function OperationBody({ operation: o, titleId, i18n, times }: BodyProps & { rea
         titleId={titleId}
         title={
           <>
-            {typeLabel} · {assetTitle(o.asset)}
+            {typeLabel} · {o.asset === null ? t.noAssetEmptyCell : assetTitle(o.asset)}
           </>
         }
         sub={times.full(o.createdAt)}
@@ -396,14 +396,17 @@ function OperationBody({ operation: o, titleId, i18n, times }: BodyProps & { rea
       </Section>
       <Section title={t.secFacts}>
         <dl className="ag-facts ag-facts--grid">
-          <Fact label={t.factAsset}>{assetTitle(o.asset)}</Fact>
+          <Fact label={t.factAsset}>{o.asset === null ? t.noAssetEmptyCell : assetTitle(o.asset)}</Fact>
           <Fact label={t.operationCell}>
             <CellName compartmentId={o.compartmentId} label={labels.compartment(o.compartmentId)} />
           </Fact>
-          <Fact label={t.factCurrentPlacement} help={t.currentPlacementHelp}>
-            {placementText(o.asset, i18n)}
-          </Fact>
+          {o.asset !== null && (
+            <Fact label={t.factCurrentPlacement} help={t.currentPlacementHelp}>
+              {placementText(o.asset, i18n)}
+            </Fact>
+          )}
           <HolderFact label={t.userField} person={o.user} i18n={i18n} />
+          {o.reason !== null && <Fact label={t.factReason}>{o.reason}</Fact>}
           {o.failureReason !== null && <Fact label={t.failureReason}>{reasonLabel ?? o.failureReason}</Fact>}
           <Fact label={t.requiredActionField}>{requiredAction}</Fact>
           {o.expiresAt !== null && <Fact label={t.expiresAt}>{times.zoned(o.expiresAt)}</Fact>}
@@ -437,7 +440,7 @@ function OperationBody({ operation: o, titleId, i18n, times }: BodyProps & { rea
       <TechnicalDetails
         rows={[
           { label: t.factOperationId, value: o.id },
-          { label: t.techAsset, value: o.assetId },
+          ...(o.assetId === null ? [] : [{ label: t.techAsset, value: o.assetId }]),
           { label: t.techCell, value: o.compartmentId },
           { label: t.techLocker, value: o.lockerId },
           { label: t.techUser, value: o.userId },

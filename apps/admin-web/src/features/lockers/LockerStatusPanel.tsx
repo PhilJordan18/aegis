@@ -16,6 +16,7 @@ import { DossierActions } from '../../ui/Callout'
 import { DEVICE_ERRORS_LIMIT, type CompartmentStatus, type DeviceError, type LockerStatus } from './contract'
 import { NO_FILTERS, transactionHref } from '../transactions/transactionHref'
 import { LockerAlert } from './LockerAlert'
+import { ManagerOpenAction } from './ManagerOpenDialog'
 import {
   asLastKnown,
   chipRole,
@@ -43,9 +44,9 @@ import { useLockerStatus } from './useLockerStatus'
 
 /**
  * Status of one locker (PHY-01 #29, 09 §8.6, §16.1): connection, operating window and compartments, exactly as the
- * server evaluated them, as a V3 card (board V3ParcCasiers). The only write is the operating schedule (CFG-02 #28,
- * 09 §13), through its editor. There is no control that changes a state, forces a readiness, opens a compartment or
- * sends a command (09 §17, §25).
+ * server evaluated them, as a V3 card (board V3ParcCasiers). The writes are the operating schedule (CFG-02 #28,
+ * 09 §13), through its editor, and the Manager's remote opening of a compartment (ADR-021, 09 §16.3), the single
+ * exception of 09 §25, through its confirmation. Nothing here changes a state or forces a readiness.
  */
 export function LockerStatusPanel({ lockerId, index = 0 }: { readonly lockerId: string; readonly index?: number }) {
   const i18n = useI18n()
@@ -287,10 +288,7 @@ function Compartments({ locker }: { readonly locker: LockerStatus }) {
   return (
     <>
       <div className="ag-lk-card__cellshead">
-        <h3 className="ag-lk-card__cellstitle">
-          {t.compartmentsTitle({ count: locker.compartments.length })}
-          <ReadOnlyMark />
-        </h3>
+        <h3 className="ag-lk-card__cellstitle">{t.compartmentsTitle({ count: locker.compartments.length })}</h3>
         {(anyLastKnown || shared !== null) && (
           <p className="ag-lk-card__aside">
             {anyLastKnown && (
@@ -313,6 +311,7 @@ function Compartments({ locker }: { readonly locker: LockerStatus }) {
           {locker.compartments.map((compartment, index) => (
             <CompartmentCard
               key={compartment.id}
+              locker={locker}
               compartment={compartment}
               lastKnown={lastKnown(compartment)}
               placement={placement(compartment.id)}
@@ -338,6 +337,7 @@ function useChangeCount(signature: string): number {
 }
 
 interface CompartmentCardProps {
+  readonly locker: LockerStatus
   readonly compartment: CompartmentStatus
   readonly lastKnown: boolean
   readonly placement: PlacementLabel
@@ -345,7 +345,7 @@ interface CompartmentCardProps {
   readonly observed: string | null | undefined
 }
 
-function CompartmentCard({ compartment, lastKnown, placement, observed }: CompartmentCardProps) {
+function CompartmentCard({ locker, compartment, lastKnown, placement, observed }: CompartmentCardProps) {
   const i18n = useI18n()
   const t = i18n.m.lockers
   const state = (view: StateView) => (lastKnown ? asLastKnown(view) : view)
@@ -416,6 +416,16 @@ function CompartmentCard({ compartment, lastKnown, placement, observed }: Compar
             </>
           )}
         </p>
+      </div>
+      {/* Offered whatever the shown state: the server refuses an offline locker or a busy one (09 §16.3). */}
+      <div className="ag-lk-cell__act">
+        <ManagerOpenAction
+          lockerId={locker.lockerId}
+          lockerCode={locker.code}
+          compartmentId={compartment.id}
+          compartmentCode={compartment.code}
+          assetCode={placement.kind === 'known' ? placement.assetCode : undefined}
+        />
       </div>
     </li>
   )

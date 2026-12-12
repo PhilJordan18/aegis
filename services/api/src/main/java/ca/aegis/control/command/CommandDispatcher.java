@@ -262,8 +262,9 @@ public class CommandDispatcher {
                 UPDATE aegis.command_outbox SET status = 'CANCELLED', claim_until = NULL, last_error = :reason
                 WHERE id = :id
                 """).param("id", claim.id()).param("reason", reason).update();
+        // A checkout or a MANAGER_OPEN (ADR-021): only a return has a loan to revert in the operation expiry.
         boolean authorizedCheckout = operation
-                .filter(o -> "AUTHORIZED".equals(o.status()) && "CHECKOUT".equals(o.type())).isPresent();
+                .filter(o -> "AUTHORIZED".equals(o.status()) && !"RETURN".equals(o.type())).isPresent();
         if (neverPublished && authorizedCheckout) {
             jdbc.sql("""
                     UPDATE aegis.locker_operations

@@ -91,7 +91,8 @@ class AdminLockerOperationReadApiTests extends ApiIntegrationTest {
                 .andExpect(jsonPath("$.terminalAt").value(nullValue()))
                 .andExpect(jsonPath("$.failureReason").value(nullValue()))
                 .andExpect(jsonPath("$.anomalyId").value(nullValue()))
-                .andExpect(jsonPath("$.length()").value(27))
+                .andExpect(jsonPath("$.reason").value(nullValue()))
+                .andExpect(jsonPath("$.length()").value(28))
                 .andExpect(content().string(not(containsString("token"))))
                 .andExpect(content().string(not(containsString("payload"))));
         // The technician's own view of the same operation is unchanged: no summary is added to it.

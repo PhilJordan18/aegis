@@ -64,10 +64,12 @@ export const ok = <T>(value: T): GatewayResult<T> => ({ kind: 'ok', value, reque
 type Answer = GatewayResult<LockerStatus> | (() => Promise<GatewayResult<LockerStatus>>)
 
 /**
- * A fake gateway: answers by locker id, in order, repeating the last answer. The only method is a read,
- * so a test can assert that the screen never reached anything else.
+ * A fake gateway: answers by locker id, in order, repeating the last answer. The remote opening is a mock that answers
+ * offline unless a test sets it, so a test can assert that a screen never sent it.
  */
-export function fakeLockerGateway(answers: Readonly<Record<string, readonly Answer[]>> = {}): LockerGateway & { getStatus: ReturnType<typeof vi.fn> } {
+export function fakeLockerGateway(
+  answers: Readonly<Record<string, readonly Answer[]>> = {},
+): LockerGateway & { getStatus: ReturnType<typeof vi.fn>; openCompartment: ReturnType<typeof vi.fn> } {
   const calls = new Map<string, number>()
   return {
     getStatus: vi.fn(async (_token: string, lockerId: string) => {
@@ -78,5 +80,6 @@ export function fakeLockerGateway(answers: Readonly<Record<string, readonly Answ
       if (answer === undefined) return { kind: 'network', reason: 'offline' } as const
       return typeof answer === 'function' ? answer() : answer
     }),
+    openCompartment: vi.fn(async () => ({ kind: 'network', reason: 'offline' }) as const),
   }
 }

@@ -7,6 +7,7 @@
 **Mise à jour ciblée :** 22 novembre 2026 — inventaire des migrations appliquées `V010`–`V012` et sort des index de lecture (§11.1, #67).  
 **Mise à jour ciblée :** 21 novembre 2026 — ADR-018 (#179), migration `V012` : `users.credential_version` et son déclencheur de garde (§4.1).  
 **Mise à jour ciblée :** 21 novembre 2026 — ADR-017 (#178), migration `V011` : motif `PASSWORD_CHANGED`, révocation définitive et purge à 30 jours de `browser_sessions` (§4.2); type d’audit `PASSWORD_CHANGED` (§4.9).
+**Mise à jour ciblée :** 12 décembre 2026 — [ADR-021](../adr/ADR-021-ouverture-a-distance-manager.md) (#277), migration `V013` : type `MANAGER_OPEN`, `asset_id` et `expected_asset_identifier_id` nullables pour ce type seul, colonne `reason`, exemption de la preuve locale (§4.6, §11.1); aucun type d’audit nouveau.
 **Version :** 1.2 — contrôle local QR et étoile
 
 ---
@@ -609,18 +610,21 @@ CREATE TABLE reservations (
 
 Une opération `CHECKOUT` référence une réservation; une opération `RETURN` référence un prêt. `expires_at` est fixe à 120 secondes après `authorized_at` dans le P0.
 
+Une opération `MANAGER_OPEN` (ADR-021, `V013`) ne référence ni réservation ni prêt et n’a pas de preuve locale : elle naît `AUTHORIZED` avec `authorized_at = created_at` et `local_proof_validated_at` nul. `asset_id` et `expected_asset_identifier_id` y sont l’instantané de l’actif placé et de son identifiant `RFID_UHF` actif; ils sont nuls seulement pour une cellule sans placement actif, et l’identifiant seul est nul si l’actif placé n’en a pas. `reason` est le motif saisi par le Manager, requis pour ce type et nul pour les autres. Aucune colonne ne porte le rôle de l’initiateur : le type et `user_id` suffisent. Les limites de débit (document 09, §16.3) sont comptées sur ces lignes; aucune table de compteur n’est ajoutée.
+
 ```sql
 CREATE TABLE locker_operations (
     id                           uuid PRIMARY KEY DEFAULT public.gen_random_uuid(),
     type                         text NOT NULL,
     status                       text NOT NULL DEFAULT 'REQUESTED',
     user_id                      uuid NOT NULL,
-    asset_id                     uuid NOT NULL,
+    asset_id                     uuid NULL,          -- V013: NULL only for MANAGER_OPEN
     locker_id                    uuid NOT NULL,
     compartment_id               uuid NOT NULL,
     reservation_id               uuid NULL,
     loan_id                      uuid NULL,
-    expected_asset_identifier_id uuid NOT NULL,
+    expected_asset_identifier_id uuid NULL,          -- V013: NULL only for MANAGER_OPEN
+    reason                       text NULL,          -- V013
     created_at                   timestamptz NOT NULL DEFAULT now(),
     authorized_at                timestamptz NULL,
     local_proof_validated_at      timestamptz NULL,
@@ -647,7 +651,7 @@ CREATE TABLE locker_operations (
         FOREIGN KEY (expected_asset_identifier_id, asset_id)
         REFERENCES asset_identifiers (id, asset_id),
     CONSTRAINT ck_locker_operations_type
-        CHECK (type IN ('CHECKOUT', 'RETURN')),
+        CHECK (type IN ('CHECKOUT', 'RETURN', 'MANAGER_OPEN')),
     CONSTRAINT ck_locker_operations_status
         CHECK (status IN (
             'REQUESTED', 'AWAITING_LOCAL_PROOF', 'AUTHORIZED', 'COMMAND_SENT', 'COMMAND_ACKNOWLEDGED',
@@ -659,12 +663,35 @@ CREATE TABLE locker_operations (
             (type = 'CHECKOUT' AND reservation_id IS NOT NULL AND loan_id IS NULL)
             OR
             (type = 'RETURN' AND reservation_id IS NULL AND loan_id IS NOT NULL)
+            OR
+            (type = 'MANAGER_OPEN' AND reservation_id IS NULL AND loan_id IS NULL)
         ),
-    CONSTRAINT ck_locker_operations_local_proof
+    CONSTRAINT ck_locker_operations_asset  -- V013
         CHECK (
-            (authorized_at IS NULL) = (local_proof_validated_at IS NULL)
-            AND (authorized_at IS NULL OR local_proof_validated_at = authorized_at)
-            AND (status NOT IN ('REQUESTED', 'AWAITING_LOCAL_PROOF') OR authorized_at IS NULL)
+            (type IN ('CHECKOUT', 'RETURN') AND asset_id IS NOT NULL AND expected_asset_identifier_id IS NOT NULL)
+            OR
+            (type = 'MANAGER_OPEN' AND (expected_asset_identifier_id IS NULL OR asset_id IS NOT NULL))
+        ),
+    CONSTRAINT ck_locker_operations_reason  -- V013
+        CHECK (
+            (type = 'MANAGER_OPEN') = (reason IS NOT NULL)
+            AND (reason IS NULL OR char_length(btrim(reason)) BETWEEN 10 AND 500)
+        ),
+    CONSTRAINT ck_locker_operations_local_proof  -- V013: MANAGER_OPEN exempted
+        CHECK (
+            (
+                type = 'MANAGER_OPEN'
+                AND local_proof_validated_at IS NULL
+                AND status NOT IN ('REQUESTED', 'AWAITING_LOCAL_PROOF')
+                AND authorized_at IS NOT NULL
+            )
+            OR
+            (
+                type <> 'MANAGER_OPEN'
+                AND (authorized_at IS NULL) = (local_proof_validated_at IS NULL)
+                AND (authorized_at IS NULL OR local_proof_validated_at = authorized_at)
+                AND (status NOT IN ('REQUESTED', 'AWAITING_LOCAL_PROOF') OR authorized_at IS NULL)
+            )
         ),
     CONSTRAINT uq_locker_operations_id_locker UNIQUE (id, locker_id),
     CONSTRAINT ck_locker_operations_authorization_pair
@@ -1885,8 +1912,9 @@ Découpage recommandé :
 | `V010__create_browser_sessions.sql` | `browser_sessions` (§4.2, ADR-016) : condensat SHA-256 du cookie seulement, fin absolue fixée à la connexion; index `ix_browser_sessions_user`. Le numéro, d’abord prévu pour `rest_idempotency_keys` (déplacée vers `V002_1`), est réutilisé avant toute application. |
 | `V011__revoke_browser_sessions_on_password_change.sql` | Motif `PASSWORD_CHANGED` (ADR-017); déclencheurs `tr_browser_sessions_revoked_final` (une session révoquée est définitive) et `tr_browser_sessions_open_kept` (une session ouverte n’est jamais supprimée); index de purge à 30 jours. |
 | `V012__add_user_credential_version.sql` | `users.credential_version` (ADR-018) et déclencheur `tr_users_credential_version_guarded` (§4.1). Additive : les comptes existants partent de 0. |
+| `V013__add_manager_open_operations.sql` | Ouverture Manager (ADR-021, §4.6) sur `locker_operations` : `DROP NOT NULL` de `asset_id` et `expected_asset_identifier_id`, nouvelle colonne `reason text NULL`; `ck_locker_operations_type`, `ck_locker_operations_source` et `ck_locker_operations_local_proof` supprimées puis recréées avec `MANAGER_OPEN`; nouvelles `ck_locker_operations_asset` (non nuls pour `CHECKOUT` et `RETURN`) et `ck_locker_operations_reason`. Additive : les lignes existantes satisfont les nouvelles contraintes. `ck_audit_events_type` inchangée. Un seul propriétaire. |
 
-État au 22 novembre 2026 (`dev` `d404bb6`) : `V001`–`V012` sont appliquées, plus le callback `afterMigrate`. Les index de lecture de §5.2 annoncés plus haut pour « `V011` » ne sont pas encore créés : `V011` a reçu un autre contenu. Chacun, s’il est nécessaire, arrivera dans une migration `V013` ou suivante, justifiée par une mesure. Les données de démonstration ne passent pas par une migration : elles sont créées au démarrage par les propriétés `aegis.identity.demo-accounts.*` et `aegis.lockers.demo-locker.*`, désactivées par défaut.
+État au 12 décembre 2026 (#277) : `V001`–`V013` sont appliquées, plus le callback `afterMigrate`. Les index de lecture de §5.2 annoncés plus haut pour « `V011` » ne sont pas encore créés : `V011` a reçu un autre contenu. Chacun, s’il est nécessaire, arrivera dans une migration `V014` ou suivante, justifiée par une mesure. Les données de démonstration ne passent pas par une migration : elles sont créées au démarrage par les propriétés `aegis.identity.demo-accounts.*` et `aegis.lockers.demo-locker.*`, désactivées par défaut.
 
 Toute évolution d’une base où V001–V012 existent passe par une migration V013 dédiée : nouvelles tables/colonnes, enums textuels CHECK, FK et index partiel des opérations ouvertes. Déployer pendant une pause sans opération physique active; traiter explicitement les lignes historiques sans preuve QR. Ne pas inventer des preuves pour satisfaire le nouveau CHECK. Ce document décrit le schéma cible neuf, pas un ALTER rétroactif prêt à exécuter sur des données existantes.
 
@@ -1898,7 +1926,7 @@ Le callback Flyway `afterMigrate__grant_application_role.sql`, placé avec les m
 
 La plupart des `CREATE TABLE`, `ALTER TABLE` et index du P0 peuvent être exécutés dans la transaction Flyway. Une migration qui utilise `CREATE INDEX CONCURRENTLY` doit être séparée, marquée `executeInTransaction=false` dans la configuration Flyway et ne doit contenir aucune autre instruction transactionnelle.
 
-Pour le P0, un index de lecture peut être créé dans une migration `V013` ou suivante avant l’ouverture du trafic. Pour une base déjà volumineuse, la procédure est :
+Pour le P0, un index de lecture peut être créé dans une migration `V014` ou suivante avant l’ouverture du trafic. Pour une base déjà volumineuse, la procédure est :
 
 1. ajouter d’abord les colonnes nullable ou la nouvelle table;
 2. déployer un code compatible avec l’ancien et le nouveau modèle;

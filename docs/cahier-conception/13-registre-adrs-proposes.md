@@ -18,6 +18,8 @@
 
 **Mise à jour :** 12 décembre 2026 — ADR-021 proposé par Jimmy (#277) : ouverture à distance d’une cellule par un Manager, à arbitrer avant implémentation.
 
+**Mise à jour :** 12 décembre 2026 — ADR-021 accepté par Jimmy et Philippe (#277), avec cinq amendements : ouverture à distance d’une cellule par un Manager.
+
 ## 1. Portée et statuts
 
 Ce document contient les ADRs du P0. Chaque fiche expose un choix, son coût, ses alternatives et sa vérification. Le statut d’une décision ne prouve pas que son implémentation fonctionne.
@@ -63,7 +65,7 @@ les POC matériels et le seuil numérique de fréquence des préparations QR res
 | 018 | [Révocation des jetons d’accès déjà émis](../adr/ADR-018-revocation-jetons-acces.md) | `ACCEPTED` — Philippe, 21 novembre 2026, options A + B : version des créances (`cv`) au changement de mot de passe, `sid` par session navigateur à la déconnexion du Manager; anciens jetons sans ces champs refusés; tranche suivante, migration `V012` | Philippe | #179, après #178 |
 | 019 | [Écran du hub : nœud d’affichage ESP32 relié au hub en I2C](../adr/ADR-019-ecran-hub-noeud-cyd-i2c.md) | `ACCEPTED` — consigné à la demande de Jimmy le 25 novembre 2026 (confirmation de Philippe non consignée); hub I2C sur GPIO 21/22, pas 26/27 | Jimmy, avec Philippe pour le cycle d’affichage | FW-04 (#45); doc 12 à mettre à jour (CYD, broches I2C du hub) |
 | 020 | [Changement personnel et provisionnement explicite](../adr/ADR-020-changement-mot-de-passe-personnel.md) | `ACCEPTED` — extension #229 autorisée par Philippe le 25 novembre 2026; rotation implicite du contexte ADR-017 remplacée, révocation ADR-017/018 conservée | Philippe | #229 |
-| 021 | [Ouverture à distance d’une cellule par un Manager](../adr/ADR-021-ouverture-a-distance-manager.md) | `PROPOSED` — Jimmy, 12 décembre 2026 (#277); opération `MANAGER_OPEN` autorisée par le backend, motif et mot de passe ressaisi, vérification par scan sans changement de possession; exception nommée à la preuve locale du scope; contrat MQTT et firmware inchangés | Jimmy, arbitrage avec Philippe | #277, avant toute implémentation |
+| 021 | [Ouverture à distance d’une cellule par un Manager](../adr/ADR-021-ouverture-a-distance-manager.md) | `ACCEPTED` — Jimmy et Philippe, 12 décembre 2026 (#277), avec cinq amendements : pas d’écran de statut du hub, garde d’opération active par locker (`409 LOCKER_OPERATION_IN_PROGRESS`), codes existants `503 LOCKER_OFFLINE` et `400 PASSWORD_CURRENT_INVALID`, instantané de l’actif placé, exception nommée au doc 09 §25; opération `MANAGER_OPEN` autorisée par le backend, motif et mot de passe ressaisi, vérification par scan sans changement de possession; contrat MQTT et firmware inchangés; migration `V013` | Jimmy et Philippe | #277 |
 
 Les pilotes préparent les preuves et recommandations; ils n’approuvent pas seuls un changement de scope. Les cibles pédagogiques sont précisées dans le document 14.
 

@@ -98,7 +98,8 @@ export type LockerOperationStatus = (typeof LOCKER_OPERATION_STATUSES)[number]
 /** Statuses after which an operation cannot move any more (document 05 §5). */
 export const TERMINAL_OPERATION_STATUSES: readonly LockerOperationStatus[] = ['CONFIRMED', 'FAILED', 'EXPIRED', 'ANOMALY']
 
-export const LOCKER_OPERATION_TYPES = ['CHECKOUT', 'RETURN'] as const
+/** `MANAGER_OPEN`: a Manager's remote opening (ADR-021, 09 §16.3), read by the administration only. */
+export const LOCKER_OPERATION_TYPES = ['CHECKOUT', 'RETURN', 'MANAGER_OPEN'] as const
 export type LockerOperationType = (typeof LOCKER_OPERATION_TYPES)[number]
 
 export const REQUIRED_ACTIONS = ['SCAN_HUB_QR', 'WAIT', 'NONE'] as const
@@ -114,16 +115,19 @@ export type RequiredAction = (typeof REQUIRED_ACTIONS)[number]
 export interface LockerOperationView {
   readonly id: string
   readonly type: LockerOperationType | Unrecognized
+  /** §17 (ADR-021): the Manager's typed reason for a `MANAGER_OPEN`, null for every other type. */
+  readonly reason: string | null
   readonly status: LockerOperationStatus | Unrecognized
   readonly userId: string
   /** R7 (#48): required by the administrative operation, never null; it names `userId`. */
   readonly user: UserSummary
-  readonly assetId: string
+  /** Null only for a `MANAGER_OPEN` on a compartment with no placed asset (ADR-021, exception to R7). */
+  readonly assetId: string | null
   /**
-   * R7 (#48): required, names `assetId`. Its `placement` is where the asset is NOW (it may be null), not the cell of
-   * this operation: that one is `lockerId` and `compartmentId`.
+   * R7 (#48): names `assetId`, null exactly when it is. Its `placement` is where the asset is NOW (it may be null), not
+   * the cell of this operation: that one is `lockerId` and `compartmentId`.
    */
-  readonly asset: AssetSummary
+  readonly asset: AssetSummary | null
   readonly lockerId: string
   readonly compartmentId: string
   readonly reservationId: string | null

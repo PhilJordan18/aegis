@@ -106,14 +106,23 @@ describe('parseLockerOperationView (09 §8.5)', () => {
     expect(parsed?.acknowledgedAt).toBe('2026-11-10T14:01:32Z')
     expect(parsed?.assetId).toBe(lockerOperationView().assetId)
     expect(parsed?.user).toEqual({ id: lockerOperationView().userId, displayName: 'Technicien Démo' })
-    expect(parsed?.asset.assetCode).toBe('MM-001')
-    expect(parsed?.asset.model.name).toBe('Multimètre numérique')
+    expect(parsed?.asset?.assetCode).toBe('MM-001')
+    expect(parsed?.asset?.model.name).toBe('Multimètre numérique')
+    expect(parsed?.reason).toBeNull()
+  })
+
+  it('reads a MANAGER_OPEN with its reason, with or without a placed asset (ADR-021)', () => {
+    const reason = 'Vérification après anomalie du retrait de MULTI-001'
+    const placed = parseLockerOperationView(lockerOperationView({ type: 'MANAGER_OPEN', reason, reservationId: null, loanId: null }))
+    expect([placed?.type, placed?.reason, placed?.asset?.assetCode]).toEqual(['MANAGER_OPEN', reason, 'MM-001'])
+    const empty = parseLockerOperationView(lockerOperationView({ type: 'MANAGER_OPEN', reason, assetId: null, asset: null, reservationId: null, loanId: null }))
+    expect([empty?.assetId, empty?.asset, empty?.reason]).toEqual([null, null, reason])
   })
 
   it('accepts an asset summary with no placement, also in a list row', () => {
     const row = lockerOperationView({ asset: { ...assetSummary, placement: null } })
-    expect(parseLockerOperationView(row)?.asset.placement).toBeNull()
-    expect(parseLockerOperationPage(pageOf([row]))?.items[0]?.asset.placement).toBeNull()
+    expect(parseLockerOperationView(row)?.asset?.placement).toBeNull()
+    expect(parseLockerOperationPage(pageOf([row]))?.items[0]?.asset?.placement).toBeNull()
   })
 
   it('keeps no field of the local access challenge but its id', () => {
@@ -148,6 +157,9 @@ describe('parseLockerOperationView (09 §8.5)', () => {
     ['a missing asset summary (R7 makes it required)', { asset: undefined }],
     ['a null asset summary', { asset: null }],
     ['an asset summary that names another asset', { asset: { ...assetSummary, id: '11111111-1111-4111-8111-111111111111' } }],
+    ['no asset on a checkout (only a MANAGER_OPEN may have none)', { assetId: null, asset: null }],
+    ['an asset summary without its id', { type: 'MANAGER_OPEN', assetId: null }],
+    ['a reason that is not text', { reason: 42 }],
   ])('rejects %s', (_label, overrides) => {
     expect(parseLockerOperationView(lockerOperationView(overrides))).toBeNull()
   })

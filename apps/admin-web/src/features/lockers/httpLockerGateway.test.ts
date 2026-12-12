@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { problemBody } from '../auth/testFixtures'
 import { createHttpLockerGateway } from './httpLockerGateway'
-import { DEMO_LOCKER_ID, lockerStatus } from './testFixtures'
+import { lockerOperationView } from '../transactions/testFixtures'
+import { A1, DEMO_LOCKER_ID, lockerStatus } from './testFixtures'
 
 const TOKEN = 'opaque.jwt.value'
 const REQUEST_ID = '11111111-2222-4333-8444-555555555555'
@@ -31,8 +32,21 @@ describe('httpLockerGateway', () => {
     expect(init?.headers).toEqual({ Accept: 'application/json, application/problem+json', 'X-Request-Id': REQUEST_ID, Authorization: `Bearer ${TOKEN}` })
   })
 
-  it('exposes no method that writes: the gateway is a single read', () => {
-    expect(Object.keys(createHttpLockerGateway())).toEqual(['getStatus'])
+  it('exposes one write only, the Manager remote opening (ADR-021, 09 §25)', () => {
+    expect(Object.keys(createHttpLockerGateway())).toEqual(['getStatus', 'openCompartment'])
+  })
+
+  it('posts a remote opening with the bearer token, the Idempotency-Key and the exact body, and reads the operation', async () => {
+    const operation = lockerOperationView({ type: 'MANAGER_OPEN', reason: 'Contrôle visuel de la cellule', status: 'AUTHORIZED', reservationId: null, loanId: null, assetId: null, asset: null })
+    const { gateway, fetchMock } = gatewayWith(async () => json(202, operation))
+    const result = await gateway.openCompartment(TOKEN, DEMO_LOCKER_ID, A1.id, { reason: 'Contrôle visuel de la cellule', currentPassword: 'secret' }, 'key-1')
+
+    expect(result).toMatchObject({ kind: 'ok', value: { type: 'MANAGER_OPEN', asset: null, reason: 'Contrôle visuel de la cellule' } })
+    const [url, init] = fetchMock.mock.calls[0] ?? []
+    expect(url).toBe(`/api/v1/admin/lockers/${DEMO_LOCKER_ID}/compartments/${A1.id}/manager-openings`)
+    expect(init?.method).toBe('POST')
+    expect(init?.headers).toMatchObject({ 'Idempotency-Key': 'key-1', Authorization: `Bearer ${TOKEN}` })
+    expect(JSON.parse(String(init?.body))).toEqual({ reason: 'Contrôle visuel de la cellule', currentPassword: 'secret' })
   })
 
   it('does not let an id break out of the path', async () => {

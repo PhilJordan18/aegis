@@ -26,6 +26,7 @@
 **Mise à jour ciblée :** 18 novembre 2026 — session navigateur révocable du Manager (ADR-016, #178) : champ optionnel `browserSession` de la connexion, routes `POST /auth/session/refresh` et `POST /auth/session/revoke` (§9.1, §10.2, §10.4, §10.5), code `401 AUTH_SESSION_INVALID` (§21); §4.1 et §4.2 remplacés pour le Web; migration `V010`  
 **Mise à jour ciblée :** 6 novembre 2026 — erreurs signalées par le hub (#29) : champ requis `deviceErrors` et `DeviceErrorView` de `LockerStatusView` (§8.6, §16.1), limités à la session courante du hub, approuvés par Philippe le 6 novembre 2026; ajout compatible, aucune migration
 **Mise à jour ciblée :** 11 novembre 2026 — validation locale du QR (#44), décisions approuvées par Philippe le 11 novembre 2026 ([#44](https://github.com/PhilJordan18/aegis/issues/44#issuecomment-6806492151)) : valeurs publiques de `failureReason` avant autorisation (§8.5), limite initiale des préparations (§15.5), émission de `CHECKOUT` (§8.10) et refus enregistrés de `authorize-local` (§15.5); transitions inchangées, aucune migration  
+**Mise à jour ciblée :** 12 décembre 2026 — ouverture à distance par un Manager, [ADR-021](../adr/ADR-021-ouverture-a-distance-manager.md) accepté par Jimmy et Philippe (#277) : route `POST /admin/lockers/{lockerId}/compartments/{compartmentId}/manager-openings` (§9.3, §16.3), type `MANAGER_OPEN` et `failureReason` (§8.5), `reason` et `assetId`/`asset` nullables pour ce seul type dans `AdminLockerOperationView` (§17, exception à R7 de #48), détails audités de `OPERATION_REQUESTED` (§19.1), idempotence (§20.1), limites (§23.4) et unique exception aux routes de déverrouillage interdites (§25); codes existants seulement, aucun nouveau code (§21)  
 
 ---
 
@@ -442,10 +443,10 @@ Les valeurs et les conditions de `availableActions` des vues §8.3 et §8.4 sont
 | Champ | Type | Requis |
 |---|---|---:|
 | id | UUID | oui |
-| type | CHECKOUT ou RETURN | oui |
+| type | CHECKOUT, RETURN ou MANAGER_OPEN | oui |
 | status | LockerOperationStatus | oui |
 | userId | UUID | oui |
-| assetId | UUID | oui |
+| assetId | UUID, ou null pour un MANAGER_OPEN sur une cellule vide | oui |
 | lockerId | UUID | oui |
 | compartmentId | UUID | oui |
 | reservationId | UUID ou null | oui |
@@ -514,6 +515,16 @@ Une tentative de retour terminée après son autorisation (#50, #51; `06` §10.3
 Après `OPERATION_EXPIRED` ou `COMMAND_REJECTED_<raison>`, le prêt d’un retour redevient `ACTIVE`; après `ANOMALY`, il reste `RETURN_PENDING`.
 
 Un refus de commande avant toute actuation garde la valeur `COMMAND_REJECTED_<résultat>` de #41. Un client traite une valeur inconnue comme un échec générique, sans en déduire d’état physique (§3).
+
+Une opération `MANAGER_OPEN` (ADR-021, §16.3) n’est lue que par l’administration (§17); la vue du technicien ne la montre jamais, et un client qui recevrait ce type inconnu le traite comme une opération générique. Elle naît `AUTHORIZED`, avec `localAccessChallengeId`, `localProofExpiresAt`, `localProofDisplayedAt`, `localProofValidatedAt`, `reservationId` et `loanId` nuls, `requiredAction` à `WAIT` puis `NONE` au terminal. Elle peut porter les valeurs du retrait après autorisation, `COMMAND_REJECTED_<raison>` (`FAILED` dès le rejet sûr, comme un retrait), ainsi que :
+
+| `failureReason` | Statut terminal | Cause (`06` §10.3.3) |
+|---|---|---|
+| `EXPECTED_ASSET_NOT_OBSERVED` | `ANOMALY` | Actif placé non prêté absent du scan sain et stable, ou sans identifiant `RFID_UHF` actif, à `expiresAt` |
+| `ASSET_PRESENT_WITH_ACTIVE_LOAN` | `ANOMALY` | Tag d’un actif en prêt ouvert lu dans la cellule, y compris l’actif placé lui-même |
+| `UNEXPECTED_ASSET_OBSERVED` | `ANOMALY` | Autre tag étranger ou inconnu lu de façon stable |
+
+Aucune issue d’une ouverture Manager ne modifie une réservation ou un prêt.
 
 ### 8.6 LockerStatusView
 
@@ -756,6 +767,7 @@ Route supplémentaire : `POST /locker-operations/{operationId}/authorize-local` 
 | POST | /admin/assets/{assetId}/identifiers/{identifierId}/revoke | Révoquer un identifiant |
 | PUT | /admin/assets/{assetId}/placement | Définir le placement attendu |
 | GET | /admin/lockers | Lockers, compartiments et occupation (§16.2) |
+| POST | /admin/lockers/{lockerId}/compartments/{compartmentId}/manager-openings | Ouvrir une cellule à distance, avec motif et mot de passe (§16.3, ADR-021) |
 | GET | /admin/lockers/{lockerId}/operating-schedule | Horaire actif |
 | PUT | /admin/lockers/{lockerId}/operating-schedule | Remplacer l’horaire actif |
 | GET | /admin/reservations | Réservations filtrées |
@@ -1445,6 +1457,41 @@ Approuvée par Philippe le 6 novembre 2026 (#25, #26, #28). Réservée à `ADMIN
 }
 ```
 
+### 16.3 POST /admin/lockers/{lockerId}/compartments/{compartmentId}/manager-openings
+
+Décision du 12 décembre 2026, [ADR-021](../adr/ADR-021-ouverture-a-distance-manager.md), acceptée par Jimmy et Philippe (#277). Seule route qui ouvre une cellule sans preuve locale (§25). Algorithme : `06` §6.7; preuve : `06` §10.3.3.
+
+Accès `ADMIN` (le Manager). `Idempotency-Key` obligatoire. `Content-Type: application/json`; propriétés inconnues refusées. Corps exact :
+
+```json
+{"reason":"Vérification après anomalie du retrait de MULTI-001","currentPassword":"mot-de-passe-actuel"}
+```
+
+- `reason` : requis, débarrassé de ses espaces extérieurs, 10 à 500 caractères, sans caractère de contrôle (§23.2); conservé tel quel sur l’opération.
+- `currentPassword` : requis, non vide, au plus 72 octets UTF-8, ni tronqué ni normalisé, validé comme au §10.7. Il n’est jamais renvoyé, journalisé ni persisté; la table d’idempotence ne garde que le hash SHA-256 de la requête canonique.
+
+Réponse `202` avec l’`AdminLockerOperationView` (§17) de l’opération créée : `type` `MANAGER_OPEN`, `status` `AUTHORIZED`, `reason`, `assetId` et `asset` de l’actif placé ou `null` pour une cellule vide, `expiresAt = authorizedAt + 120 s`. Un succès HTTP n’est pas une ouverture physique : le client suit l’opération par `GET /admin/locker-operations/{operationId}` (§17), selon les règles de polling de §15.4. Aucun QR ni écran du hub n’est produit.
+
+Contrôles, dans cet ordre (refus sans opération ni commande) :
+
+| HTTP | Code stable | Cas | Audit |
+|---|---|---|---|
+| `400` | `VALIDATION_ERROR` | Corps, motif ou mot de passe invalide, avec violations sans valeur rejetée | Non |
+| `400` | `IDEMPOTENCY_KEY_REQUIRED` | Clé absente ou vide | Non |
+| `403` | `FORBIDDEN` | Rôle autre que `ADMIN`, refusé par le filtre de sécurité | Non |
+| `429` | `RATE_LIMITED` | Budget de vérification du mot de passe épuisé (cinq par 60 s et par compte, partagé avec §10.7), avec `Retry-After` | Oui |
+| `400` | `PASSWORD_CURRENT_INVALID` | Mot de passe courant incorrect; session conservée | Oui |
+| `404` | `RESOURCE_NOT_FOUND` | Locker inconnu, cellule inconnue ou d’un autre locker | Non |
+| `429` | `RATE_LIMITED` | Une ouverture Manager sur cette cellule depuis moins de 30 s, ou dix par ce Manager dans l’heure glissante, avec `Retry-After` en secondes arrondies vers le haut | Oui |
+| `503` | `LOCKER_OFFLINE` | Hub autre que `ONLINE` (§16.1) | Oui |
+| `409` | `LOCKER_OPERATION_IN_PROGRESS` | Une opération non terminale existe sur le locker, `AWAITING_LOCAL_PROOF` compris, y compris par violation de `ux_locker_operations_one_open_per_locker` | Oui |
+
+Les plages d’exploitation, les anomalies ouvertes, la readiness et l’état de la cellule ne sont pas vérifiés par cette route; le hub refuse une ouverture dangereuse, et l’opération termine alors en `FAILED` avec `COMMAND_REJECTED_<raison>` (§8.5). Les limites sont comptées sur les opérations `MANAGER_OPEN` déjà créées, quelle que soit leur issue.
+
+Idempotence : la même clé et le même corps rejouent la réponse `202` initiale, sans nouvelle opération ni commande. Un refus n’est pas enregistré avec la clé : une nouvelle tentative avec la même clé réexécute la requête contre l’état courant, vérifie de nouveau le mot de passe et écrit un nouvel audit. Un corps différent avec la même clé donne `409 IDEMPOTENCY_KEY_REUSED` (§20.2).
+
+Audit : une demande acceptée écrit `OPERATION_REQUESTED`, sujet `LOCKER_OPERATION`, résultat `ACCEPTED`; un refus marqué « Oui » écrit `OPERATION_REQUESTED`, sujet `COMPARTMENT`, résultat `REJECTED`, `reason` égal au code stable, sans `operationId`. Les deux portent dans `details` `type` (`MANAGER_OPEN`), `lockerId`, `compartmentId` et le motif saisi; une demande acceptée y ajoute `assetId` et `status`. Le motif, texte libre, n’est jamais exposé par §19.1. L’issue physique suit les événements ordinaires de l’opération.
+
 ---
 
 ## 17. Administration des transactions
@@ -1478,6 +1525,7 @@ Règles approuvées par Philippe le 11 novembre 2026 (#67, D1 à D4 et G1) :
 - `availableActions` est toujours vide dans ces vues : l’administrateur n’exécute aucune des mutations de §8.10. Le `requiredAction` d’une opération est informatif (§15.4) et n’ouvre aucune action;
 - `AdminReservationView` reprend `ReservationView` (§8.3) et ajoute `user` juste après `userId`; `AdminLoanView` reprend `LoanView` (§8.4) et ajoute `holder` juste après `holderUserId`. Ces deux champs sont un `UserSummary` (§8.8), jamais `null`. Les vues du technicien ne changent pas.
 - `AdminLockerOperationView` reprend `LockerOperationView` (§8.5) et ajoute `user` juste après `userId`, un `UserSummary` (§8.8), et `asset` juste après `assetId`, un `AssetSummary` (§8.8, `placement` éventuellement `null`); les deux sont présents dans la liste et le détail et ne valent jamais `null` (R7, #48, 21 novembre 2026). La `LockerOperationView` du technicien (§15.4) ne change pas.
+- Exception à R7, ADR-021 (12 décembre 2026) : pour une opération `MANAGER_OPEN` sur une cellule sans placement actif, `assetId` et `asset` valent `null`; pour tout autre cas, `asset` reste non nul. `AdminLockerOperationView` ajoute aussi `reason` juste après `type` : le motif de l’ouverture Manager, une chaîne pour `MANAGER_OPEN` et `null` pour `CHECKOUT` et `RETURN`. Le filtre `assetId` ne retourne jamais une opération sans actif.
 
 Ces routes ne permettent jamais de modifier un état. Il n’existe aucune route administrative de type complete-loan, confirm-operation ou force-return.
 
@@ -1575,6 +1623,7 @@ Règles approuvées par Philippe le 11 novembre 2026 (#67, D8 à D10) :
 
   Les autres types n’exposent que des champs scalaires de premier niveau. La liste fait foi dans `AuditDetailsFilter`; un ajout est une modification de ce contrat;
 - `PASSWORD_CHANGED` (ADR-017, sujet `USER`) n’expose que `revokedBrowserSessions`, le nombre de sessions navigateur révoquées par le changement;
+- `OPERATION_REQUESTED` expose `type`, `lockerId`, `compartmentId`, `assetId` et `status` lorsqu’ils sont présents (ADR-021, §16.3); son sujet est `LOCKER_OPERATION`, ou `COMPARTMENT` pour une ouverture Manager refusée. Le motif d’une ouverture Manager n’est jamais exposé;
 - le curseur est lié aux filtres qui l’ont produit, mais pas à `limit`; réutilisé avec d’autres filtres ou mal formé, il donne `400 INVALID_CURSOR`.
 
 Garanties d’un parcours, c’est-à-dire de la première page jusqu’à `hasMore = false` : aucun événement n’apparaît deux fois, et tout événement validé avant la lecture de la première page apparaît. Le parcours n’est pas un instantané : chaque page est une lecture distincte, et `occurredAt` est l’horloge de la mutation, pas l’instant de sa validation. Un événement validé pendant le parcours n’apparaît que s’il se classe après la position du curseur. Un événement plus récent que la première page, ou qui se classe avant le curseur (arrivée tardive ou antidatée), apparaît au parcours suivant. Pour le voir, le client relance la lecture depuis la première page.
@@ -1586,6 +1635,7 @@ Garanties d’un parcours, c’est-à-dire de la première page jusqu’à `hasM
 ### 20.1 Routes exigeant Idempotency-Key
 
 - `POST /locker-operations/{operationId}/authorize-local`.
+- `POST /admin/lockers/{lockerId}/compartments/{compartmentId}/manager-openings` (§16.3 : seule la réponse `202` est enregistrée).
 
 
 - POST /reservations;
@@ -1769,6 +1819,7 @@ Ne sont jamais retournés :
 |---|---|
 | POST /auth/login | 5 tentatives par minute et par combinaison IP/compte |
 | Mutations sensibles | 10 par minute et par utilisateur |
+| POST /admin/lockers/{lockerId}/compartments/{compartmentId}/manager-openings | 1 par cellule toutes les 30 s et 10 par Manager par heure glissante, comptées sur les opérations créées; vérification du mot de passe dans le budget de §10.7; `429 RATE_LIMITED` avec `Retry-After` (§16.3) |
 | Lectures authentifiées | 120 par minute et par utilisateur |
 | Santé | 60 par minute et par IP |
 
@@ -1804,6 +1855,8 @@ GET  /mqtt/messages/raw
 ```
 
 Une ouverture passe obligatoirement par une réservation ou un prêt valide et par la création backend d’une LockerOperation.
+
+**Exception unique** ([ADR-021](../adr/ADR-021-ouverture-a-distance-manager.md), 12 décembre 2026) : `POST /admin/lockers/{lockerId}/compartments/{compartmentId}/manager-openings` (§16.3). Elle crée elle aussi une `LockerOperation` backend, de type `MANAGER_OPEN`, réservée au Manager, avec motif et mot de passe ressaisi; elle ne modifie jamais une réservation ni un prêt. Les routes génériques `POST /lockers/{id}/unlock` et `POST /compartments/{id}/unlock` restent interdites, et aucune autre route ne peut ouvrir une cellule sans preuve locale.
 
 ---
 
@@ -1868,6 +1921,7 @@ Une ouverture passe obligatoirement par une réservation ou un prêt valide et p
 7. Un caractère de contrôle dans un texte du catalogue, `q` ou `Idempotency-Key` retourne 400 sans écriture, par MockMvc et par le serveur HTTP réel.
 8. Les codes `409` du catalogue de §21 sont retournés sans nom de contrainte SQL.
 9. Pour chaque cas du corpus `09-corpus-recherche-q.json`, l’API, le Web et iOS obtiennent le même texte nettoyé, le même nombre de graphèmes et le même résultat (§22.3).
+10. Ouverture Manager (§16.3) : un technicien reçoit `403`; un motif trop court ou un mot de passe faux, un hub hors ligne, une opération non terminale sur le locker ou une limite dépassée sont refusés sans opération ni commande, avec le code de §16.3 et l’audit prévu; une demande acceptée crée une opération `AUTHORIZED` et une seule commande, aucune instruction d’écran, et aucune écriture de réservation ni de prêt; le mot de passe n’apparaît dans aucune réponse, aucun audit ni aucune ligne d’idempotence.
 
 ### 26.7 Décisions et données de suivi du 23 septembre
 

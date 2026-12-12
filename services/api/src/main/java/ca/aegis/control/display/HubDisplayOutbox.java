@@ -94,6 +94,8 @@ public class HubDisplayOutbox {
      * Queues the {@code DISPLAY_OPERATION_STATUS} of an operation that has just reached a terminal state validated in
      * this transaction (document 06, section 6.6). Nothing is queued when the locker has no active device with a
      * known boot: no hub could render it, and a later boot clears its screen anyway. The caller holds the locker lock.
+     * Nor for a {@code MANAGER_OPEN} (ADR-021): the hub shows no screen for it and its firmware accepts this status
+     * for {@code CHECKOUT} and {@code RETURN} only (document 10).
      *
      * @param reasonCode the stored {@code failure_reason}, or {@code null}
      */
@@ -107,7 +109,7 @@ public class HubDisplayOutbox {
                 FROM aegis.locker_operations o
                 JOIN aegis.compartments c ON c.id = o.compartment_id
                 LEFT JOIN aegis.locker_devices d ON d.locker_id = o.locker_id AND d.disabled_at IS NULL
-                WHERE o.id = :id
+                WHERE o.id = :id AND o.type <> 'MANAGER_OPEN'
                 """)
                 .param("id", operationId)
                 .query((row, number) -> new StatusSource(row.getObject("locker_id", UUID.class),

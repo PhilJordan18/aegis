@@ -5,6 +5,7 @@
 **Équipe :** Philippe Jordan Monfouayi Mba et Yoël Jimmy Razafindretsa  
 **Date de révision :** 16 septembre 2026  
 **Version :** 0.4 — accès local par QR, horaires et architecture en étoile  
+**Mise à jour ciblée :** 12 décembre 2026 — exception nommée à la preuve locale : ouverture à distance d’une cellule par un Manager (§7.6, [ADR-021](../adr/ADR-021-ouverture-a-distance-manager.md), #277)  
 **Échéance :** Semaine 15, le 23 décembre 2026
 
 ---
@@ -240,6 +241,8 @@ Le technicien scanne ce QR dans l'application iOS. Le backend vérifie le compte
 Le scan établit l'accès à un code récemment affiché. Une photo, une vidéo ou un complice peut le relayer : le P0 ne revendique pas une preuve absolue de présence, une protection anti-relais ou un second facteur d'identité indépendant.
 
 Le QR d'accès local ne remplace pas le RFID de l'actif, ni le fallback d'identification et de présence. Le prêt ne commence et ne se termine qu'après confirmation physique.
+
+**Exception unique : ouverture à distance par un Manager** ([ADR-021](../adr/ADR-021-ouverture-a-distance-manager.md), acceptée le 12 décembre 2026). Un Manager peut ouvrir une cellule sans preuve locale par une opération `MANAGER_OPEN`, avec un motif obligatoire et son mot de passe ressaisi. Le backend crée seul l'autorisation et la commande; le hub applique les mêmes contrôles qu'à toute ouverture. Cette ouverture sert à vérifier le contenu d'une cellule : elle ne crée, ne clôt et ne modifie jamais une réservation ni un prêt, et son issue est décidée par le scan qui suit la fermeture. Aucune autre ouverture sans preuve locale n'est admise.
 
 ### 7.7 Le retour possède ses propres conditions d'autorisation
 
