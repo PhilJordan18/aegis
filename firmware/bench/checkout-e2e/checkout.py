@@ -122,7 +122,7 @@ def follow(token, operation_id, until_displayed=False, limit_s=240):
             print(f"  {stamp()} {last}" + (f" ({op['failureReason']})" if op.get("failureReason") else ""))
             if last == "AUTHORIZED":
                 what = "put the asset back in" if op.get("type") == "RETURN" else "take the asset out"
-                print(f"  -> Now release the striker with the lever, {what}, push the striker back.")
+                print(f"  -> The latch releases now: {what}, then close the door (the manual lever only if it stays locked).")
         if until_displayed and op.get("localProofDisplayedAt"):
             return op
         if last in TERMINAL:
