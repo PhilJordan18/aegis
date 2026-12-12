@@ -160,10 +160,16 @@ final class CatalogUITests: XCTestCase {
             }
             measureSearch("at launch")
             var labels = Set<String>()
-            for pass in 0..<2 {
-                if pass == 1 {
-                    app.swipeUp()
-                    XCTAssertTrue(app.waitForStillScreen(), "The screen kept changing after the swipe.")
+            let expected: Set = ["Prêt", "Bloqué", "Emprunté", "À vérifier", "Indisponible"]
+            // Half a window at a time, held before release: a swipe's fling
+            // depends on the event timing and, on a loaded hosted runner,
+            // left two chips unseen (#271). At most four drags.
+            for pass in 0..<5 where labels != expected {
+                if pass > 0 {
+                    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+                        .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)),
+                               withVelocity: .slow, thenHoldForDuration: 0.3)
+                    XCTAssertTrue(app.waitForStillScreen(), "The screen kept changing after the drag.")
                 }
                 var visible = window
                 let tabBar = app.aegisTabBar
@@ -174,11 +180,12 @@ final class CatalogUITests: XCTestCase {
                     measure(chip)
                 }
             }
-            let expected: Set = ["Prêt", "Bloqué", "Emprunté", "À vérifier", "Indisponible"]
             if labels != expected { below.append("\(theme): chips measured \(labels.sorted()), expected \(expected.sorted())") }
 
             // After the asset sheet, then after a search typed and deleted.
-            app.swipeDown()
+            // Back to the top, search field included: the drags above may
+            // have gone further than the one swipe this used to undo.
+            for _ in 0..<5 where !(search.isHittable && search.frame.minY >= window.minY) { app.swipeDown() }
             XCTAssertTrue(app.waitForStillScreen(), "The screen kept changing after the swipe back.")
             card(app, "MM-001").tap()
             XCTAssertTrue(element(app, "asset.name").waitForExistence(timeout: 10))
