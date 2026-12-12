@@ -61,6 +61,9 @@ class CellLink {
   Actuation unlockOutcome();
   // True once, with the result, when a scan window has finished and all its tags were fetched.
   bool takeScan(ScanResult* out);
+  // A new window at the next idle poll, as at boot: the hub calls it on coming online, since the scans
+  // made while it was offline were dropped and the backend counts only those of the current connection.
+  void rescan() { scanEver_ = false; }
 
  private:
   enum class Status { Unknown, Connected, Disconnected };

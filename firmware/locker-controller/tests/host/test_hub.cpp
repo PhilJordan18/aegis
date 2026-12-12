@@ -1080,6 +1080,19 @@ void nextScanAfterThirtySecondsOrWhenTheDoorCloses() {
   assert(pollUntilScan(r, &scan) && !scan.afterDoorClose);
 }
 
+void rescanStartsAWindowAtTheNextIdlePoll() {
+  CellRig r;
+  ScanResult scan;
+  assert(pollUntilScan(r, &scan) && r.cell.scansStarted == 1);
+  r.poll();
+  assert(r.cell.scansStarted == 1);  // nothing due before 30 s
+  r.link.rescan();
+  r.poll();
+  r.poll();
+  assert(r.cell.scansStarted == 2);
+  assert(pollUntilScan(r, &scan) && !scan.afterDoorClose);
+}
+
 void doorChangesAreReportedOnceAndNeverFromUnknown() {
   CellRig r;
   bool open = false;
@@ -2212,6 +2225,7 @@ int main(int argc, char** argv) {
   firstScanStartsOnceConnectedAndFetchesEveryTag();
   emptyAndFaultedWindowsAreReportedToo();
   nextScanAfterThirtySecondsOrWhenTheDoorCloses();
+  rescanStartsAWindowAtTheNextIdlePoll();
   doorChangesAreReportedOnceAndNeverFromUnknown();
   unlockIsSentOnceAndAnswered();
   unlockGoesBeforeAScanAndLinkLossFailsIt();

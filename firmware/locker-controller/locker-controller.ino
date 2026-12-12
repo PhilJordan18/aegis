@@ -261,6 +261,14 @@ void loop() {
   bootCheck();
   screen.loop();
   hub.loop();
+  static bool wasOnline = false;
+  const bool online = hub.state() == aegis::HubLink::State::Online;
+  if (online && !wasOnline) {  // fresh scans for this connection: the earlier ones were dropped
+    cellA1.rescan();
+    cellA2.rescan();
+    Serial.println("online: rescanning the cells");
+  }
+  wasOnline = online;
   publishDoor(cellA1);
   publishDoor(cellA2);
   publishScans(cellA1);
