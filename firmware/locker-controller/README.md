@@ -116,6 +116,7 @@ executes authorized commands (not implemented yet) and reports facts.
 | `src/display_frame.h` | Hub ↔ display node frame, self-contained so the CYD sketch can carry a byte-identical copy |
 | `src/cell_link.*` | Presence of the cell on one port: poll, timeout, wrong-cell check; host-testable |
 | `src/cell_frame.h` | Hub ↔ cell frame; copied in `firmware/cell-controller/src/`, `run.sh` checks the copies match |
+| `src/local_cell.h`, `src/cell_state.h` | Cell A1 served in memory on the hub's own pins (`LOCAL_CELL 1`); `cell_state.h` is copied in `firmware/cell-controller/src/`, `run.sh` checks the copies match |
 | `src/backoff.h`, `src/contract.h` | Reconnect schedule and contract constants |
 | `src/platform.h` | `Transport`, `CellPort`, `I2cBus` and `Platform` interfaces, the hardware boundary |
 | `src/esp_platform.*` | ESP32 implementations (NVS, clock, `esp-mqtt` over TLS, UART ports, I2C over `Wire`) |
@@ -125,6 +126,34 @@ executes authorized commands (not implemented yet) and reports facts.
 The MQTT client is the ESP-IDF `esp-mqtt` bundled with the Arduino ESP32 core: it
 publishes at QoS 1, which `PubSubClient` cannot. Auto-reconnect is off because each
 attempt needs its own Last Will.
+
+## Bench wiring (`LOCAL_CELL 1`, hub d4:d4:da:79:74:98, 2026-12-12)
+
+The bench hub serves cell A1 on its own pins; segment 1 (32/33) is left for A2.
+
+| Hub pin | Goes to | Notes |
+|---|---|---|
+| GPIO 13 (UART1 RX) | M5 U107 TX | UHF reader, 115200 baud |
+| GPIO 14 (UART1 TX) | M5 U107 RX | |
+| GPIO 25 | MOSFET module TRIG | 10 kΩ from GPIO 25 to GND, permanently: the gate stays off while the pin floats at boot. Not GPIO 26 (wiring TRIG to 26 left the latch energised) |
+| GND | MOSFET trigger GND | Common ground with the 19 V side |
+| GPIO 27 | Latch switch, white wire | `INPUT_PULLUP`; other switch wire to GND. Contact closed = HIGH = UNLOCKED, so a loose wire also reads UNLOCKED / door OPEN |
+| GPIO 21 / 22 | CYD IO32 (SDA) / IO25 (SCL) | I2C 100 kHz, the CYD's own pull-ups |
+| 5V, GND | CYD serial connector P2 (5V, GND) | P2 TX/RX and the I2C connector's power pin unconnected |
+
+| Power | Wiring | Notes |
+|---|---|---|
+| 19 V adapter | MOSFET VIN+ / VIN− and DROK step-down input | Lock coil fed through the MOSFET: OUT+ → lock red, OUT− → lock black, one 1N5408 across OUT+/OUT− with its stripe on OUT+ |
+| DROK 5 V out (3 A) | M5 U107 5V/GND and the hub 5V | USB alone does not carry the M5 plus Wi-Fi: on USB the reader answers but reads poorly, and Wi-Fi fails to join |
+| Lock coil | PWM 2 kHz, duty 646/1023 | 12/19 of 19 V, about 12 V average (`LOCK_SUPPLY_V`, `LOCK_COIL_V`); 300 ms pulse per authorized unlock |
+
+The UHF reader is set to the US band (902-928 MHz) at every boot: it ships on China 900. Power stays at
+its 26 dBm maximum; more receiver gain (`F0`) read less. Keep cables off the reader's antenna face.
+
+At boot the hub shows a component check on the CYD (`SHOW_BOOT`) and logs one line, for example
+`boot check passed after 6200 ms: wifi OK clock OK server OK reader OK lock OK`. On staging the broker
+connection can take a little over 15 s, so a timed-out check with only `clock` and `server` pending is
+normal right after boot; `online: rescanning the cells` follows once connected.
 
 ## Cell link frame (version 4)
 
