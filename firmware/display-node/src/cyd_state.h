@@ -19,6 +19,8 @@ class CydBoard {
   virtual bool drawChallenge(uint8_t action, const char* code, const char* uri, uint16_t ttlMs) = 0;
   virtual bool drawStatus(uint8_t action, const char* code, const char* status, uint16_t ttlMs) = 0;
   virtual void drawHome() = 0;
+  // The hub's boot check: `fresh` when the boot screen is not already up (full redraw), else only what changed.
+  virtual bool drawBoot(const uint8_t* items, uint8_t count, uint8_t secsLeft, bool fresh) = 0;
   // Make `status` (STATUS_LEN bytes) what the next master read returns.
   virtual void preload(const uint8_t* status) = 0;
   // Guards the mailbox and the status bytes, shared with the I2C task. Never held while drawing.
@@ -35,7 +37,7 @@ class CydState {
  public:
   static constexpr uint8_t FW_VER = 1;
   static constexpr uint32_t SILENCE_MS = 3000;  // home after this long without any write from the hub
-  enum Screen : uint8_t { HOME, CHALLENGE, RESULT };
+  enum Screen : uint8_t { HOME, CHALLENGE, RESULT, BOOT };
 
   CydState(CydBoard& board, uint32_t bootId) : board_(board), bootId_(bootId) {}
 
@@ -123,6 +125,16 @@ class CydState {
     if (cmd == CLEAR) {
       goHome();
       state_ = IDLE;
+    } else if (cmd == SHOW_BOOT) {
+      if (board_.drawBoot(cmd_.items, cmd_.count, cmd_.secsLeft, screen_ != BOOT)) {
+        state_ = SHOWN;
+        screen_ = BOOT;
+        deadline_ = rxMs + cmd_.ttlMs;
+      } else {
+        goHome();
+        state_ = FAILED;
+        err_ = DRAW_FAILED;
+      }
     } else if (isShow(cmd)) {
       state_ = DRAWING;
       publish(cmd);

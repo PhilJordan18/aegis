@@ -175,6 +175,51 @@ static void screenResult(ScreenResult r, uint8_t action, const char* code, uint1
   drawText(back, 120, 306, FONT_R10, GRAY_RGB, 1);
 }
 
+// The hub's boot check: one row per component (BootRow order), redrawn only when its state changes.
+static const char* const BOOT_LABELS[displayframe::BOOT_ROWS] = {"Wi-Fi", "Horloge", "Serveur", "Lecteur RFID", "Serrure"};
+static const int BOOT_Y0 = 132, BOOT_STEP = 34;
+static uint8_t g_boot[displayframe::MAX_BOOT_ITEMS];
+static int g_bootSecs = -1;
+
+static void bootRow(int i, uint8_t item) {
+  const int y = BOOT_Y0 + i * BOOT_STEP;
+  tft.fillRect(110, y - 18, 130, 26, WHITE);
+  const uint32_t color = item == displayframe::BOOT_OK ? 0x087A9B : item == displayframe::BOOT_FAULT ? RED_RGB : GRAY_RGB;
+  const char* word = item == displayframe::BOOT_OK ? "OK" : item == displayframe::BOOT_FAULT ? "Erreur" : "En attente";
+  drawText(word, 198, y, FONT_S13, color, 2);
+  tft.fillCircle(214, y - 5, 6, rgb(color));
+}
+
+static void bootFooter(int secs) {
+  tft.fillRect(0, 290, 240, 24, WHITE);
+  char buf[40];
+  snprintf(buf, sizeof buf, "Accueil dans %d s", secs);
+  drawText(buf, 120, 306, FONT_R10, GRAY_RGB, 1);
+}
+
+static void screenBoot(const uint8_t* items, uint8_t count, uint8_t secs, bool fresh) {
+  if (count > displayframe::BOOT_ROWS) count = displayframe::BOOT_ROWS;  // a newer hub's extra rows are not drawn
+  if (fresh) {
+    tft.fillScreen(WHITE);
+    header();
+    tft.fillRect(0, 37, 240, 1, LINE);
+    drawText("Démarrage", 120, 78, FONT_B20, NAVY_RGB, 1);
+    drawText("Vérification des composants", 120, 100, FONT_R12, GRAY_RGB, 1);
+    for (int i = 0; i < count; i++) {
+      drawText(BOOT_LABELS[i], 24, BOOT_Y0 + i * BOOT_STEP, FONT_B14, NAVY_RGB);
+      if (i) tft.fillRect(24, BOOT_Y0 + i * BOOT_STEP - 25, 192, 1, LINE);
+    }
+    memset(g_boot, 0xFF, sizeof g_boot);
+    g_bootSecs = -1;
+  }
+  for (int i = 0; i < count; i++) {
+    if (items[i] != g_boot[i]) bootRow(i, items[i]);
+    g_boot[i] = items[i];
+  }
+  if (secs != g_bootSecs) bootFooter(secs);
+  g_bootSecs = secs;
+}
+
 // ---- link ------------------------------------------------------------------------------------
 static int g_secs = -1;  // countdown shown on the QR screen
 static portMUX_TYPE g_mux = portMUX_INITIALIZER_UNLOCKED;
@@ -201,6 +246,10 @@ class Board : public CydBoard {
     return true;
   }
   void drawHome() override { screenHome(); }
+  bool drawBoot(const uint8_t* items, uint8_t count, uint8_t secsLeft, bool fresh) override {
+    screenBoot(items, count, secsLeft, fresh);
+    return true;
+  }
   // On the classic ESP32 the slave cannot stretch SCL: a master read returns what is already in
   // the TX FIFO, and slaveWrite() resets the FIFO before filling it.
   void preload(const uint8_t* status) override { Wire.slaveWrite(status, displayframe::STATUS_LEN); }

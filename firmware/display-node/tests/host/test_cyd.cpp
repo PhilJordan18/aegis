@@ -51,6 +51,17 @@ struct FakeBoard : CydBoard {
     return drawOk;
   }
   void drawHome() override { homes++; }
+  int boots = 0, freshBoots = 0;
+  std::vector<uint8_t> lastItems;
+  uint8_t lastSecs = 0;
+  bool drawBoot(const uint8_t* items, uint8_t count, uint8_t secsLeft, bool fresh) override {
+    assert(depth == 0);
+    boots++;
+    freshBoots += fresh;
+    lastItems.assign(items, items + count);
+    lastSecs = secsLeft;
+    return drawOk;
+  }
   void preload(const uint8_t* s) override {
     assert(depth == 0);
     preloads++;
@@ -347,7 +358,67 @@ void tokenIsWipedAfterDrawClearAndFailure() {
 
 }  // namespace
 
+std::vector<uint8_t> bootFrame(uint32_t seq, std::vector<uint8_t> items, uint8_t secs = 15, uint16_t ttlMs = 2000) {
+  Command c = {};
+  c.cmd = SHOW_BOOT;
+  c.seq = seq;
+  c.ttlMs = ttlMs;
+  c.secsLeft = secs;
+  c.count = static_cast<uint8_t>(items.size());
+  memcpy(c.items, items.data(), items.size());
+  std::vector<uint8_t> out(MAX_FRAME);
+  out.resize(encodeCommand(c, out.data(), out.size()));
+  assert(!out.empty());
+  return out;
+}
+
+void bootScreenRedrawsOnlyOnceThenGoesHome() {
+  Node n;
+  n.deliver(bootFrame(100, {BOOT_PENDING, BOOT_PENDING, BOOT_PENDING, BOOT_OK, BOOT_FAULT}, 15), 0);
+  assert(n.board.boots == 1 && n.board.freshBoots == 1 && n.state.screen() == CydState::BOOT);
+  assert(n.status().state == SHOWN && n.status().seq == 100);
+  n.run(500);
+  n.deliver(bootFrame(101, {BOOT_OK, BOOT_OK, BOOT_PENDING, BOOT_OK, BOOT_OK}, 14), 0);
+  assert(n.board.boots == 2 && n.board.freshBoots == 1 && n.board.lastItems[0] == BOOT_OK && n.board.lastSecs == 14);
+  n.run(1999);
+  assert(n.state.screen() == CydState::BOOT);
+  n.run(1);  // the hub stopped sending: home at the ttl
+  assert(n.state.screen() == CydState::HOME && n.status().state == IDLE);
+  // CLEAR ends it at once, and a challenge takes over the screen.
+  n.deliver(bootFrame(102, {BOOT_OK}), 0);
+  n.deliver(frame(CLEAR, 103));
+  assert(n.state.screen() == CydState::HOME);
+  n.deliver(bootFrame(104, {BOOT_OK}), 0);
+  n.deliver(frame(SHOW_CHALLENGE, 105, "aegis://c?t=1"));
+  assert(n.state.screen() == CydState::CHALLENGE && n.board.challenges == 1);
+  n.deliver(bootFrame(106, {BOOT_OK}), 0);
+  assert(n.board.freshBoots == 4);  // back from another screen: full redraw
+}
+
+void badBootFramesAreRefused() {
+  Node n;
+  n.deliver(raw(SHOW_BOOT, 110, {0xD0, 0x07, 15, 2, BOOT_OK}));            // count says 2, one item
+  assert(n.status().err == BAD_LEN && n.board.boots == 0);
+  n.deliver(raw(SHOW_BOOT, 111, {0xD0, 0x07, 15, 1, 3}));                  // unknown item state
+  assert(n.status().err == BAD_LEN && n.board.boots == 0);
+  n.deliver(raw(SHOW_BOOT, 112, {0xD0, 0x07, 15, 0}));                     // no item
+  assert(n.status().err == BAD_LEN && n.board.boots == 0);
+  n.deliver(raw(SHOW_BOOT, 113, {0x00, 0x00, 15, 1, BOOT_OK}));            // ttl 0
+  assert(n.status().err == BAD_LEN && n.board.boots == 0);
+  Command c = {};
+  c.cmd = SHOW_BOOT;
+  c.ttlMs = 2000;
+  c.count = MAX_BOOT_ITEMS + 1;
+  uint8_t f[MAX_FRAME];
+  assert(encodeCommand(c, f, sizeof(f)) == 0);
+  c.count = 1;
+  c.items[0] = 3;
+  assert(encodeCommand(c, f, sizeof(f)) == 0);
+}
+
 int main() {
+  bootScreenRedrawsOnlyOnceThenGoesHome();
+  badBootFramesAreRefused();
   bootIsIdleOnHomeWithBootId();
   statusRoundTripsWithTheHubDecoder();
   challengeGoesDrawingThenShown();
