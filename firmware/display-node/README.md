@@ -20,9 +20,11 @@ status, and clears itself. The hub side and the frame reference are in
 | Item | Value |
 |---|---|
 | Role | I2C slave at `0x42`, 100 kHz. No Wi-Fi, no MQTT, no network identity |
-| Wiring | CYD 4-pin I2C connector: SDA IO32, SCL IO25 → hub SDA GPIO 21, SCL GPIO 22; GND common; 4.7 kΩ pull-ups to 3.3 V on SDA and SCL (which side carries them is a bench item) |
+| Wiring | CYD 4-pin I2C connector: SDA IO32, SCL IO25 → hub SDA GPIO 21, SCL GPIO 22; GND common. The CYD carries the pull-ups (R33/R34 in the LCD Wiki manual); leave the connector's power pin unconnected, its voltage is not documented |
+| Power | From the hub 5V into the CYD serial connector P2 (1.25 mm 4P: RXD0, TXD0, 5V through Q5, GND), its documented 5 V input; P2 TX/RX unconnected. No USB-C needed (ADR-019). About 160 mA with the display on |
 | Frame | Version 1, `src/display_frame.h`, a byte-identical copy of the hub's file (do not edit it here) |
-| Commands | `SHOW_CHALLENGE` (ttlMs, action, code, URI), `SHOW_STATUS` (ttlMs, action, code, status), `CLEAR`, `PING` |
+| Commands | `SHOW_CHALLENGE` (ttlMs, action, code, URI), `SHOW_STATUS` (ttlMs, action, code, status), `CLEAR`, `PING`, `SHOW_BOOT` (ttlMs, seconds left, one state per row: Wi-Fi, Horloge, Serveur, Lecteur RFID, Serrure) |
+| Boot screen | `SHOW_BOOT` draws the hub's boot check (OK, En attente, Erreur per row, countdown); later frames redraw only the rows that changed. It goes home at its `ttlMs` (2 s), on `CLEAR`, and gives way to any QR or status |
 | Status | 16 bytes, preloaded for the next master read: `0xEA`, version, `fwVer` 1, `bootId` (random per boot), `seq` of the last frame handled, `state`, `err`, CRC |
 | States | `IDLE` home screen; `DRAWING` while a screen is drawn; `SHOWN` once it is fully on the panel; `FAILED` with `DRAW_FAILED` when it could not be drawn (home screen shown) |
 | Errors | A bad frame sets `err` (`BAD_CRC`, `BAD_LEN`, `BAD_VERSION`, `UNKNOWN_CMD`, `URI_TOO_LONG`), reports the frame's own `seq` when it has one, and keeps the state and the screen. A valid frame resets `err` to `NONE` |
