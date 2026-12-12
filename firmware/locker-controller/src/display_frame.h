@@ -10,6 +10,8 @@
 //   SHOW_CHALLENGE 0x01: ttlMs u16 LE | action u8 | codeLen u8 + code | uriLen u8 + uri
 //   SHOW_STATUS    0x02: ttlMs u16 LE | action u8 | codeLen u8 + code | statusLen u8 + status
 //   CLEAR 0x03, PING 0x04: empty payload
+//   SHOW_BOOT      0x05: ttlMs u16 LE | secsLeft u8 | count u8 | item u8 x count (BootItem), the hub's boot
+//                  check screen; items in BootRow order. Not awaited by the hub: it sends one every 500 ms.
 // Status (CYD -> hub, master read, 16 bytes):
 //   magic 0xEA | ver | fwVer | bootId u32 LE | seq u32 LE | state | err | rsv | CRC-16 BE of 14 bytes
 
@@ -30,8 +32,11 @@ constexpr size_t MAX_CODE = 8;
 constexpr size_t MAX_URI = 230;
 constexpr size_t MAX_STATUS = 24;
 constexpr uint16_t MAX_TTL_MS = 60000;
+constexpr size_t MAX_BOOT_ITEMS = 8;
 
-enum Cmd : uint8_t { SHOW_CHALLENGE = 0x01, SHOW_STATUS = 0x02, CLEAR = 0x03, PING = 0x04 };
+enum Cmd : uint8_t { SHOW_CHALLENGE = 0x01, SHOW_STATUS = 0x02, CLEAR = 0x03, PING = 0x04, SHOW_BOOT = 0x05 };
+enum BootItem : uint8_t { BOOT_PENDING = 0, BOOT_OK = 1, BOOT_FAULT = 2 };
+enum BootRow : uint8_t { ROW_WIFI = 0, ROW_CLOCK = 1, ROW_SERVER = 2, ROW_READER = 3, ROW_LOCK = 4, BOOT_ROWS = 5 };
 enum Action : uint8_t { CHECKOUT = 0, RETURN = 1 };
 enum State : uint8_t { IDLE = 0, DRAWING = 1, SHOWN = 2, FAILED = 3 };
 enum Err : uint8_t { NONE = 0, BAD_CRC = 1, BAD_LEN = 2, BAD_VERSION = 3, UNKNOWN_CMD = 4, URI_TOO_LONG = 5,
@@ -44,6 +49,9 @@ struct Command {
   uint8_t action;               // show only
   char code[MAX_CODE + 1];      // show only
   char text[MAX_URI + 1];       // the URI of a challenge, or the status of a status
+  uint8_t secsLeft;             // boot only
+  uint8_t count;                // boot only
+  uint8_t items[MAX_BOOT_ITEMS];  // boot only
 };
 
 struct Status {
@@ -106,6 +114,16 @@ inline size_t encodeCommand(const Command& c, uint8_t* out, size_t cap) {
     out[n++] = static_cast<uint8_t>(textLen);
     memcpy(out + n, c.text, textLen);
     n += textLen;
+  } else if (c.cmd == SHOW_BOOT) {
+    if (c.ttlMs == 0 || c.ttlMs > MAX_TTL_MS || c.count == 0 || c.count > MAX_BOOT_ITEMS) return 0;
+    out[n++] = static_cast<uint8_t>(c.ttlMs);
+    out[n++] = static_cast<uint8_t>(c.ttlMs >> 8);
+    out[n++] = c.secsLeft;
+    out[n++] = c.count;
+    for (size_t i = 0; i < c.count; i++) {
+      if (c.items[i] > BOOT_FAULT) return 0;
+      out[n++] = c.items[i];
+    }
   } else if (c.cmd != CLEAR && c.cmd != PING) {
     return 0;
   }
@@ -131,6 +149,18 @@ inline Err decodeCommand(const uint8_t* in, size_t n, Command* out) {
   out->cmd = in[2];
   out->seq = getU32(in + 3);
   if (out->cmd == CLEAR || out->cmd == PING) return len == 0 ? NONE : BAD_LEN;
+  if (out->cmd == SHOW_BOOT) {
+    const uint8_t* b = in + HEADER;
+    if (len < 4 || b[3] == 0 || b[3] > MAX_BOOT_ITEMS || len != 4u + b[3]) return BAD_LEN;
+    out->ttlMs = static_cast<uint16_t>(b[0] | b[1] << 8);
+    out->secsLeft = b[2];
+    out->count = b[3];
+    for (size_t i = 0; i < out->count; i++) {
+      if (b[4 + i] > BOOT_FAULT) return BAD_LEN;
+      out->items[i] = b[4 + i];
+    }
+    return out->ttlMs == 0 || out->ttlMs > MAX_TTL_MS ? BAD_LEN : NONE;
+  }
   if (!isShow(out->cmd)) return UNKNOWN_CMD;
   const uint8_t* p = in + HEADER;
   const uint8_t* end = p + len;

@@ -172,6 +172,7 @@ Binary, Aegis's own format, defined in `src/display_frame.h`.
 | `SHOW_CHALLENGE` `0x01` | `ttlMs` u16 LE, `action` (0 CHECKOUT, 1 RETURN), `codeLen` + code (≤ 8 printable ASCII), `uriLen` + URI (≤ 230) |
 | `SHOW_STATUS` `0x02` | `ttlMs`, `action`, `codeLen` + code, `statusLen` + status (≤ 24 printable ASCII; the CYD shows a generic screen for a status it does not know) |
 | `CLEAR` `0x03`, `PING` `0x04` | Empty payload |
+| `SHOW_BOOT` `0x05` | `ttlMs` u16 LE, `secsLeft`, `count` (≤ 8), one state per row (0 PENDING, 1 OK, 2 FAULT) in the order Wi-Fi, clock, server, reader, lock. The hub's boot check: sent every 500 ms with a 2 s `ttlMs`, never awaited, never over a QR or status; it ends with `CLEAR` 1.5 s after every row is OK, or 15 s after boot, and logs `boot check passed/timed out` with each row |
 | Status (master read, 16 bytes) | `0xEA`, version, `fwVer`, `bootId` u32 LE, `seq` u32 LE of the last frame handled, `state` (0 IDLE, 1 DRAWING, 2 SHOWN, 3 FAILED), `err` (0 NONE, 1 BAD_CRC, 2 BAD_LEN, 3 BAD_VERSION, 4 UNKNOWN_CMD, 5 URI_TOO_LONG, 6 DRAW_FAILED), reserved, CRC-16 BE of the first 14 bytes |
 | `ttlMs` | Time left to the hub's local deadline, rounded down, at most 60000. The hub also sends `CLEAR` at that deadline and, for a QR, when the MQTT connection is lost |
 | Proof of draw | A valid status with `state` SHOWN and the `seq` we sent; any other `seq` is stale and ignored. `seq` starts at a random value at boot and grows by one per frame |

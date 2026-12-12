@@ -1820,6 +1820,32 @@ void challengeUriFitsTheFrame() {
   assert(!screen.showChallenge(uri, "CHECKOUT", "A1", 60001));  // ttl over 60 s
 }
 
+// The boot check screen: written without moving drawState(), never over a challenge, and the
+// idle PING keeps the screen available while boot frames go out every 500 ms.
+void bootScreenNeverTakesTheChallengeSlot() {
+  I2cRig r;
+  const uint8_t items[] = {df::BOOT_OK, df::BOOT_PENDING, df::BOOT_FAULT, df::BOOT_OK, df::BOOT_OK};
+  for (int i = 0; i < 10; i++) {
+    r.screen.showBoot(items, 5, 15, 2000);
+    r.run(500);
+  }
+  assert(r.cyd.count(df::SHOW_BOOT) >= 8 && r.screen.available());
+  assert(r.screen.drawState() == Display::DrawState::Idle);
+  const df::Command boot = r.cyd.last(df::SHOW_BOOT);
+  assert(boot.count == 5 && boot.items[2] == df::BOOT_FAULT && boot.secsLeft == 15 && boot.ttlMs == 2000);
+
+  assert(r.screen.showChallenge("aegis://c?t=1", "CHECKOUT", "A1", 60000));
+  const int boots = r.cyd.count(df::SHOW_BOOT);
+  assert(!r.screen.showBoot(items, 5, 14, 2000));  // the challenge is in flight
+  r.run(200);
+  assert(r.screen.drawState() == Display::DrawState::Drawn && r.cyd.count(df::SHOW_BOOT) == boots);
+  assert(!r.screen.showBoot(items, 5, 14, 2000));  // the QR is on screen
+  r.screen.clear();
+  r.run(50);
+  assert(!r.screen.showBoot(items, 0, 14, 2000));  // no row
+  assert(r.screen.showBoot(items, 5, 14, 2000));
+}
+
 void displayAvailabilityFollowsTheStatus() {
   FakePlatform p;
   FakeCyd cyd(&p.now);
@@ -2203,6 +2229,7 @@ int main(int argc, char** argv) {
   lostConnectionAndRebootClearTheQr();
   unreadableDisplayMessagesAreReportedInvalid();
   displayFrameFormat();
+  bootScreenNeverTakesTheChallengeSlot();
   challengeUriFitsTheFrame();
   displayAvailabilityFollowsTheStatus();
   challengeIsDisplayedOnlyOnceTheNodeShowsOurSeq();

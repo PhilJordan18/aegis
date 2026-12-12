@@ -28,6 +28,9 @@ class I2cDisplay : public Display {
   bool showChallenge(const char* uri, const char* action, const char* compartmentCode, uint16_t ttlMs) override;
   bool showStatus(const char* action, const char* compartmentCode, const char* status, uint16_t ttlMs) override;
   void clear() override;
+  // The boot check screen (SHOW_BOOT), fire and forget: drawState() does not move. False, and nothing
+  // queued, while a challenge or status is in flight or on screen or a PING's status read is due.
+  bool showBoot(const uint8_t* items, uint8_t count, uint8_t secsLeft, uint16_t ttlMs);
   DrawState drawState() override { return state_; }
   // Call often from the main loop.
   void loop();

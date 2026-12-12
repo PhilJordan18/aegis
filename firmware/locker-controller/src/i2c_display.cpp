@@ -84,6 +84,18 @@ bool I2cDisplay::showStatus(const char* action, const char* compartmentCode, con
   return show(SHOW_STATUS, status, action, compartmentCode, ttlMs);
 }
 
+bool I2cDisplay::showBoot(const uint8_t* items, uint8_t count, uint8_t secsLeft, uint16_t ttlMs) {
+  if (state_ == DrawState::Drawing || state_ == DrawState::Drawn || awaiting_ || readNext_ || (toWrite_ && cmd_ != PING)) return false;
+  if (count == 0 || count > MAX_BOOT_ITEMS) return false;
+  Command c = {};
+  c.cmd = SHOW_BOOT;
+  c.ttlMs = ttlMs;
+  c.secsLeft = secsLeft;
+  c.count = count;
+  memcpy(c.items, items, count);
+  return queue(c);
+}
+
 void I2cDisplay::clear() {
   state_ = state_ == DrawState::Drawing ? DrawState::Failed : DrawState::Idle;
   if (toWrite_ && cmd_ == CLEAR) return;  // already waiting to go out

@@ -184,6 +184,58 @@ void setup() {
   hub.begin();
 }
 
+// Boot check on the CYD: one row per component until all are OK (shown BOOT_HOLD_MS more) or
+// BOOT_CHECK_MS has passed, then the home screen. A challenge or status from the backend ends it at once.
+constexpr uint32_t BOOT_CHECK_MS = 15000;
+constexpr uint32_t BOOT_HOLD_MS = 1500;
+constexpr uint32_t BOOT_REFRESH_MS = 500;
+
+static uint8_t bootItem(const char* value, const char* ok, const char* fault) {
+  if (strcmp(value, ok) == 0) return aegis::displayframe::BOOT_OK;
+  return strcmp(value, fault) == 0 ? aegis::displayframe::BOOT_FAULT : aegis::displayframe::BOOT_PENDING;
+}
+
+static void bootCheck() {
+  namespace df = aegis::displayframe;
+  static bool done = false;
+  static uint32_t allOkMs = 0, nextMs = 0;
+  if (done) return;
+  if (screen.drawState() != aegis::Display::DrawState::Idle) {  // the display inbox owns the screen now
+    done = true;
+    return;
+  }
+  const uint32_t now = millis();
+  const wl_status_t wifi = WiFi.status();
+  const aegis::HubLink::State link = hub.state();
+  uint8_t items[df::BOOT_ROWS];
+  items[df::ROW_WIFI] = wifi == WL_CONNECTED ? df::BOOT_OK
+                        : (wifi == WL_NO_SSID_AVAIL || wifi == WL_CONNECT_FAILED) ? df::BOOT_FAULT
+                                                                                  : df::BOOT_PENDING;
+  items[df::ROW_CLOCK] = time(nullptr) > 1700000000 ? df::BOOT_OK : df::BOOT_PENDING;  // NTP synchronized
+  items[df::ROW_SERVER] = link == aegis::HubLink::State::Online   ? df::BOOT_OK
+                          : link == aegis::HubLink::State::Halted ? df::BOOT_FAULT
+                                                                  : df::BOOT_PENDING;
+  items[df::ROW_READER] = bootItem(cellA1.readerStatus(), "HEALTHY", "FAULTED");
+  items[df::ROW_LOCK] = bootItem(cellA1.lockState(), "LOCKED", "UNLOCKED");  // unlocked at boot: latch or switch to check
+  bool allOk = true;
+  for (uint8_t item : items) allOk = allOk && item == df::BOOT_OK;
+  if (allOk && allOkMs == 0) allOkMs = now ? now : 1;
+  if (!allOk) allOkMs = 0;
+  if (now >= BOOT_CHECK_MS || (allOkMs != 0 && now - allOkMs >= BOOT_HOLD_MS)) {
+    done = true;
+    static const char* const names[] = {"wifi", "clock", "server", "reader", "lock"};
+    static const char* const words[] = {"PENDING", "OK", "FAULT"};
+    Serial.printf("boot check %s after %lu ms:", allOk ? "passed" : "timed out", static_cast<unsigned long>(now));
+    for (int i = 0; i < df::BOOT_ROWS; i++) Serial.printf(" %s %s", names[i], words[items[i]]);
+    Serial.println();
+    screen.clear();
+    return;
+  }
+  if (static_cast<int32_t>(now - nextMs) < 0) return;
+  const uint8_t secsLeft = static_cast<uint8_t>((BOOT_CHECK_MS - now + 999) / 1000);
+  if (screen.showBoot(items, df::BOOT_ROWS, secsLeft, 2000)) nextMs = now + BOOT_REFRESH_MS;
+}
+
 static void publishScans(aegis::CellLink& cell) {
   static aegis::ScanResult scan;  // static: about 300 bytes, kept off the loop task stack
   if (!cell.takeScan(&scan)) return;
@@ -206,6 +258,7 @@ void loop() {
 #endif
   cellA1.loop();
   cellA2.loop();
+  bootCheck();
   screen.loop();
   hub.loop();
   publishDoor(cellA1);
