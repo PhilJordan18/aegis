@@ -325,7 +325,9 @@ export function OperationsBlock({ read, labels, retrying, onRetry, order }: Bloc
 function OperationRow({ operation, labels, expiresAt }: { readonly operation: LockerOperationView; readonly labels: LabelIndex; readonly expiresAt: string | null }) {
   const i18n = useI18n()
   const chip = operationChip(operation.status, i18n)
-  const asset = <AssetName assetId={operation.assetId} label={assetLabelOf(labels, operation.assetId, operation.asset)} withModel={false} />
+  // ADR-021: a remote opening of an empty compartment names no equipment.
+  const asset =
+    operation.assetId === null ? i18n.m.reservations.noAssetEmptyCell : <AssetName assetId={operation.assetId} label={assetLabelOf(labels, operation.assetId, operation.asset)} withModel={false} />
   const cell = cellPart(operation.compartmentId, labels, i18n)
   return (
     <Row

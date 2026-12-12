@@ -219,12 +219,12 @@ function Cards({ records, selectedId, page, filters, times, i18n, onSelect }: Om
           record.kind === 'operations' ? (
             <span className="ag-item__name">
               <span>{operationTypeLabel(record.item.type, i18n)}</span>
-              <span className="ag-item__code">{asset.assetCode}</span>
+              <span className="ag-item__code">{asset?.assetCode ?? i18n.m.reservations.noAssetEmptyCell}</span>
             </span>
           ) : (
             <span className="ag-item__name">
-              <span>{asset.model.name}</span>
-              <span className="ag-item__code">{asset.assetCode}</span>
+              <span>{record.item.asset.model.name}</span>
+              <span className="ag-item__code">{record.item.asset.assetCode}</span>
             </span>
           )
         return (
@@ -298,7 +298,9 @@ function factsOf(record: TransactionRecord, times: TransactionTimes, i18n: I18n)
 function cellsOf(record: TransactionRecord, { layout, href, selected, times, i18n, onSelect, cell }: CellContext): Partial<Record<ColumnKey, ReactNode>> {
   const t = i18n.m.reservations
   const asset = record.item.asset
-  const subject = record.kind === 'operations' ? `${operationTypeLabel(record.item.type, i18n)} · ${asset.assetCode}` : `${asset.model.name} · ${asset.assetCode}`
+  // ADR-021: only a remote opening of an empty compartment has no equipment.
+  const subject =
+    record.kind === 'operations' ? `${operationTypeLabel(record.item.type, i18n)} · ${asset?.assetCode ?? t.noAssetEmptyCell}` : `${record.item.asset.model.name} · ${record.item.asset.assetCode}`
   // The row's one link: « Ouvrir » on screen, completed by what it opens for assistive technologies (WCAG 2.4.4).
   const open = (
     <Link className="ag-tbl__link ag-act-open" to={href} aria-current={selected ? 'true' : undefined} onClick={(event) => onSelect(record, event)}>
@@ -306,12 +308,17 @@ function cellsOf(record: TransactionRecord, { layout, href, selected, times, i18
       <span className="ag-sr-only"> {subject}</span>
     </Link>
   )
-  const assetCell = (
-    <span className="ag-act-asset">
-      <span className="ag-act-asset__name">{asset.model.name}</span>
-      <span className="ag-act-asset__code">{asset.assetCode}</span>
-    </span>
-  )
+  const assetCell =
+    asset === null ? (
+      <span className="ag-act-asset">
+        <span className="ag-act-asset__name">{t.noAssetEmptyCell}</span>
+      </span>
+    ) : (
+      <span className="ag-act-asset">
+        <span className="ag-act-asset__name">{asset.model.name}</span>
+        <span className="ag-act-asset__code">{asset.assetCode}</span>
+      </span>
+    )
   const person = record.kind === 'loans' ? record.item.holder : record.item.user
   const personText = person === null ? t.holderUnnamed : person.displayName
   const status = <span className="ag-tbl__status">{chipList(statusChips(record, i18n))}</span>

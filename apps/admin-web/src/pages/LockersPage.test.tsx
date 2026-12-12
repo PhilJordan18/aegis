@@ -1,6 +1,6 @@
 import { act, cleanup, configure, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { queryKeys } from '../api/queryKeys'
 import { createQueryClient } from '../api/serverState'
 import { App } from '../app/App'
@@ -16,6 +16,7 @@ import type { LockerGateway } from '../features/lockers/lockerGateway'
 import { A1, A2, compartment, DEMO_LOCKER_ID, fakeLockerGateway, lockerStatus, NEVER_SEEN, OFFLINE, ok } from '../features/lockers/testFixtures'
 import { LOCKER_STATUS_REFRESH_MS } from '../features/lockers/useLockerStatus'
 import type { Locale } from '../i18n/locale'
+import { installDialogPolyfill } from '../test/dialog'
 import { installMatchMedia } from '../test/matchMedia'
 import { renderWithProviders } from '../test/renderApp'
 
@@ -57,6 +58,8 @@ const signal = () => plain(panel().querySelector('.ag-lk-card__signal')?.textCon
 const SECTION = /Casier de démonstration du laboratoire · AEGIS-DEMO-01/
 
 configure({ asyncUtilTimeout: 4000 })
+
+beforeAll(installDialogPolyfill)
 
 beforeEach(() => {
   installMatchMedia(window, false)
@@ -135,12 +138,16 @@ describe('Casiers — nominal', () => {
     expect(within(panel()).queryByRole('list', { name: /Cellules du casier/ })).toBeNull()
   })
 
-  it('sends no command: its only action opens the schedule editor, and the gateway is only asked to read', async () => {
+  it('sends no command by itself: its actions are a remote opening per compartment, behind a confirmation, and the schedule editor', async () => {
     const gateway = fakeLockerGateway({ [DEMO_LOCKER_ID]: [ok(lockerStatus())] })
     renderLockers(gateway)
     await screen.findByRole('heading', { level: 2, name: SECTION })
     const main = screen.getByRole('main')
-    expect(within(main).getAllByRole('button').map((button) => button.textContent)).toEqual(['Actualiser', 'Modifier l’horaire'])
+    expect(within(main).getAllByRole('button')).toHaveLength(4)
+    expect(within(main).getByRole('button', { name: 'Actualiser' })).toBeDefined()
+    expect(within(main).getByRole('button', { name: 'Modifier l’horaire' })).toBeDefined()
+    expect(within(main).getByRole('button', { name: 'Ouvrir à distance la cellule A1' })).toBeDefined()
+    expect(within(main).getByRole('button', { name: 'Ouvrir à distance la cellule A2' })).toBeDefined()
     // The page help moved to the bar; it still opens the page's help panel.
     const help = screen.getByRole('button', { name: 'Aide' })
     expect(help.getAttribute('aria-expanded')).toBe('false')
@@ -148,9 +155,26 @@ describe('Casiers — nominal', () => {
     expect(help.getAttribute('aria-expanded')).toBe('true')
     expect(document.getElementById(help.getAttribute('aria-controls') ?? '')).not.toBeNull()
     expect(main.querySelectorAll('input, select, textarea, form, [contenteditable], [role="switch"], [role="checkbox"]')).toHaveLength(0)
-    expect(within(main).queryByText(/ouvrir|forcer|déverrouiller|débloquer|enregistrer/i)).toBeNull()
-    expect(Object.keys(gateway)).toEqual(['getStatus'])
-    expect(plain(main.textContent)).toContain("Aucune commande n'est envoyée au casier depuis cet écran.")
+    expect(within(main).queryByText(/forcer|déverrouiller|débloquer|enregistrer/i)).toBeNull()
+    expect(gateway.openCompartment).not.toHaveBeenCalled()
+    expect(plain(main.textContent)).toContain("Seule l'ouverture à distance d'une cellule, avec motif et mot de passe, envoie une commande au casier.")
+  })
+
+  it('opens a compartment remotely only after its confirmation (ADR-021)', async () => {
+    const gateway = fakeLockerGateway({ [DEMO_LOCKER_ID]: [ok(lockerStatus())] })
+    renderLockers(gateway)
+    await screen.findByRole('heading', { level: 2, name: SECTION })
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Ouvrir à distance la cellule A1' }))
+    const dialog = screen.getByRole('alertdialog', { name: 'Ouvrir la cellule A1 à distance' })
+    expect(plain(dialog.textContent)).toContain('Casier AEGIS-DEMO-01 · cellule A1')
+    await user.type(within(dialog).getByLabelText("Motif de l'ouverture"), 'Contrôle visuel de la cellule A1')
+    await user.type(within(dialog).getByLabelText('Votre mot de passe actuel'), 'mot-de-passe')
+    await user.click(within(dialog).getByRole('button', { name: 'Ouvrir la cellule' }))
+    await waitFor(() => expect(gateway.openCompartment).toHaveBeenCalledTimes(1))
+    expect(gateway.openCompartment.mock.calls[0]?.slice(0, 4)).toEqual(['token-value', DEMO_LOCKER_ID, A1.id, { reason: 'Contrôle visuel de la cellule A1', currentPassword: 'mot-de-passe' }])
+    // The fake answers offline: nothing is assumed opened, the dialog says so and keeps the form.
+    expect(plain((await within(dialog).findByRole('alert')).textContent)).toContain('Le serveur est injoignable.')
   })
 
   it('shows the same screen in English', async () => {

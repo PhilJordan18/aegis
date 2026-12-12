@@ -45,6 +45,8 @@
 .ag-lk-cell__state { font-weight: 500; }
 .ag-lk-cell__meta { color: var(--ag-text-2); overflow-wrap: anywhere; }
 .ag-lk-cell--off .ag-lk-cell__code { color: var(--ag-text-2); }
+/* The remote opening sits under the cell's facts, apart from them: a command, not a state. */
+.ag-lk-cell__act { padding: 0 16px 14px; }
 
 .ag-lk-card__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .ag-lk-card__window { font-size: 0.8125rem; color: var(--ag-text-2); }

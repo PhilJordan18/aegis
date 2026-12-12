@@ -108,7 +108,7 @@ export function parseLoanView(body: unknown): LoanView | null {
 export function parseLockerOperationView(body: unknown): LockerOperationView | null {
   if (!isRecord(body)) return null
   const { id, userId, assetId, lockerId, compartmentId, reservationId, loanId, createdAt, localAccessChallengeId, failureReason, anomalyId } = body
-  if (!isUuid(id) || !isUuid(userId) || !isUuid(assetId) || !isUuid(lockerId) || !isUuid(compartmentId) || !isInstant(createdAt)) return null
+  if (!isUuid(id) || !isUuid(userId) || !isUuidOrNull(assetId) || !isUuid(lockerId) || !isUuid(compartmentId) || !isInstant(createdAt)) return null
   if (!isUuidOrNull(reservationId) || !isUuidOrNull(loanId) || !isUuidOrNull(localAccessChallengeId) || !isUuidOrNull(anomalyId) || !isTextOrNull(failureReason)) return null
   const instants = [
     body.authorizedAt,
@@ -125,8 +125,13 @@ export function parseLockerOperationView(body: unknown): LockerOperationView | n
   ]
   if (!instants.every(isInstantOrNull)) return null
   const user = parseRequiredUserSummary(body.user, userId)
-  const asset = parseAssetSummary(body.asset)
-  if (user === null || asset === null || asset.id !== assetId) return null
+  if (user === null) return null
+  // ADR-021: only a MANAGER_OPEN on an empty compartment has no asset, and then both fields are null.
+  const asset = assetId === null ? null : parseAssetSummary(body.asset)
+  if (assetId === null ? body.asset !== null || body.type !== 'MANAGER_OPEN' : asset === null || asset.id !== assetId) return null
+  // A server before ADR-021 omits `reason`; when sent it is text or null.
+  const reason = body.reason === undefined ? null : body.reason
+  if (!isTextOrNull(reason)) return null
   const type = lenientEnum(body.type, LOCKER_OPERATION_TYPES, 'lockerOperation.type')
   const status = lenientEnum(body.status, LOCKER_OPERATION_STATUSES, 'lockerOperation.status')
   const requiredAction = lenientEnum(body.requiredAction, REQUIRED_ACTIONS, 'lockerOperation.requiredAction')
@@ -134,6 +139,7 @@ export function parseLockerOperationView(body: unknown): LockerOperationView | n
   return {
     id,
     type,
+    reason,
     status,
     userId,
     user,

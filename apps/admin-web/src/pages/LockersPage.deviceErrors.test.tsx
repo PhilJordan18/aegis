@@ -97,8 +97,10 @@ describe('Casiers — reported device errors (#29, 09 §8.6)', () => {
     expect([lines[0], lines[1], lines[2], lines[4]]).toEqual(['A1Liaison Connectée', 'Porte fermée', 'Verrouillée', 'cellule activée'])
     expect(lines[3]).toMatch(/lecteur RFID en service$/)
     expect(items[0]?.querySelectorAll('.ag-chip')).toHaveLength(0)
-    expect(within(screen.getByRole('main')).getAllByRole('button').map((button) => button.textContent)).toEqual(['Actualiser', 'Modifier l’horaire'])
-    expect(Object.keys(gateway)).toEqual(['getStatus'])
+    // The remote opening stays offered on the cell: an error report is no reason to hide or force it.
+    expect(within(screen.getByRole('main')).getAllByRole('button', { name: /^Ouvrir à distance la cellule/ })).toHaveLength(2)
+    expect(within(screen.getByRole('main')).getByRole('button', { name: 'Modifier l’horaire' })).toBeDefined()
+    expect(gateway.openCompartment).not.toHaveBeenCalled()
   })
 
   it('OFFLINE: the connection stays « Hors ligne » beside the errors, which are said to be possibly out of date', async () => {

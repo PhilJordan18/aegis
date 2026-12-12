@@ -89,7 +89,7 @@ function gateways(script: Script = {}) {
   }
   const anomalyGateway = fakeAnomalyGateway({ listAnomalies: async () => resolve(s.anomalies) })
   const custodyGateway = fakeCustodyGateway({ listLockers: async () => resolve(s.lockers) })
-  const lockerGateway = { getStatus: vi.fn(async () => resolve(s.status)) }
+  const lockerGateway = { getStatus: vi.fn(async () => resolve(s.status)), openCompartment: vi.fn() }
   return { transactionGateway: transactionGateway as unknown as TransactionGateway & typeof transactionGateway, anomalyGateway, custodyGateway, lockerGateway }
 }
 
