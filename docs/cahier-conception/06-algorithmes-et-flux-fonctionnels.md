@@ -6,6 +6,7 @@
 **Date de révision :** 16 septembre 2026
 **Mise à jour ciblée :** 23 septembre 2026 — outbox et protections QR approuvées.
 **Mise à jour ciblée :** 28 octobre 2026 — création d’une réservation (RES-01, #37) : horaire du placement courant, locker sans horaire et ordre des contrôles implémenté (§5.1, §5.2), décisions de Philippe du 28 octobre 2026.
+**Mise à jour ciblée :** 12 décembre 2026 — ouverture à distance par un Manager (§6.7, §10.3.3, §14.2, §16.1), [ADR-021](../adr/ADR-021-ouverture-a-distance-manager.md) accepté par Jimmy et Philippe (#277).
 **Version :** 1.2 — contrôle local QR et étoile
 
 ---
@@ -471,6 +472,61 @@ Le QR prouve l’accès au code frais de l’écran. Il peut être relayé par p
 
 Après autorisation, le hub masque le QR lorsqu’il reçoit la commande correspondante. Après une transition terminale validée en base, le backend crée une instruction `DISPLAY_OPERATION_STATUS`. Le téléphone observe la même vérité par le polling REST existant. Aucune notification push supplémentaire n’est nécessaire au P0.
 
+Une opération `MANAGER_OPEN` (§6.7) ne crée aucune instruction d’écran, ni à sa création ni à sa fin : le firmware n’accepte `DISPLAY_OPERATION_STATUS` que pour `CHECKOUT` et `RETURN` (`10`).
+
+### 6.7 Ouverture à distance par un Manager
+
+Décision du 12 décembre 2026, [ADR-021](../adr/ADR-021-ouverture-a-distance-manager.md), acceptée par Jimmy et Philippe (#277). Unique exception à la preuve locale : la demande crée une opération `MANAGER_OPEN` déjà `AUTHORIZED` et sa commande, sans défi, réservation ni prêt. Route et erreurs : `09` §16.3.
+
+```text
+function openAsManager(lockerId, compartmentId, reason, currentPassword, caller, requestKey):
+    require caller role ADMIN                          // otherwise 403 by the security filter, not audited
+    require reason.trim() length 10..500 and currentPassword non-empty
+                                                       // otherwise 400 VALIDATION_ERROR before the service, not audited
+    begin transaction
+        acquire REST idempotency row bound to caller, method, URI and request hash
+        if completed identical request: return stored response
+        consume one attempt of the personal password-change budget (09 §10.7)
+            if exhausted: return refused RATE_LIMITED with Retry-After
+        lock caller account, require it can still authenticate
+        if currentPassword does not match: return refused PASSWORD_CURRENT_INVALID
+        require locker and compartment exist, compartment belongs to locker
+                                                       // otherwise 404 RESOURCE_NOT_FOUND, not audited
+        lock locker, then compartment, in canonical order
+        now = trustedBackendClock.now() after all lock waits
+        if a MANAGER_OPEN on this compartment was created in the last 30 s
+           or caller created 10 MANAGER_OPEN in the last hour:
+            return refused RATE_LIMITED with Retry-After
+        if hub is not ONLINE: return refused LOCKER_OFFLINE
+        if any non-terminal operation exists on the locker: return refused LOCKER_OPERATION_IN_PROGRESS
+        snapshot active placement of compartment: assetId and its active RFID_UHF identifier, or nulls
+        create operation MANAGER_OPEN, status AUTHORIZED, reason = reason.trim(),
+            authorizedAt = now, expiresAt = now + 120 seconds, localProofValidatedAt null
+        create exactly one durable UNLOCK_COMPARTMENT in command_outbox
+        create no display instruction
+        append audit OPERATION_REQUESTED, result ACCEPTED, without password
+        store idempotent 202 result
+    commit
+    return 202 operation view
+
+on refused(code):
+    append audit OPERATION_REQUESTED on the COMPARTMENT, result REJECTED, reason = code,
+        details type, lockerId, compartmentId and reason text, without password
+    commit, then translate code to its HTTP error; the refusal is not stored with the key
+```
+
+Règles :
+
+- **Ordre des gardes.** Le mot de passe est vérifié avant toute lecture du casier : une session volée sans mot de passe n’apprend rien. Les gardes suivent ensuite l’ordre ci-dessus. Les plages d’exploitation, l’absence d’anomalie ouverte, la readiness, le placement et l’identifiant ne sont volontairement pas vérifiés; l’état de la cellule (connexion, porte, serrure, lecteur) est contrôlé par le hub (§8.1), dont le rejet sûr termine aussitôt l’opération en `FAILED`, comme un retrait.
+- **Mot de passe.** Chaque vérification consomme le budget du changement personnel de mot de passe (cinq tentatives par 60 secondes et par compte, `09` §10.7), partagé avec cette route. Le mot de passe n’est jamais persisté, journalisé ni copié dans la table d’idempotence, qui ne garde que le hash SHA-256 de la requête canonique.
+- **Limites.** Elles sont dérivées des lignes `MANAGER_OPEN` déjà créées, quelle que soit leur issue, comme la limite des préparations (§6.5) : une par cellule toutes les 30 secondes, dix par Manager par heure glissante. `Retry-After` vaut, en secondes arrondies vers le haut, le délai jusqu’à la sortie de la plus ancienne ligne comptée. Un rejeu idempotent ne crée aucune ligne et ne compte pas.
+- **Opération active.** La garde est celle du locker (§6.1), `AWAITING_LOCAL_PROOF` compris. L’index `ux_locker_operations_one_open_per_locker` (`08` §5.1) reste la garde finale; sa violation est traduite en `409 LOCKER_OPERATION_IN_PROGRESS`.
+- **Instantané.** `assetId` et `expectedAssetIdentifierId` désignent l’actif placé à la création et son identifiant `RFID_UHF` actif. Ils sont nuls seulement si la cellule n’a aucun placement actif; l’identifiant seul est nul si l’actif placé n’en a pas. L’instantané maintient le refus de déplacer cet actif pendant l’opération (`09` §12.4).
+- **Audit des refus.** Un refus qui atteint le service est retourné, non levé, afin que son audit soit validé; la même clé rejoue la requête contre l’état courant et produit un nouvel audit. Le motif d’un refus est conservé dans `details` mais, texte libre, jamais exposé par la chronologie (`09` §19.1).
+- **Commande.** La commande est un `UNLOCK_COMPARTMENT` ordinaire portant l’`operationId` (`10` §9); le dispatcher et le hub la traitent sans connaître le type. Aucun défi n’est consommé.
+
+Après l’ouverture, la preuve suit §10.3.3. Une ouverture Manager ne crée, ne clôt et ne modifie jamais une réservation ni un prêt.
+
 ---
 
 ## 7. Émission fiable de la commande MQTT
@@ -823,6 +879,26 @@ Une autre cellule qui détecte le tag attendu depuis `authorizedAt` rend la preu
 
 La présence du tag n’est lue que dans la chaîne d’une opération `RETURN` autorisée : un scan d’inventaire, un scan antérieur à la fermeture ou un scan reçu à `expiresAt` ou après ne termine jamais le prêt (§12.4).
 
+#### 10.3.3 Ouverture Manager : conditions exactes (ADR-021)
+
+Décision du 12 décembre 2026 (#277). L’évaluation, ses déclencheurs, la règle de l’instant de réception et les étapes Accusé, Chaîne, Ouverture, Fermeture, Scan, Lecteur (règle 2) et Stabilité sont ceux du retrait (§10.3.1). L’« actif placé » est l’instantané de l’opération (§6.7); il est « prêté » s’il a un prêt `ACTIVE` ou `RETURN_PENDING`, ce qui ne peut changer pendant l’opération puisque tout retour exige une opération sur ce casier. Un tag étranger est un identifiant autre que celui de l’actif placé, lu au moins trois fois par le scan dans une fenêtre stabilisée, sans additionner les lectures (règle de §10.3.2). Sa valeur est recherchée parmi les identifiants actifs : celle d’un actif prêté désigne cet actif, toute autre valeur est inconnue.
+
+| Étape | Condition | Résultat |
+|---|---|---|
+| Localisation | Actif placé non prêté, son tag détecté dans une autre cellule depuis `authorizedAt` | `INCONSISTENT` : `ANOMALY` avec `INCONSISTENT_PHYSICAL_STATE` |
+| Tag étranger | Au moins un tag étranger appartenant à un actif prêté | `INCONSISTENT` : `ANOMALY` avec `ASSET_PRESENT_WITH_ACTIVE_LOAN` |
+| Tag étranger | Tout autre tag étranger ou inconnu | `INCONSISTENT` : `ANOMALY` avec `UNEXPECTED_ASSET_OBSERVED` |
+| Actif placé prêté | `ASSET_PRESENT` normalisé pour son identifiant | `INCONSISTENT` : `ANOMALY` avec `ASSET_PRESENT_WITH_ACTIVE_LOAN` |
+| Actif placé prêté | `ASSET_ABSENT` normalisé pour son identifiant | `COHERENT` : `CONFIRMED` |
+| Actif placé non prêté | `ASSET_PRESENT` normalisé pour son identifiant | `COHERENT` : `CONFIRMED` |
+| Actif placé non prêté | `ASSET_ABSENT` normalisé, ou aucun identifiant `RFID_UHF` actif | `INCOMPLETE`, puis à `expiresAt` : `ANOMALY` avec `EXPECTED_ASSET_NOT_OBSERVED` |
+| Cellule sans placement | Aucun tag étranger | `COHERENT` : `CONFIRMED` |
+| Tout cas | Une ou deux lectures de l’identifiant attendu, ou aucun verdict normalisé | `INCOMPLETE`, puis à `expiresAt` : `ANOMALY` avec `DEVICE_OFFLINE_DURING_OPERATION` |
+
+Les lignes sont évaluées dans cet ordre : un tag étranger empêche la confirmation, contrairement au retrait (K14). Si plusieurs tags étrangers sont lus, `ASSET_PRESENT_WITH_ACTIVE_LOAN` l’emporte. L’anomalie porte l’actif placé, ou l’actif du tag étranger reconnu, et la cellule ciblée.
+
+`CONFIRMED` n’écrit rien d’autre que l’opération, son audit et ses faits `PROCESSED` : aucune réservation, aucun prêt, aucun actif n’est modifié. Les autres issues à l’échéance suivent la table de §10.3.1 : porte jamais refermée, `DOOR_NOT_CLOSED_BEFORE_EXPIRY`; porte refermée sans scan concluant, `DEVICE_OFFLINE_DURING_OPERATION`; commande jamais réclamée ni publiée, ou casier `ONLINE` dans le boot ciblé, cellule `CONNECTED` et porte projetée `CLOSED`, `EXPIRED` avec `OPERATION_EXPIRED`. Cette dernière certitude ne dépend d’aucun défi. Un rejet sûr du hub termine aussitôt l’opération en `FAILED` avec `COMMAND_REJECTED_<raison>`. Aucune issue n’ajoute d’instruction d’écran (§6.6).
+
 ---
 
 ## 11. Confirmation d’un retrait
@@ -1165,6 +1241,7 @@ function expireOperation(operationId, now):
         else if certainty of no physical effect: EXPIRED
         else: ANOMALY with incident
         apply existing checkout or return consequences atomically
+                                           // MANAGER_OPEN: none, no display message (§6.7, §10.3.3)
         enqueue backend-confirmed screen status and append audit
     commit
 ```
@@ -1321,6 +1398,7 @@ Les décisions suivantes produisent un `AuditEvent` :
 - calcul de readiness utilisé pour une décision;
 - réservation créée, annulée, accomplie ou expirée;
 - opération demandée, autorisée, refusée ou expirée;
+- ouverture Manager demandée, acceptée ou refusée par le service (§6.7) : `OPERATION_REQUESTED`, avec le Manager, le locker, la cellule, le motif et le code de refus éventuel, jamais le mot de passe;
 - commande publiée, reconnue ou rejetée;
 - ouverture et fermeture déterminantes;
 - retrait ou retour confirmé;

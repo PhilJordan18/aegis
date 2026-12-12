@@ -5,6 +5,7 @@
 **Équipe :** Philippe Jordan Monfouayi Mba et Yoël Jimmy Razafindretsa
 **Date de révision :** 16 septembre 2026
 **Mise à jour ciblée :** 23 septembre 2026 — statut du délai QR aligné sur l’ADR-009; transitions inchangées.
+**Mise à jour ciblée :** 12 décembre 2026 — opération `MANAGER_OPEN` née `AUTHORIZED` (§5.1 à §5.5, §9.2, §10), [ADR-021](../adr/ADR-021-ouverture-a-distance-manager.md) accepté (#277); aucun nouvel état.
 **Version :** 1.2 — contrôle local QR et étoile
 **Statut :** Proposition à valider en équipe
 
@@ -226,6 +227,7 @@ stateDiagram-v2
     [*] --> REQUESTED : action utilisateur
     REQUESTED --> AWAITING_LOCAL_PROOF : défi créé
     AWAITING_LOCAL_PROOF --> AUTHORIZED : QR consommé et règles revalidées
+    [*] --> AUTHORIZED : MANAGER_OPEN créée (ADR-021)
     AUTHORIZED --> COMMAND_SENT : commande publiée
     COMMAND_SENT --> COMMAND_ACKNOWLEDGED : hub accepte
     COMMAND_ACKNOWLEDGED --> DOOR_OPENED : porte observée ouverte
@@ -236,18 +238,20 @@ stateDiagram-v2
 
 Les sorties anormales sont volontairement décrites dans une table séparée afin de ne pas transformer le diagramme en réseau de flèches.
 
+Une opération `MANAGER_OPEN` (ADR-021) n’a ni `REQUESTED` ni `AWAITING_LOCAL_PROOF` : elle naît `AUTHORIZED`, puis suit le même parcours et les mêmes sorties anormales qu’un retrait ou un retour. Seules changent l’évaluation de la preuve (§5.4) et l’absence d’effet sur une réservation ou un prêt.
+
 ### 5.2 Définition des états
 
 | État | Preuve nécessaire pour y entrer | Signification |
 |---|---|---|
 | REQUESTED | Demande utilisateur reçue | Une intention existe, mais aucune ouverture n’est encore permise |
 | AWAITING_LOCAL_PROOF | Demande admissible et défi créé | Aucune commande de serrure; attente du scan local |
-| AUTHORIZED | Défi affiché, valide et consommé; identité, accès, horaire, réservation ou prêt, readiness et absence de conflit validés | Le backend autorise une commande limitée dans le temps |
+| AUTHORIZED | Défi affiché, valide et consommé; identité, accès, horaire, réservation ou prêt, readiness et absence de conflit validés. Pour `MANAGER_OPEN` : rôle `ADMIN`, mot de passe ressaisi, motif, limites, hub `ONLINE` et aucune autre opération non terminale sur le locker | Le backend autorise une commande limitée dans le temps |
 | COMMAND_SENT | Publication MQTT réussie | La commande a quitté le backend |
 | COMMAND_ACKNOWLEDGED | Accusé positif corrélé du hub | Le hub a accepté la commande, sans prouver l’ouverture |
 | DOOR_OPENED | Observation DOOR_OPENED dans la cellule attendue | Une interaction physique a commencé |
 | OBSERVATION_RECEIVED | Observation RFID et état de porte reçus | Le backend possède des éléments à évaluer |
-| CONFIRMED | Séquence complète et cohérente | Le retrait ou le retour est confirmé |
+| CONFIRMED | Séquence complète et cohérente | Le retrait ou le retour est confirmé; pour `MANAGER_OPEN`, le contenu de la cellule est conforme, sans effet sur une réservation ou un prêt |
 | FAILED | Échec explicite sans incertitude physique | Aucun effet métier final n’est appliqué |
 | EXPIRED | Délai écoulé avec certitude qu’aucune interaction physique ambiguë n’a eu lieu | L’opération n’est plus utilisable |
 | ANOMALY | Interaction incohérente ou réalité physique incertaine | Une intervention et une preuve de correction sont nécessaires |
@@ -258,11 +262,14 @@ Les sorties anormales sont volontairement décrites dans une table séparée afi
 |---|---|---|---|---|
 | REQUESTED | Préparation acceptée | Préconditions satisfaites | AWAITING_LOCAL_PROOF | Défi créé et instruction d’écran durable |
 | AWAITING_LOCAL_PROOF | QR soumis par l’initiateur | Défi affiché, valide, lié à cette opération; toutes les gardes revalidées | AUTHORIZED | localProofValidatedAt = authorizedAt; expiresAt = authorizedAt + 120 s |
+| [création] | Demande `MANAGER_OPEN` acceptée | Gardes de `06` §6.7 satisfaites | AUTHORIZED | authorizedAt = createdAt; expiresAt = authorizedAt + 120 s; localProofValidatedAt nul; commande créée dans la même transaction |
 | AUTHORIZED | Publication MQTT réussie | Commande unique, cible précise, non expirée | COMMAND_SENT | commandSentAt |
 | COMMAND_SENT | Accusé positif | messageId et operationId correspondent | COMMAND_ACKNOWLEDGED | acknowledgedAt |
 | COMMAND_ACKNOWLEDGED | Porte ouverte | Bonne cellule et événement valide | DOOR_OPENED | Observation et horodatage |
 | DOOR_OPENED | Observation reçue | Message valide, non dupliqué et corrélé | OBSERVATION_RECEIVED | PhysicalObservation |
 | OBSERVATION_RECEIVED | Séquence complète | Porte refermée et tag attendu dans l’état requis | CONFIRMED | confirmedAt et effets métier atomiques |
+
+Une demande `MANAGER_OPEN` refusée ne crée aucune opération : le refus est seulement audité (`06` §6.7).
 
 ### 5.4 Sorties anormales
 
@@ -293,6 +300,17 @@ Deux précisions, décidées le même jour (#67), règlent la priorité entre ce
 
 La règle 2 et la localisation ambiguë valent aussi pour un `RETURN`. Pour un `RETURN`, un tag étranger contredit le retour seulement s’il est lu au moins trois fois par lui-même dans une fenêtre stabilisée, sans additionner les lectures ni compter un message dupliqué (`06` §10.3).
 
+Pour une opération `MANAGER_OPEN` (ADR-021), la chaîne de porte, la règle 2 et la localisation ambiguë de l’actif placé non prêté s’appliquent de même. La lecture des tags suit `06` §10.3.3 :
+
+| Scan sain et stable après la fermeture | Résultat |
+|---|---|
+| Actif placé non prêté lu, aucun tag étranger, ou cellule sans placement et aucun tag étranger | CONFIRMED, sans écriture de réservation ni de prêt |
+| Actif placé non prêté absent, ou sans identifiant `RFID_UHF` actif | ANOMALY `EXPECTED_ASSET_NOT_OBSERVED` à `expiresAt` |
+| Tag d’un actif en prêt ouvert, y compris l’actif placé lui-même s’il est prêté | ANOMALY `ASSET_PRESENT_WITH_ACTIVE_LOAN` |
+| Tout autre tag étranger ou inconnu | ANOMALY `UNEXPECTED_ASSET_OBSERVED` |
+
+Un rejet sûr du hub termine aussitôt l’opération en `FAILED` (`COMMAND_REJECTED_<raison>`), comme pour un retrait.
+
 Ces règles ne s’étendent ni à un message simplement manquant ni aux états antérieurs à l’interaction. Une porte refermée dont aucun scan concluant n’arrive avant `expiresAt` reste une exécution impossible à déterminer : `ANOMALY` avec `DEVICE_OFFLINE_DURING_OPERATION`. Le détail des conditions est en `06` §10.3.
 
 ### 5.5 Expiration
@@ -311,6 +329,8 @@ Le délai ne suffit pas à choisir entre EXPIRED et ANOMALY :
 | État physique impossible à déterminer | ANOMALY |
 
 La sécurité dépend donc de la preuve disponible, pas uniquement du chronomètre.
+
+Une opération `MANAGER_OPEN` n’a jamais de défi : son `expiresAt` est fixé à la création, et la certitude d’une porte restée fermée se juge sur l’état du casier, de la cellule et de la porte dans le démarrage ciblé par la commande, sans recours à un défi (`06` §10.3.1).
 
 ### 5.6 Traitement des événements
 
@@ -467,6 +487,9 @@ Les transitions liées au temps peuvent être évaluées par une tâche planifi�
 | EXPIRED vers AUTHORIZED | Refusée; créer une nouvelle opération |
 | ANOMALY vers CONFIRMED | Refusée; résoudre puis utiliser une nouvelle opération si nécessaire |
 | RESOLVED vers OPEN | Refusée; créer une nouvelle anomalie |
+| MANAGER_OPEN vers AWAITING_LOCAL_PROOF | Refusée; une ouverture Manager n’a pas de défi |
+| MANAGER_OPEN CONFIRMED ou ANOMALY vers un changement de prêt ou de réservation | Refusée; une ouverture Manager ne change jamais la possession |
+| MANAGER_OPEN créée pendant une autre opération non terminale du locker | Refusée (`409 LOCKER_OPERATION_IN_PROGRESS`); aucune opération en cours n’est interrompue |
 
 ---
 
@@ -485,6 +508,8 @@ Chaque transition déterminante produit un AuditEvent contenant au minimum :
 - les identifiants des preuves physiques utilisées.
 
 Les payloads MQTT bruts demeurent dans InboundDeviceMessage. L’AuditEvent explique la décision métier; il ne duplique pas inutilement le message technique.
+
+Une demande `MANAGER_OPEN` qui atteint le service est auditée qu’elle soit acceptée ou refusée, avec le Manager, le locker, la cellule, le motif et le code de refus éventuel (`06` §6.7). Le mot de passe n’est jamais journalisé.
 
 ---
 
