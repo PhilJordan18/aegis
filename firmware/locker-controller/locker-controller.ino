@@ -165,6 +165,7 @@ void setup() {
   Serial2.begin(CELL_BAUD, SERIAL_8N1, PORT1_RX_PIN, PORT1_TX_PIN);
 #if LOCAL_CELL
   Serial1.begin(UHF_BAUD, SERIAL_8N1, UHF_RX_PIN, UHF_TX_PIN);
+  Serial1.write(aegis::cell::UHF_SET_REGION_US, sizeof(aegis::cell::UHF_SET_REGION_US));
   delay(5);
   localCell.latch.begin(contactClosed());
   Serial.printf("local cell 1 on the hub: reader rx=%d tx=%d, gate %d (PWM %u/1023), latch %d\n", UHF_RX_PIN,

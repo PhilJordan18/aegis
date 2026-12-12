@@ -21,6 +21,11 @@ constexpr uint8_t UHF_HEAD = 0xBB;
 constexpr uint8_t UHF_END = 0x7E;
 constexpr size_t UHF_MAX_PARAMS = 64;  // a tag notification carries 17; longer frames are dropped
 constexpr uint8_t UHF_SINGLE_POLL[] = {0xBB, 0x00, 0x22, 0x00, 0x00, 0x22, 0x7E};
+// Work area US 902-928 MHz, Canada's band; the module ships set to China 900, sent at every boot.
+// Floor bench, 2026-12-12: 31 % of polls read the tag against about 15 % on China 900, and more
+// receiver gain (F0) read less. shortcut: not resent if the reader alone is power-cycled; resend on
+// a FAULTED -> HEALTHY change if that happens in the field.
+constexpr uint8_t UHF_SET_REGION_US[] = {0xBB, 0x00, 0x07, 0x00, 0x01, 0x02, 0x0A, 0x7E};
 
 // Splits the reader's byte stream into frames. push() returns true when `buf` holds a frame whose
 // end byte and checksum are right; anything else is skipped until the next head byte.

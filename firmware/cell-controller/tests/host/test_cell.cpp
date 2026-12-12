@@ -45,6 +45,9 @@ void uhfFramesAreRecognised() {
   assert(!feed(r, badEnd));
   assert(!feed(r, {0xBB, 0x02, 0x22, 0x01, 0x00}));
   assert(feed(r, kNoTag));  // and the reader resynchronises afterwards
+  // The boot commands are well-formed frames: the reader's own checksum rule holds for them.
+  assert(feed(r, std::vector<uint8_t>(UHF_SET_REGION_US, UHF_SET_REGION_US + sizeof(UHF_SET_REGION_US))));
+  assert(feed(r, std::vector<uint8_t>(UHF_SINGLE_POLL, UHF_SINGLE_POLL + sizeof(UHF_SINGLE_POLL))));
 }
 
 void readerIsUnknownThenHealthyThenFaulted() {

@@ -160,6 +160,7 @@ void setup() {
   Serial.begin(115200);
   Serial2.begin(LINK_BAUD, SERIAL_8N1, LINK_RX_PIN, LINK_TX_PIN);
   Serial1.begin(UHF_BAUD, SERIAL_8N1, UHF_RX_PIN, UHF_TX_PIN);
+  Serial1.write(aegis::cell::UHF_SET_REGION_US, sizeof(aegis::cell::UHF_SET_REGION_US));
   bootId = esp_random();
   resetCode = static_cast<uint8_t>(esp_reset_reason());
   delay(5);
