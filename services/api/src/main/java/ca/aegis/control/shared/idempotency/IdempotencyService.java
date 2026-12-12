@@ -115,6 +115,10 @@ public class IdempotencyService {
                 request.endpoint(), acquisition.keyId());
         IdempotentResult result = mutation.get();
         JsonNode responseBody = jsonMapper.valueToTree(result.body());
+        if (!result.recorded()) {
+            keys.delete(acquisition.keyId());
+            return new Response(result.status(), responseBody, null, null, false);
+        }
         keys.complete(acquisition.keyId(), result.status().value(), jsonMapper.writeValueAsString(responseBody),
                 result.resource(), result.resourceId(), clock.instant().truncatedTo(ChronoUnit.MICROS));
         return new Response(result.status(), responseBody, result.resource(), result.resourceId(), false);

@@ -7,7 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Document 06, section 10.3, for a {@code CHECKOUT} or a {@code RETURN}: what the stored facts of one operation prove, read from scratch at
+ * Document 06, section 10.3, for a {@code CHECKOUT}, a {@code RETURN} or a {@code MANAGER_OPEN}: what the stored facts of one operation prove, read from scratch at
  * each evaluation so that network order never matters (document 10, section 17.3). Pure: no lock, clock or database.
  *
  * <p>The proof chain lives in one device session: the hub's accepted acknowledgement, then an opening of the target
@@ -118,6 +118,16 @@ final class CheckoutProof {
     }
 
     static Result evaluate(LockerOperationType type, UUID compartmentId, List<Fact> facts, boolean tagElsewhere) {
+        return evaluate(type, compartmentId, facts, tagElsewhere, true);
+    }
+
+    /**
+     * @param expectsTag for a {@code MANAGER_OPEN} only (ADR-021): whether a placed asset that is not lent must still be
+     *     in the cell; when it is false, a settled healthy stable scan reads {@link TagReading#ABSENT} for "nothing
+     *     expected"
+     */
+    static Result evaluate(LockerOperationType type, UUID compartmentId, List<Fact> facts, boolean tagElsewhere,
+            boolean expectsTag) {
         Optional<Fact> ack = facts.stream().filter(fact -> fact.kind() == Kind.ACKNOWLEDGEMENT)
                 .min(Comparator.comparing(Fact::receivedAt));
         if (ack.isEmpty()) {
@@ -173,6 +183,9 @@ final class CheckoutProof {
         if (type == LockerOperationType.RETURN) {
             return returned(read, ack, opened, closed, scan);
         }
+        if (type == LockerOperationType.MANAGER_OPEN) {
+            return managerOpened(read, expectsTag, ack, opened, closed, scan);
+        }
         return switch (read.tag()) {
             case ABSENT -> new Result(Verdict.COHERENT, Finding.NONE, Stage.OBSERVED, ack, opened, closed, scan);
             case PRESENT, SEEN -> new Result(Verdict.INCOMPLETE, Finding.EXPECTED_ASSET_STILL_PRESENT,
@@ -180,6 +193,25 @@ final class CheckoutProof {
             case NO_VERDICT -> new Result(Verdict.INCOMPLETE, Finding.SCAN_NOT_CONCLUSIVE, Stage.OBSERVED, ack,
                     opened, closed, scan);
         };
+    }
+
+    /**
+     * Document 06, section 10.3.3 (ADR-021), for a settled healthy scan of a Manager opening: any other tag stably read
+     * contradicts it at once; the placed asset that is not lent must be present, and an empty cell, or one whose asset
+     * is lent, must read nothing. An absent placed asset waits for the deadline, as a return does.
+     */
+    private static Result managerOpened(Fact read, boolean expectsTag, Optional<Fact> ack, Optional<Fact> opened,
+            Optional<Fact> closed, Optional<Fact> scan) {
+        if (read.foreign()) {
+            return new Result(Verdict.INCONSISTENT, Finding.UNEXPECTED_ASSET_OBSERVED, Stage.OBSERVED, ack, opened,
+                    closed, scan);
+        }
+        if (read.tag() == (expectsTag ? TagReading.PRESENT : TagReading.ABSENT)) {
+            return new Result(Verdict.COHERENT, Finding.NONE, Stage.OBSERVED, ack, opened, closed, scan);
+        }
+        return new Result(Verdict.INCOMPLETE, expectsTag && read.tag() == TagReading.ABSENT
+                ? Finding.EXPECTED_ASSET_NOT_OBSERVED : Finding.SCAN_NOT_CONCLUSIVE, Stage.OBSERVED, ack, opened,
+                closed, scan);
     }
 
     /**

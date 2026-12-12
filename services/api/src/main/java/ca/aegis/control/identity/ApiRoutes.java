@@ -77,6 +77,7 @@ final class ApiRoutes {
             route(POST, "/admin/assets/{assetId}/identifiers/{identifierId}/revoke", Access.ADMIN),
             route(PUT, "/admin/assets/{assetId}/placement", Access.ADMIN),
             route(GET, "/admin/lockers", Access.ADMIN),
+            route(POST, "/admin/lockers/{lockerId}/compartments/{compartmentId}/manager-openings", Access.ADMIN),
             route(GET, "/admin/lockers/{lockerId}/operating-schedule", Access.ADMIN),
             route(PUT, "/admin/lockers/{lockerId}/operating-schedule", Access.ADMIN),
             route(GET, "/admin/reservations", Access.ADMIN),

@@ -56,6 +56,10 @@ import ca.aegis.control.reservation.ReservationRepository.ReservationRow;
  * closing confirms it and completes the loan; another asset stably read instead ends it in {@code ANOMALY}; at the
  * deadline, document 06, section 13.1 decides between giving the loan back as {@code ACTIVE} and an anomaly (#50).
  *
+ * A {@code MANAGER_OPEN} (ADR-021, document 06, section 10.3.3) goes through it too, as a physical check that never
+ * writes a reservation or a loan: the placed asset that is not lent read again, or an empty cell read empty, confirms
+ * it; any other tag, or the placed asset missing at the deadline, ends it in {@code ANOMALY}.
+ *
  * Each operation is decided in a transaction of its own, under the locks of document 08, section 7.1, at an instant read
  * after them; a terminal operation is never changed again. It runs after each stored acknowledgement, door event or
  * scan of the operation, and on a schedule for the deadline. It never waits for MQTT.
@@ -74,6 +78,7 @@ public class CheckoutConfirmation {
     static final String DEVICE_OFFLINE_DURING_OPERATION = "DEVICE_OFFLINE_DURING_OPERATION";
     static final String EXPECTED_ASSET_NOT_OBSERVED = "EXPECTED_ASSET_NOT_OBSERVED";
     static final String UNEXPECTED_ASSET_OBSERVED = "UNEXPECTED_ASSET_OBSERVED";
+    static final String ASSET_PRESENT_WITH_ACTIVE_LOAN = "ASSET_PRESENT_WITH_ACTIVE_LOAN";
 
     /** Document 06, section 10.2: the reads that make a stable presence, as the scan normalization counts them. */
     private static final int STABLE_READS = 3;
@@ -88,6 +93,10 @@ public class CheckoutConfirmation {
 
         boolean isReturn() {
             return LockerOperationType.RETURN.name().equals(type);
+        }
+
+        boolean isManagerOpen() {
+            return LockerOperationType.MANAGER_OPEN.name().equals(type);
         }
     }
 
@@ -176,12 +185,15 @@ public class CheckoutConfirmation {
         // of an API transaction that queues a display row or a command.
         lockDevices(t.lockerId());
         reservations.lockUser(t.userId());
-        assets.lockForCustody(t.assetId());
+        if (t.assetId() != null) {
+            // Only a MANAGER_OPEN of an empty cell has no asset (ADR-021).
+            assets.lockForCustody(t.assetId());
+        }
         ReservationRow reservation = null;
         ReturnRepository.LoanRow loan = null;
         if (t.isReturn()) {
             loan = loans.lock(t.loanId()).orElseThrow();
-        } else {
+        } else if (!t.isManagerOpen()) {
             reservation = reservations.lock(t.reservationId()).orElseThrow();
         }
         preparation.lockLocker(t.lockerId());
@@ -198,11 +210,28 @@ public class CheckoutConfirmation {
         Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
         // A fact received at or after expiresAt proves nothing (document 05, section 5.5): the deadline already decides,
         // however late the evaluation that reads it runs.
-        List<Fact> inTime = facts(t.id(), operation.expectedTag()).stream()
+        // ADR-021: a lent placed asset is not expected in the cell; its tag read there is another asset's.
+        boolean expectsTag = !t.isManagerOpen() || (t.assetId() != null && !hasOpenLoan(t.assetId()));
+        String expectedTag = expectsTag ? operation.expectedTag() : null;
+        List<Fact> inTime = facts(t.id(), expectedTag).stream()
                 .filter(fact -> fact.receivedAt().isBefore(operation.expiresAt())).toList();
-        Result proof = CheckoutProof.evaluate(t.isReturn() ? LockerOperationType.RETURN : LockerOperationType.CHECKOUT,
-                t.compartmentId(), inTime, tagElsewhere(t.compartmentId(), operation));
+        Result proof = CheckoutProof.evaluate(LockerOperationType.valueOf(t.type()), t.compartmentId(), inTime,
+                expectedTag != null && tagElsewhere(t.compartmentId(), operation.authorizedAt(), expectedTag),
+                expectsTag);
         LockerOperationStatus status = advance(operation, proof, now);
+        if (t.isManagerOpen()) {
+            if (proof.verdict() == Verdict.COHERENT) {
+                return Optional.of(confirmManagerOpen(t, status, proof, now));
+            }
+            if (proof.verdict() == Verdict.INCONSISTENT) {
+                return Optional.of(anomaly(t, status, proof.finding() != Finding.UNEXPECTED_ASSET_OBSERVED
+                        ? INCONSISTENT_PHYSICAL_STATE
+                        : lentTagRead(proof.scan().orElseThrow().messageId(), expectedTag)
+                                ? ASSET_PRESENT_WITH_ACTIVE_LOAN : UNEXPECTED_ASSET_OBSERVED, proof.finding(), now));
+            }
+            return Optional.of(now.isBefore(operation.expiresAt()) ? status
+                    : atDeadline(t, operation, status, proof, cell, now));
+        }
         if (t.isReturn()) {
             if (proof.verdict() == Verdict.COHERENT) {
                 return Optional.of(confirmReturn(t, loan, status, proof, now));
@@ -314,8 +343,12 @@ public class CheckoutConfirmation {
     private LockerOperationStatus atDeadline(Target t, Operation operation, LockerOperationStatus status,
             Result proof, CellState cell, Instant now) {
         if (proof.closed().isPresent()) {
-            return anomaly(t, status, proof.finding() == Finding.EXPECTED_ASSET_STILL_PRESENT
-                    ? INCONSISTENT_PHYSICAL_STATE : DEVICE_OFFLINE_DURING_OPERATION, proof.finding(), now);
+            // EXPECTED_ASSET_NOT_OBSERVED comes from a MANAGER_OPEN only: a checkout never expects its tag present.
+            return anomaly(t, status, switch (proof.finding()) {
+                case EXPECTED_ASSET_STILL_PRESENT -> INCONSISTENT_PHYSICAL_STATE;
+                case EXPECTED_ASSET_NOT_OBSERVED -> EXPECTED_ASSET_NOT_OBSERVED;
+                default -> DEVICE_OFFLINE_DURING_OPERATION;
+            }, proof.finding(), now);
         }
         if (proof.opened().isPresent()) {
             return anomaly(t, status, DOOR_NOT_CLOSED_BEFORE_EXPIRY, proof.finding(), now);
@@ -325,10 +358,14 @@ public class CheckoutConfirmation {
         }
         if (neverSent(t.id()) || certainlyClosed(t, cell, now)) {
             end(t.id(), status, LockerOperationStatus.EXPIRED, OPERATION_EXPIRED, now);
+            Map<String, Object> details = new LinkedHashMap<>();
+            if (t.reservationId() != null) {
+                details.put("reservationId", t.reservationId());
+            }
+            details.put("finding", proof.finding().name());
             audit.record(AuditEvent.transition(AuditEventType.OPERATION_EXPIRED, null,
                     AuditSubjectType.LOCKER_OPERATION, t.id(), t.id(), status, LockerOperationStatus.EXPIRED,
-                    OPERATION_EXPIRED, Map.of("reservationId", t.reservationId(), "finding", proof.finding().name()),
-                    now));
+                    OPERATION_EXPIRED, details, now));
             return LockerOperationStatus.EXPIRED;
         }
         return anomaly(t, status, DEVICE_OFFLINE_DURING_OPERATION, proof.finding(), now);
@@ -395,6 +432,49 @@ public class CheckoutConfirmation {
             log.info("Anomaly resolved by a coherent recovery: anomalyId={}, operationId={}, loanId={}", anomaly.id(),
                     t.id(), loanId);
         }
+    }
+
+    /** Document 06, section 10.3.3 (ADR-021): the physical check is coherent; no reservation or loan is written. */
+    private LockerOperationStatus confirmManagerOpen(Target t, LockerOperationStatus from, Result proof, Instant now) {
+        end(t.id(), from, LockerOperationStatus.CONFIRMED, null, now);
+        UUID scan = proof.scan().orElseThrow().messageId();
+        Map<String, Object> evidence = new LinkedHashMap<>();
+        evidence.put("acknowledgementMessageId", proof.acknowledgement().orElseThrow().messageId());
+        evidence.put("doorOpenedMessageId", proof.opened().orElseThrow().messageId());
+        evidence.put("doorClosedMessageId", proof.closed().orElseThrow().messageId());
+        evidence.put("scanMessageId", scan);
+        audit.recordAboutInboundMessage(AuditEvent.transition(AuditEventType.OPERATION_CONFIRMED, null,
+                AuditSubjectType.LOCKER_OPERATION, t.id(), t.id(), from, LockerOperationStatus.CONFIRMED, null,
+                evidence, now), scan);
+        log.info("Manager opening confirmed: operationId={}, assetId={}", t.id(), t.assetId());
+        return LockerOperationStatus.CONFIRMED;
+    }
+
+    /** A loan is open until it is {@code COMPLETED} (document 05, section 4). */
+    private boolean hasOpenLoan(UUID assetId) {
+        return jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM aegis.loans
+                               WHERE asset_id = :asset AND status IN ('ACTIVE', 'RETURN_PENDING'))
+                """).param("asset", assetId).query(Boolean.class).single();
+    }
+
+    /**
+     * ADR-021: whether a tag other than {@code expectedTag}, read often enough by {@code scan} to make it foreign,
+     * names an asset whose loan is open: {@code ASSET_PRESENT_WITH_ACTIVE_LOAN} rather than an unknown asset.
+     */
+    private boolean lentTagRead(UUID scan, String expectedTag) {
+        return jdbc.sql("""
+                SELECT EXISTS (
+                    SELECT 1 FROM aegis.physical_observations p
+                    JOIN aegis.asset_identifiers i ON i.identifier_value = p.identifier_value AND i.active
+                         AND i.identifier_type = 'RFID_UHF'
+                    JOIN aegis.loans l ON l.asset_id = i.asset_id AND l.status IN ('ACTIVE', 'RETURN_PENDING')
+                    WHERE p.inbound_message_id = :scan AND p.type = 'ASSET_IDENTIFIER_DETECTED'
+                      AND (p.value_json ->> 'readCount')::int >= :reads
+                      AND (CAST(:tag AS text) IS NULL OR p.identifier_value <> CAST(:tag AS text))
+                )
+                """).param("scan", scan).param("reads", STABLE_READS).param("tag", expectedTag)
+                .query(Boolean.class).single();
     }
 
     /**
@@ -574,7 +654,7 @@ public class CheckoutConfirmation {
                 SELECT o.status, o.authorized_at, o.expires_at, o.acknowledged_at, o.door_opened_at,
                        i.identifier_value
                 FROM aegis.locker_operations o
-                JOIN aegis.asset_identifiers i ON i.id = o.expected_asset_identifier_id
+                LEFT JOIN aegis.asset_identifiers i ON i.id = o.expected_asset_identifier_id
                 WHERE o.id = :id
                 FOR NO KEY UPDATE OF o
                 """).param("id", operationId)
@@ -590,7 +670,8 @@ public class CheckoutConfirmation {
     /**
      * The accepted facts stored for the operation. A scan's tag reading comes from the observations the ingestion
      * normalized from it (document 10, section 12.2): {@code ASSET_ABSENT} for the expected value, any detection of
-     * it, or neither when the scan was not stable enough to conclude.
+     * it, or neither when the scan was not stable enough to conclude. Without an expected tag (a MANAGER_OPEN of an empty
+     * cell, or of a lent asset, ADR-021), a stable scan reads {@code ABSENT}: nothing was expected.
      */
     private List<Fact> facts(UUID operationId, String expectedTag) {
         return jdbc.sql("""
@@ -600,17 +681,19 @@ public class CheckoutConfirmation {
                        m.parsed_payload ->> 'windowStartedAt' AS window_started_at,
                        EXISTS (SELECT 1 FROM aegis.physical_observations p
                                WHERE p.inbound_message_id = m.id AND p.type = 'ASSET_ABSENT'
-                                 AND p.identifier_value = :tag) AS absent,
+                                 AND p.identifier_value = CAST(:tag AS text)) AS absent,
                        EXISTS (SELECT 1 FROM aegis.physical_observations p
                                WHERE p.inbound_message_id = m.id AND p.type = 'ASSET_PRESENT'
-                                 AND p.identifier_value = :tag) AS present,
+                                 AND p.identifier_value = CAST(:tag AS text)) AS present,
                        EXISTS (SELECT 1 FROM aegis.physical_observations p
                                WHERE p.inbound_message_id = m.id AND p.type IN ('ASSET_PRESENT',
-                                     'ASSET_IDENTIFIER_DETECTED') AND p.identifier_value = :tag) AS seen,
+                                     'ASSET_IDENTIFIER_DETECTED')
+                                 AND p.identifier_value = CAST(:tag AS text)) AS seen,
                        m.parsed_payload ->> 'windowEndedAt' AS window_ended_at,
                        (SELECT max((p.value_json ->> 'readCount')::int) FROM aegis.physical_observations p
                         WHERE p.inbound_message_id = m.id AND p.type = 'ASSET_IDENTIFIER_DETECTED'
-                          AND p.identifier_value <> :tag) AS foreign_reads
+                          AND (CAST(:tag AS text) IS NULL OR p.identifier_value <> CAST(:tag AS text)))
+                       AS foreign_reads
                 FROM aegis.inbound_device_messages m
                 WHERE m.operation_id = :id AND m.processing_status <> 'REJECTED'
                   AND m.message_type IN ('COMMAND_ACKNOWLEDGED', 'DOOR_OPENED', 'DOOR_CLOSED', 'RFID_SCAN_COMPLETED')
@@ -631,13 +714,14 @@ public class CheckoutConfirmation {
                     // Rule 7: one other tag read three times by itself in a stabilized window; reads are never summed
                     // across tags or messages, and a duplicated message is stored once.
                     Integer foreignReads = row.getObject("foreign_reads", Integer.class);
-                    boolean foreign = foreignReads != null && foreignReads >= STABLE_READS
-                            && ScanStability.stable(row.getString("reader_status"),
-                                    window == null ? null : parse(window), windowEnd == null ? null : parse(windowEnd),
-                                    occurred, received);
+                    boolean stable = ScanStability.stable(row.getString("reader_status"),
+                            window == null ? null : parse(window), windowEnd == null ? null : parse(windowEnd),
+                            occurred, received);
+                    boolean foreign = foreignReads != null && foreignReads >= STABLE_READS && stable;
                     TagReading tag = row.getBoolean("present") ? TagReading.PRESENT
                             : row.getBoolean("seen") ? TagReading.SEEN
-                            : row.getBoolean("absent") ? TagReading.ABSENT : TagReading.NO_VERDICT;
+                            : row.getBoolean("absent") || (expectedTag == null && stable) ? TagReading.ABSENT
+                            : TagReading.NO_VERDICT;
                     return new Fact(row.getObject("id", UUID.class), kind,
                             kind == Kind.ACKNOWLEDGEMENT || compartment == null ? null : uuid(compartment),
                             row.getObject("device_session_id", UUID.class), row.getLong("boot_count"),
@@ -648,7 +732,7 @@ public class CheckoutConfirmation {
     }
 
     /** Document 06, section 10.1, condition 6: another cell detected the expected tag since the authorization. */
-    private boolean tagElsewhere(UUID compartmentId, Operation operation) {
+    private boolean tagElsewhere(UUID compartmentId, Instant authorizedAt, String tag) {
         return jdbc.sql("""
                 SELECT EXISTS (
                     SELECT 1 FROM aegis.physical_observations p
@@ -656,8 +740,8 @@ public class CheckoutConfirmation {
                     WHERE p.type IN ('ASSET_PRESENT', 'ASSET_IDENTIFIER_DETECTED') AND p.identifier_value = :tag
                       AND p.compartment_id <> :compartment AND m.received_at >= :authorized
                 )
-                """).param("tag", operation.expectedTag()).param("compartment", compartmentId)
-                .param("authorized", utc(operation.authorizedAt())).query(Boolean.class).single();
+                """).param("tag", tag).param("compartment", compartmentId)
+                .param("authorized", utc(authorizedAt)).query(Boolean.class).single();
     }
 
     /**
@@ -697,7 +781,8 @@ public class CheckoutConfirmation {
 
     /**
      * Document 05, section 5.4: "locker en ligne et porte certainement restée fermée". The hub is ONLINE in the boot
-     * the command targeted, and the cell is connected with its door projected closed.
+     * the command targeted, and the cell is connected with its door projected closed. A MANAGER_OPEN has no challenge
+     * naming that boot (ADR-021): the current boot is the targeted one when it had reported before the authorization.
      */
     private boolean certainlyClosed(Target t, CellState cell, Instant now) {
         if (availability.of(t.lockerId(), now).status() != ConnectionStatus.ONLINE
@@ -711,6 +796,13 @@ public class CheckoutConfirmation {
                     SELECT 1 FROM aegis.command_outbox x
                     JOIN aegis.local_access_challenges c ON c.operation_id = x.operation_id
                     WHERE x.operation_id = :id AND c.target_device_session_id = :session
+                ) OR EXISTS (
+                    SELECT 1 FROM aegis.locker_operations o
+                    JOIN aegis.command_outbox x ON x.operation_id = o.id
+                    JOIN aegis.locker_devices d ON d.locker_id = o.locker_id
+                    JOIN aegis.inbound_device_messages m ON m.locker_device_id = d.id
+                    WHERE o.id = :id AND o.type = 'MANAGER_OPEN' AND m.device_session_id = :session
+                      AND m.received_at <= o.authorized_at AND m.processing_status <> 'REJECTED'
                 )
                 """).param("id", t.id()).param("session", current).query(Boolean.class).single();
     }

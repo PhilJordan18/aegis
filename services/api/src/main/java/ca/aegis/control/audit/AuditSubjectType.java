@@ -10,6 +10,8 @@ public enum AuditSubjectType {
     RESERVATION,
     LOAN,
     LOCKER_OPERATION,
+    /** ADR-021: a refused Manager opening, which created no operation. */
+    COMPARTMENT,
     COMMAND_OUTBOX,
     ANOMALY,
     LOCAL_ACCESS_CHALLENGE,

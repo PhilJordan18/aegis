@@ -47,6 +47,8 @@ final class AuditDetailsFilter {
                     "displayInstructionsStopped")),
             Map.entry("LOCAL_CHALLENGE_INVALIDATED", Set.of("reservationId", "loanId",
                     "displayInstructionsStopped")),
+            // ADR-021: never the Manager's free-text reason.
+            Map.entry("OPERATION_REQUESTED", Set.of("type", "lockerId", "compartmentId", "assetId", "status")),
             Map.entry("OPERATION_FAILED", Set.of("reservationId", "loanId", "messageId")),
             Map.entry("OPERATION_EXPIRED", Set.of("reservationId", "loanId", "messageId", "finding")),
             Map.entry("DOOR_OPENED", Set.of("messageId")),

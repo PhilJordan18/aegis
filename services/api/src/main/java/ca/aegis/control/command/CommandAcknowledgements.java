@@ -167,7 +167,7 @@ public class CommandAcknowledgements {
                     sentAt);
             status = "COMMAND_SENT";
         }
-        if (status.equals("AUTHORIZED") && operation.type().equals("CHECKOUT")) {
+        if (status.equals("AUTHORIZED") && !operation.type().equals("RETURN")) {
             // A refusal before any actuation that overtook the mark: document 05, section 5, AUTHORIZED -> FAILED,
             // "publication impossible avant toute possibilité d'exécution", one transition and no physical effect.
             fail(report, "AUTHORIZED", details, at);
@@ -186,7 +186,8 @@ public class CommandAcknowledgements {
                     """).param("id", report.operationId()).param("at", utc(at)).update();
             record(report, AuditEventType.COMMAND_ACKNOWLEDGED, "COMMAND_SENT", "COMMAND_ACKNOWLEDGED", null,
                     details, at);
-        } else if (operation.type().equals("CHECKOUT")) {
+        } else if (!operation.type().equals("RETURN")) {
+            // A checkout or a MANAGER_OPEN (ADR-021): no loan to revert, so the safe refusal ends it at once.
             fail(report, "COMMAND_SENT", details, at);
         } else {
             // A return failing safely also reverts its loan (document 05, sections 4 and 7): that belongs to the

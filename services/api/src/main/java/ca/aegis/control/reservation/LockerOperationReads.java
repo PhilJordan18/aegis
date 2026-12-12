@@ -4,9 +4,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -63,6 +66,17 @@ class LockerOperationReads {
                         + " ORDER BY o.created_at DESC, o.id DESC LIMIT :limit OFFSET :offset"))
                 .param("limit", page.size()).param("offset", page.offset())
                 .query(LockerOperationReads::map).list();
+    }
+
+    /** The Manager's reasons of the {@code MANAGER_OPEN} operations among {@code ids} (ADR-021), by operation. */
+    Map<UUID, String> reasons(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return jdbc.sql("SELECT id, reason FROM aegis.locker_operations WHERE id IN (:ids) AND reason IS NOT NULL")
+                .param("ids", List.copyOf(ids))
+                .query((row, number) -> Map.entry(row.getObject("id", UUID.class), row.getString("reason")))
+                .list().stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     long count(AdminFilter filter) {

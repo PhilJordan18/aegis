@@ -12,7 +12,9 @@ public enum IdempotentResource {
     ASSET_MODEL("/api/v1/admin/asset-models/"),
     ASSET("/api/v1/admin/assets/"),
     RESERVATION("/api/v1/reservations/"),
-    LOCKER_OPERATION("/api/v1/locker-operations/");
+    LOCKER_OPERATION("/api/v1/locker-operations/"),
+    /** ADR-021: a Manager opening, followed through the administrative read of document 09, section 17. */
+    ADMIN_LOCKER_OPERATION("/api/v1/admin/locker-operations/");
 
     private final String readRoutePrefix;
 
