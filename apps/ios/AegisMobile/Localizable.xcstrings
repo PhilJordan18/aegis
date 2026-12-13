@@ -3780,12 +3780,32 @@
         }
       }
     },
+    "À retirer en cellule %@ · casier" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check out from compartment %@ · locker"
+          }
+        }
+      }
+    },
     "À retirer en cellule %@ · casier %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Check out from compartment %@ · locker %@"
+          }
+        }
+      }
+    },
+    "À retourner en cellule %@ · casier" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Return to compartment %@ · locker"
           }
         }
       }

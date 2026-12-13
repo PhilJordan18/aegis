@@ -87,7 +87,8 @@ struct ReservationSheetScreen: View {
                 .foregroundStyle(Glass.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
             Rectangle().fill(Glass.panelEdge).frame(height: 1).accessibilityHidden(true)
-            FactRow(label: String(localized: "Cellule"), value: AssetPresentation.compartment(model.asset.placement))
+            FactRow(label: String(localized: "Cellule"), value: AssetPresentation.compartment(model.asset.placement),
+                    isIdentifier: model.asset.placement != nil)
         }
     }
 

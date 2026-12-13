@@ -322,17 +322,22 @@ private struct AssetHeading: View {
 }
 
 /// « À retourner en cellule A1 · casier AEGIS-DEMO-01 »: the codes never
-/// break inside.
+/// break inside. At the accessibility sizes the locker code, wider than the
+/// card at AX5, takes a line of its own, sized down to fit it (#271). One
+/// `Text` all the same: as separate views, the audit reported a contrast
+/// issue under the tab bar without an element to measure.
 private struct CellLine: View {
     enum Purpose { case checkout, `return` }
 
     let placement: PlacementSummary?
     let purpose: Purpose
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var width: CGFloat = 0
 
     var body: some View {
         Group {
             if let placement {
-                Text(verbatim: line(placement.compartmentCode.unbroken, placement.lockerCode.unbroken))
+                text(placement)
                     .accessibilityLabel(Text(verbatim: line(placement.compartmentCode, placement.lockerCode)))
             } else {
                 Text(verbatim: AssetPresentation.compartment(nil))
@@ -341,13 +346,39 @@ private struct CellLine: View {
         .font(.callout)
         .leadSecondary()
         .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .accessibilityIdentifier("activity.cell")
+    }
+
+    private func text(_ placement: PlacementSummary) -> Text {
+        let cell = placement.compartmentCode.unbroken, locker = placement.lockerCode.unbroken
+        guard typeSize.isAccessibilitySize else { return Text(verbatim: line(cell, locker)) }
+        return Text(verbatim: lead(cell) + "\n") + Text(verbatim: locker).font(.system(size: lockerSize(locker)))
+    }
+
+    /// The callout size, or less where the code is wider than the line.
+    private func lockerSize(_ locker: String) -> CGFloat {
+        let category = UIContentSizeCategory(typeSize)
+        let callout = UIFont.preferredFont(forTextStyle: .callout,
+                                           compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
+        let natural = (locker as NSString).size(withAttributes: [.font: callout]).width
+        guard width > 0, natural > width else { return callout.pointSize }
+        return (callout.pointSize * width / natural * 0.98).rounded(.down)
     }
 
     private func line(_ cell: String, _ locker: String) -> String {
         switch purpose {
         case .checkout: String(localized: "À retirer en cellule \(cell) · casier \(locker)")
         case .return: String(localized: "À retourner en cellule \(cell) · casier \(locker)")
+        }
+    }
+
+    /// The same sentence without the locker code, which follows on its own line.
+    private func lead(_ cell: String) -> String {
+        switch purpose {
+        case .checkout: String(localized: "À retirer en cellule \(cell) · casier")
+        case .return: String(localized: "À retourner en cellule \(cell) · casier")
         }
     }
 }

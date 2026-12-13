@@ -99,6 +99,34 @@ final class V3EvidenceUITests: XCTestCase {
         app.terminate()
     }
 
+    /// The locker code on one line at the largest text size, wherever a
+    /// placement is shown: asset sheet, reservation sheet and the activity
+    /// lead card (#271 review, criterion 5).
+    @MainActor
+    func testLargestTextSizeIdentifierCaptures() throws {
+        XCUIDevice.shared.appearance = .light
+        var app = launch(scenario: "catalog", arguments: Self.largest)
+        let card = element(app, "asset.card.MM-001")
+        XCTAssertTrue(card.waitForExistence(timeout: 30))
+        card.tap()
+        let reserve = app.buttons["asset.reserve"]
+        XCTAssertTrue(reserve.waitForExistence(timeout: 15))
+        reveal(app, locker(app))
+        capture(app, "ax5-asset-sheet-cell-light")
+        reveal(app, reserve)
+        reserve.tap()
+        XCTAssertTrue(app.buttons["reservation.confirm"].waitForExistence(timeout: 15))
+        reveal(app, locker(app))
+        capture(app, "ax5-reservation-cell-light")
+        app.terminate()
+
+        app = launch(scenario: "activity-loan", tab: "activity", arguments: Self.largest)
+        XCTAssertTrue(element(app, "activity.loan").waitForExistence(timeout: 15))
+        reveal(app, element(app, "activity.cell"))
+        capture(app, "ax5-activity-cell-light")
+        app.terminate()
+    }
+
     /// The boards added on 2026-12-09: entry, account, sheets and service.
     @MainActor
     func testEntryAccountAndSheetCaptures() throws {
@@ -256,6 +284,29 @@ final class V3EvidenceUITests: XCTestCase {
         field.typeText(Self.code)
         app.buttons["scan.debugSubmit"].tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func locker(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'DEMO'")).firstMatch
+    }
+
+    /// Scrolls until the element is fully in the window, clear of the tab bar.
+    @MainActor
+    private func reveal(_ app: XCUIApplication, _ target: XCUIElement) {
+        XCTAssertTrue(target.waitForExistence(timeout: 15))
+        let window = app.windows.firstMatch.frame
+        let bar = app.aegisTabBar
+        for _ in 0..<8 {
+            settle(app)
+            let bottom = bar.exists && bar.isHittable ? bar.frame.minY : window.maxY
+            let frame = target.frame
+            if frame.minY >= window.minY && frame.maxY <= bottom { break }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)),
+                       withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        settle(app)
     }
 
     @MainActor

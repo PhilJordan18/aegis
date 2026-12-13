@@ -141,7 +141,8 @@ private struct AssetSheetContent: View {
             FactRow(label: String(localized: "Niveau d’accès requis"),
                     value: AssetPresentation.accessLevel(asset.requiredAccessLevel))
             Divider()
-            FactRow(label: String(localized: "Cellule"), value: AssetPresentation.compartment(asset.placement))
+            FactRow(label: String(localized: "Cellule"), value: AssetPresentation.compartment(asset.placement),
+                    isIdentifier: asset.placement != nil)
         }
     }
 }

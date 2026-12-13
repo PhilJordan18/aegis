@@ -76,9 +76,14 @@ struct CatalogCard<Content: View>: View {
 
 /// Label and value side by side; stacked at accessibility sizes, where a
 /// long value would otherwise be squeezed beside its label.
+///
+/// An identifier value, such as « A1 · AEGIS-DEMO-01 », stays on one line:
+/// its hyphens do not break and, where it is wider than the card, it
+/// shrinks rather than splitting a locker code across two lines (#271).
 struct FactRow: View {
     let label: String
     let value: String
+    var isIdentifier = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -90,12 +95,24 @@ struct FactRow: View {
             Text(label)
                 .foregroundStyle(Color.brandText)
                 .frame(maxWidth: stacked ? nil : .infinity, alignment: .leading)
-            Text(value)
+            valueText
                 .foregroundStyle(Glass.secondaryText)
                 .multilineTextAlignment(stacked ? .leading : .trailing)
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var valueText: some View {
+        if isIdentifier {
+            Text(verbatim: value.unbroken)
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
+                .layoutPriority(1)
+                .accessibilityLabel(Text(verbatim: value))
+        } else {
+            Text(value)
+        }
     }
 }
 
