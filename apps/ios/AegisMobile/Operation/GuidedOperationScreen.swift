@@ -34,7 +34,10 @@ struct GuidedOperationScreen: View {
             .padding(.bottom, 28)
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
-            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.45), value: step)
+            // Under Reduce Motion a step changes at once: any animation here
+            // would also slide the rows and cards to their new frames (#271).
+            // The cell code and the phase marks keep their own fades.
+            .animation(reduceMotion ? nil : .smooth(duration: 0.45), value: step)
         }
         .background { AmbientBackground() }
         .overlay(alignment: .top) { StatusBarScrim() }
