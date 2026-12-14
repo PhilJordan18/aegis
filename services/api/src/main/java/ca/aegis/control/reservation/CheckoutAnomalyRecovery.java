@@ -50,10 +50,12 @@ class CheckoutAnomalyRecovery {
 
     private static final Logger log = LoggerFactory.getLogger(CheckoutAnomalyRecovery.class);
 
+    // A manager opening (ADR-021) that ended in ANOMALY leaves its asset in the same uncertain state: same proof clears it.
     private static final String UNRESOLVED = """
             FROM aegis.anomalies a
             JOIN aegis.locker_operations o ON o.id = a.locker_operation_id
-            WHERE o.type = 'CHECKOUT' AND o.status = 'ANOMALY' AND a.status IN ('OPEN', 'ACKNOWLEDGED')
+            WHERE o.type IN ('CHECKOUT', 'MANAGER_OPEN') AND o.asset_id IS NOT NULL AND o.status = 'ANOMALY'
+              AND a.status IN ('OPEN', 'ACKNOWLEDGED')
             """;
 
     private final JdbcClient jdbc;
