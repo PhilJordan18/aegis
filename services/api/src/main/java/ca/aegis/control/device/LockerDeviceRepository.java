@@ -69,6 +69,16 @@ class LockerDeviceRepository {
     }
 
     void save(ActiveDevice device, DeviceProjection projection, ConnectionStatus status, Instant now) {
+        // Lock order of document 08, section 7.1: lockers before locker_devices, as a checkout does. The reverse
+        // order deadlocked against a checkout inserting its challenge (foreign key check on locker_devices).
+        // lockers.status and last_seen_at are the fast projection of the active device (document 08, section 4.4);
+        // like connection_status they are caches, and readers evaluate the status against the present instant.
+        jdbc.sql("UPDATE aegis.lockers SET status = :status, last_seen_at = :lastSeen, updated_at = :now WHERE id = :id")
+                .param("status", status.name())
+                .param("lastSeen", utc(projection.lastSeenAt()))
+                .param("now", utc(now))
+                .param("id", device.lockerId())
+                .update();
         jdbc.sql("""
                 UPDATE aegis.locker_devices
                 SET device_session_id = :session, boot_count = :boot, heartbeat_connection_id = :connection,
@@ -88,14 +98,6 @@ class LockerDeviceRepository {
                 .param("status", status.name())
                 .param("now", utc(now))
                 .param("id", device.id())
-                .update();
-        // lockers.status and last_seen_at are the fast projection of the active device (document 08, section 4.4);
-        // like connection_status they are caches, and readers evaluate the status against the present instant.
-        jdbc.sql("UPDATE aegis.lockers SET status = :status, last_seen_at = :lastSeen, updated_at = :now WHERE id = :id")
-                .param("status", status.name())
-                .param("lastSeen", utc(projection.lastSeenAt()))
-                .param("now", utc(now))
-                .param("id", device.lockerId())
                 .update();
     }
 
