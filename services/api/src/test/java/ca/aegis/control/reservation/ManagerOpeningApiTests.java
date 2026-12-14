@@ -50,6 +50,9 @@ class ManagerOpeningApiTests extends HubChallengeApiTest {
     @Autowired
     CheckoutConfirmation confirmation;
 
+    @Autowired
+    CheckoutAnomalyRecovery recovery;
+
     TestAccount manager;
     String managerToken;
     UUID compartment;
@@ -396,6 +399,40 @@ class ManagerOpeningApiTests extends HubChallengeApiTest {
         clock.set(deadline());
         confirmation.run(1000);
         assertAnomaly("DOOR_NOT_CLOSED_BEFORE_EXPIRY", asset);
+    }
+
+    /** The anomaly of an opening clears like a checkout's: the asset seen again in its closed cell (06 §15.2). */
+    @Test
+    void anOpeningAnomalyIsResolvedByTheAssetSeenAgainInItsClosedCell() throws Exception {
+        opened(compartment);
+        acknowledge();
+        door("DOOR_OPENED");
+        clock.set(deadline());
+        confirmation.run(1000);
+        assertAnomaly("DOOR_NOT_CLOSED_BEFORE_EXPIRY", asset);
+        // The hub resumes heartbeats before the closing, so the scan window follows that resumption.
+        heartbeat("CONNECTED", "HEALTHY", "OPEN", "UNLOCKED");
+
+        clock.advance(Duration.ofSeconds(1));
+        Map<String, Object> closed = envelope("DOOR_CLOSED");
+        closed.put("compartmentId", compartment.toString());
+        closed.put("doorState", "CLOSED");
+        assertEquals(Outcome.ACCEPTED, ingest(closed));
+        heartbeat("CONNECTED", "HEALTHY", "CLOSED", "LOCKED");
+        Instant started = clock.instant();
+        clock.set(started.plusSeconds(3));
+        Map<String, Object> scan = envelope("RFID_SCAN_COMPLETED");
+        scan.put("compartmentId", compartment.toString());
+        scan.put("windowStartedAt", started.toString());
+        scan.put("windowEndedAt", clock.instant().toString());
+        scan.put("readerStatus", "HEALTHY");
+        scan.put("observedIdentifiers", List.of(Map.of("identifierType", "RFID_UHF", "identifierValue", tag, "readCount", 5)));
+        assertEquals(Outcome.ACCEPTED, ingest(scan));
+        recovery.run();
+
+        assertEquals("RESOLVED", jdbc.sql("SELECT status FROM aegis.anomalies WHERE locker_operation_id = :id")
+                .param("id", operation).query(String.class).single());
+        assertCustodyUntouched();
     }
 
     @Test
