@@ -410,6 +410,8 @@ class ManagerOpeningApiTests extends HubChallengeApiTest {
         clock.set(deadline());
         confirmation.run(1000);
         assertAnomaly("DOOR_NOT_CLOSED_BEFORE_EXPIRY", asset);
+        // The hub resumes heartbeats before the closing, so the scan window follows that resumption.
+        heartbeat("CONNECTED", "HEALTHY", "OPEN", "UNLOCKED");
 
         clock.advance(Duration.ofSeconds(1));
         Map<String, Object> closed = envelope("DOOR_CLOSED");
