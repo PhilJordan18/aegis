@@ -43,27 +43,30 @@ BUILD = HERE / "build"
 CSS = HERE / "aegis-print.css"
 CDP = HERE / "cdp.mjs"
 PROTOTYPE = REPO / "docs" / "design" / "asset-lifecycle" / "prototype"
-GITHUB_BLOB = "https://github.com/PhilJordan18/aegis/blob/main/"
+# main only moves at a release; dev carries the delivered state.
+GITHUB_BLOB = "https://github.com/PhilJordan18/aegis/blob/dev/"
 
 MERMAID_URL = "https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.min.js"
 FONTSOURCE = "https://cdn.jsdelivr.net/npm/@fontsource/{family}@5.3.0/{face}.css"
-FONT_FACES = (("inter", ("400", "500", "600", "700", "400-italic")),
+FONT_FACES = (("geist", ("400", "500", "600")),
+              ("geist-mono", ("400",)),
+              ("instrument-serif", ("400-italic",)),
+              ("inter", ("400", "500", "600", "700", "400-italic")),
               ("inter-tight", ("600", "700", "800")),
               ("jetbrains-mono", ("400", "600")))
 FONT_LINKS = "\n".join(f'<link rel="stylesheet" href="{FONTSOURCE.format(family=family, face=face)}">'
                         for family, faces in FONT_FACES for face in faces)
 MERMAID_FONT_PX = 16
-COVER_LEDE = ("Plateforme de disponibilité opérationnelle et de chaîne de possession "
-              "pour des équipements critiques partagés")
+COVER_LEDE = "L’essentiel, sous contrôle."
 
 # Layout decisions (see the report in the delivery message for the reasons).
-LANDSCAPE_FIGURES = {3, 9, 11, 12, 13, 15, 16, 17, 18}   # dedicated landscape pages
-DEFERRED_FIGURES = {15, 16, 17, 18}               # moved after their chapter's prose
-LANDSCAPE_TABLES = {10, 20}                       # wide multi-column tables
+LANDSCAPE_FIGURES = {3, 9, 11, 12, 13, 16, 17, 18, 20}   # dedicated landscape pages
+DEFERRED_FIGURES = {16, 17, 18, 20}               # moved after their chapter's prose
+LANDSCAPE_TABLES = {11, 21}                       # wide multi-column tables
 BREAK_BEFORE_SECTIONS = {"10.4", "Annexe D"}      # keep short, cohesive sections on one page
 FLOW_CHAPTERS = {"15"}                            # short conclusion follows chapter 14 without a blank page
 PORTRAIT_BOX_MM = (172.0, 255.0)
-MERMAID_BOX_MM = (164.0, 196.0)                   # inside the dark panel padding
+MERMAID_BOX_MM = (164.0, 196.0)                   # inside the diagram panel padding
 MERMAID_MAX_MM_PER_UNIT = 0.26                    # avoid inflating small diagrams
 UI_PAIR_WIDTH_MM = 69.0
 WEB_SCREEN_WIDTH_MM = 250.0
@@ -80,25 +83,58 @@ OPEN_ITEM_LEADS = (
     "Lecture des identifiants physiques.",
     "Propositions de contrat encore non normatives.",
     "Écrans et états encore à produire.",
+    "Propositions de contrat de septembre.",
+    "Écrans et états.",
 )
 
+# The Markdown keeps the repository's dark diagram palette; the PDF prints on a light page,
+# so the build swaps in the document palette (ink, line, tint, accent, core).
+DIAGRAM_PANEL = "#F5F7FB"
 MERMAID_THEME = {
-    "darkMode": True, "background": "#1e1e1e", "fontFamily": "Inter, sans-serif",
+    "darkMode": False, "background": DIAGRAM_PANEL, "fontFamily": "Geist, sans-serif",
     "fontSize": f"{MERMAID_FONT_PX}px",
-    "primaryColor": "#0F2C46", "primaryBorderColor": "#58A6FF", "primaryTextColor": "#E6EDF3",
-    "secondaryColor": "#2B2440", "secondaryBorderColor": "#9F91F0", "secondaryTextColor": "#EDE9FE",
-    "tertiaryColor": "#2A2A2E", "tertiaryBorderColor": "#9CA3AF", "tertiaryTextColor": "#E6EDF3",
-    "mainBkg": "#0F2C46", "nodeBorder": "#58A6FF", "textColor": "#E6EDF3", "titleColor": "#E6EDF3",
-    "lineColor": "#9CA3AF", "edgeLabelBackground": "#1e1e1e", "clusterBkg": "#16202c",
-    "actorBkg": "#0F2C46", "actorBorder": "#58A6FF", "actorTextColor": "#E6EDF3",
-    "actorLineColor": "#6B7280", "signalColor": "#C9D1D9", "signalTextColor": "#E6EDF3",
-    "labelBoxBkgColor": "#2B2440", "labelBoxBorderColor": "#9F91F0", "labelTextColor": "#EDE9FE",
-    "loopTextColor": "#EDE9FE", "noteBkgColor": "#3A2A0E", "noteTextColor": "#FCEACD",
-    "noteBorderColor": "#D9A441", "activationBkgColor": "#1F3A5A", "activationBorderColor": "#58A6FF",
-    "altSectionBkgColor": "#16202c", "sectionBkgColor": "#16202c",
-    "attributeBackgroundColorOdd": "#16202c", "attributeBackgroundColorEven": "#1b2735",
-    "stateBkg": "#0F2C46", "stateLabelColor": "#E6EDF3", "transitionColor": "#9CA3AF",
-    "transitionLabelColor": "#E6EDF3", "compositeBackground": "#16202c",
+    "primaryColor": "#FFFFFF", "primaryBorderColor": "#344D68", "primaryTextColor": "#122339",
+    "secondaryColor": "#E8EEFC", "secondaryBorderColor": "#234BCE", "secondaryTextColor": "#122339",
+    "tertiaryColor": "#EEF2F8", "tertiaryBorderColor": "#8696AB", "tertiaryTextColor": "#122339",
+    "mainBkg": "#FFFFFF", "nodeBorder": "#344D68", "textColor": "#122339", "titleColor": "#122339",
+    "lineColor": "#53647B", "edgeLabelBackground": DIAGRAM_PANEL, "clusterBkg": "#EEF2F8",
+    "actorBkg": "#FFFFFF", "actorBorder": "#344D68", "actorTextColor": "#122339",
+    "actorLineColor": "#B9C6D6", "signalColor": "#344D68", "signalTextColor": "#122339",
+    "labelBoxBkgColor": "#E8EEFC", "labelBoxBorderColor": "#234BCE", "labelTextColor": "#234BCE",
+    "loopTextColor": "#344D68", "noteBkgColor": "#E1F2F6", "noteTextColor": "#122339",
+    "noteBorderColor": "#087A9B", "activationBkgColor": "#E8EEFC", "activationBorderColor": "#234BCE",
+    "altSectionBkgColor": "#FFFFFF", "sectionBkgColor": "#FFFFFF",
+    "attributeBackgroundColorOdd": "#FFFFFF", "attributeBackgroundColorEven": "#F5F7FB",
+    "stateBkg": "#E8EEFC", "stateLabelColor": "#122339", "transitionColor": "#53647B",
+    "transitionLabelColor": "#344D68", "compositeBackground": "#EEF2F8",
+}
+MERMAID_CSS = (
+    ".node rect.basic{rx:7px;ry:7px;stroke-width:1.1px}"
+    ".statediagram-state rect.basic{fill:#E8EEFC!important;stroke:#234BCE!important;rx:9px;ry:9px}"
+    ".statediagram-state .nodeLabel{font-family:'Geist Mono',monospace;font-size:14px}"
+    ".edgeLabel,.edgeLabel p{color:#344D68}"
+    "rect.actor{rx:6px;ry:6px;stroke-width:1.1px}"
+    ".outer-path>path:first-child{fill:#E8EEFC}"          # entity header band
+    ".label.name .nodeLabel{font-weight:600}"
+    ".divider path{stroke:#B9C6D6}"
+)
+# Same swap for the hand-drawn SVG schematics: dark repository colour -> document palette.
+SCHEMATIC_LIGHT = {
+    "1e1e1e": "F5F7FB", "252525": "FFFFFF", "2a2a2e": "FFFFFF", "3a3a3a": "EEF2F8", "454545": "EEF2F8",
+    "e8e8e8": "122339", "b0b0b0": "53647B", "a3a3a3": "8696AB", "9ca3af": "8696AB", "5c5c5c": "B9C6D6",
+    "3d5a41": "E1F2F6", "243828": "E1F2F6", "8fd382": "087A9B",
+    "0f2c46": "E8EEFC", "6cb2ff": "234BCE", "58a6ff": "234BCE", "d6e8fb": "122339",
+    "5a4420": "FBF0D9", "3a2a0e": "FBF0D9", "e0a94a": "9A6400", "d9a441": "9A6400",
+    "f5e0b8": "122339", "fceacd": "122339",
+}
+LIGHT_CLASSES = {
+    "persona": "fill:#FFFFFF,stroke:#344D68,color:#122339",
+    "external": "fill:#FFFFFF,stroke:#344D68,color:#122339",
+    "software": "fill:#E8EEFC,stroke:#234BCE,color:#122339",
+    "process": "fill:#E8EEFC,stroke:#234BCE,color:#122339",
+    "infra": "fill:#EEF2F8,stroke:#8696AB,color:#122339",
+    "store": "fill:#EEF2F8,stroke:#8696AB,color:#122339",
+    "hardware": "fill:#E1F2F6,stroke:#087A9B,color:#122339",
 }
 
 
@@ -244,7 +280,7 @@ def ui_render(rel_path, force):
 ER_PARTS = (
     ("Catalogue, casier et traçabilité",
      ["ASSET_MODEL", "ASSET", "ASSET_IDENTIFIER", "LOCKER", "COMPARTMENT", "ASSET_PLACEMENT",
-      "USER", "AUDIT_EVENT"], set()),
+      "USER", "BROWSER_SESSION", "AUDIT_EVENT"], set()),
     ("Réservation, prêt et opération",
      ["USER", "ASSET", "LOCKER", "COMPARTMENT", "RESERVATION", "LOAN", "LOCKER_OPERATION",
       "PHYSICAL_OBSERVATION", "ANOMALY"], {"USER", "ASSET", "LOCKER", "COMPARTMENT"}),
@@ -259,8 +295,8 @@ TYPE_CONFIG = {
                               "messageFontSize": 16, "actorFontSize": 16, "noteFontSize": 15}},
 }
 TYPE_BOX_MM = {"er-1": (164.0, 140.0), "er-2": (164.0, 212.0)}
-SEQUENCE_BOX_MM = (250.0, 150.0)       # each temporal half on a landscape page
-SEQUENCE_LABEL_PT = 6.3                # same label size for both sequence figures
+SEQUENCE_BOX_MM = (250.0, 152.5)       # each temporal half on a landscape page
+SEQUENCE_LABEL_PT = 6.0                # same label size for both sequence figures
 NOTES_AFTER_FIGURES = {11}             # explanatory paragraphs set in two columns under the figure
 SEQUENCE_WRAP_CHARS = 26
 SEQUENCE_PARTS = ("préparation et preuve locale", "autorisation, commande, observations et suivi")
@@ -371,6 +407,8 @@ def split_sequence(svg, anchor_text="authorize-local"):
 def mermaid_jobs(sources):
     jobs = []   # (source index, part label or None, type, src)
     for index, src in enumerate(sources):
+        src = re.sub(r"classDef (\w+) .*", lambda m: f"classDef {m[1]} {LIGHT_CLASSES[m[1]]}", src)
+        src = src.replace("ADR-0", "ADR\u20110")   # keep an ADR number on one line in a label
         kind = diagram_type(src)
         if kind == "er":
             for part, derived in enumerate(split_er(src), start=1):
@@ -385,25 +423,26 @@ def mermaid_jobs(sources):
 def render_mermaid(sources, force):
     jobs = mermaid_jobs(sources)
     payload = [{"type": kind, "src": src, "cfg": TYPE_CONFIG[kind]} for _i, _p, kind, src in jobs]
-    digest = hashlib.sha256(json.dumps([MERMAID_URL, FONT_LINKS, MERMAID_THEME, payload]).encode()).hexdigest()[:16]
+    digest = hashlib.sha256(json.dumps([MERMAID_URL, FONT_LINKS, MERMAID_THEME, MERMAID_CSS, payload]).encode()).hexdigest()[:16]
     cache = BUILD / f"mermaid-{digest}.json"
     if cache.exists() and not force:
         rendered = json.loads(cache.read_text())
     else:
         page = f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
 {FONT_LINKS}
-<style>body{{margin:0;background:#1e1e1e;font-family:Inter,sans-serif}}</style>
+<style>body{{margin:0;background:{DIAGRAM_PANEL};font-family:Geist,sans-serif}}</style>
 <script src="{MERMAID_URL}"></script>
 <script>mermaid.initialize({{startOnLoad: false}});</script></head><body><div id="stage"></div>
 <script>
 (async () => {{
   try {{
-    for (const w of ['400', '500', '600', '700']) await document.fonts.load(w + ' 16px Inter', 'Éèàçô');
+    for (const f of ['400 16px Geist', '500 16px Geist', '600 16px Geist', '400 16px Geist Mono']) await document.fonts.load(f, 'Éèàçô');
     await document.fonts.ready;
     const jobs = {json.dumps(payload)};
     const out = [];
     for (let i = 0; i < jobs.length; i++) {{
       mermaid.initialize(Object.assign({{startOnLoad: false, theme: 'base', securityLevel: 'loose',
+        fontFamily: 'Geist, sans-serif', themeCSS: {json.dumps(MERMAID_CSS)},
         themeVariables: {json.dumps(MERMAID_THEME)}}}, jobs[i].cfg));
       const {{svg}} = await mermaid.render('aegis-mmd-' + i, jobs[i].src);
       const holder = document.createElement('div');
@@ -634,6 +673,11 @@ class Builder:
                 w = PORTRAIT_BOX_MM[0]
                 h = w * pix.height / pix.width
                 info.append(f"{src.name}: {w:.0f}x{h:.0f} mm, {pix.width / (w / 25.4):.0f} dpi")
+            if kind == "schematic":
+                light = BUILD / f"light-{src.name}"
+                light.write_text(re.sub(r"#([0-9A-Fa-f]{6})\b", lambda m: "#" + SCHEMATIC_LIGHT[m[1].lower()],
+                                        src.read_text(encoding="utf-8")), encoding="utf-8")
+                src = light
             src_rel = os.path.relpath(src, BUILD)
             parts.append(f'<img src="{src_rel}" alt="{html.escape(alt)}" '
                          f'style="width:{w:.1f}mm;height:{h:.1f}mm">')
@@ -817,31 +861,24 @@ class Builder:
 
     def cover(self):
         ident = self.identification
-        authors = self.meta.get("author", [])
-        teachers = ident.get("Enseignants", "").replace(" et ", ", ")
-        rows = [
-            ("Cours", ident.get("Cours", "")),
-            ("Session", ident.get("Session", "")),
-            ("Établissement", ident.get("Établissement", "")),
-            ("Remise", "23 septembre 2026 — semaine 4"),
-            ("Équipe", "<br>".join(html.escape(a) for a in authors)),
-            ("Enseignants", "<br>".join(html.escape(t.strip()) for t in teachers.split(","))),
-        ]
-        grid = "".join(f'<div class="cover-item"><span class="cover-k">{k}</span>'
-                       f'<span class="cover-v">{v if "<br>" in v else html.escape(v)}</span></div>'
-                       for k, v in rows)
+        authors = [html.escape(a) for a in self.meta.get("author", [])]
+        people = ('<div><div class="label">Rédigé par</div><div class="name">'
+                  + " et ".join(authors) + "</div></div>")
         return f"""<section class="cover">
-<div class="cover-top">
-  <div class="cover-kicker">Cahier de conception · P0</div>
-  <h1 class="cover-title">Aegis</h1>
-  <p class="cover-lede">{COVER_LEDE}</p>
-  <p class="cover-course">420-5X7-SO — Écosystème connecté</p>
-</div>
+<div class="school">{html.escape(ident.get("Établissement", ""))}</div>
+<div class="program">Techniques de l’informatique · {html.escape(ident.get("Session", ""))}</div>
+<div class="course">420-5X7-SO · Écosystème connecté · Groupe 00002</div>
 {COVER_ART}
-<div class="cover-panel">{grid}</div>
-<div class="cover-status"><strong>Statut du document.</strong> Cahier de conception du P0, remis
-avant le développement. Les décisions acceptées y sont distinguées des propositions; les
-résultats des POC physiques restent à produire et ne sont présentés comme obtenus nulle part.</div>
+<div class="center">
+  <span class="label">Équipe Aegis · Cahier de conception · Version finale</span>
+  <img class="mark" src="{os.path.relpath(HERE / "aegis-core-mark.svg", BUILD)}" alt="Symbole d’Aegis">
+  <div class="word">aegis</div>
+  <div class="tagline">{COVER_LEDE}</div>
+  <div class="rule"></div>
+  <div class="people">{people}</div>
+  <div class="to"><div class="label">Présenté à</div><div class="name">{html.escape(ident.get("Enseignants", ""))}</div></div>
+</div>
+<div class="date"><div class="label">Date de remise</div><div class="big">{html.escape(self.meta.get("date", ""))}</div></div>
 </section>"""
 
     def toc_html(self, pages=None):
@@ -876,7 +913,8 @@ résultats des POC physiques restent à produire et ne sont présentés comme ob
 <script>
 (async () => {{
   try {{
-    const faces = ['400 12px Inter', '600 12px Inter', '700 12px Inter', 'italic 400 12px Inter',
+    const faces = ['400 12px Geist', '600 12px Geist', '400 12px "Geist Mono"', 'italic 400 12px "Instrument Serif"',
+                   '400 12px Inter', '600 12px Inter', '700 12px Inter', 'italic 400 12px Inter',
                    '700 12px "Inter Tight"', '800 12px "Inter Tight"', '400 12px "JetBrains Mono"'];
     for (const f of faces) await document.fonts.load(f, 'AaÉéèàçô');
     await document.fonts.ready;
@@ -893,33 +931,7 @@ résultats des POC physiques restent à produire et ne sont présentés comme ob
 </body></html>"""
 
 
-COVER_ART = """<svg class="cover-art" viewBox="0 0 520 300" aria-hidden="true">
-  <defs>
-    <linearGradient id="ca-stroke" x1="0" x2="1"><stop offset="0" stop-color="#58A6FF"/><stop offset="1" stop-color="#8B7CF6"/></linearGradient>
-    <linearGradient id="ca-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#58A6FF" stop-opacity=".16"/><stop offset="1" stop-color="#8B7CF6" stop-opacity=".05"/></linearGradient>
-  </defs>
-  <g fill="url(#ca-fill)" stroke="url(#ca-stroke)" stroke-width="1.6">
-    <rect x="170" y="18" width="180" height="112" rx="12"/>
-    <rect x="96" y="150" width="160" height="126" rx="12"/>
-    <rect x="264" y="150" width="160" height="126" rx="12"/>
-  </g>
-  <rect x="190" y="36" width="78" height="76" rx="6" fill="#0B1F3A" stroke="#58A6FF" stroke-opacity=".7"/>
-  <g fill="#9FC3FF" opacity=".85">
-    <rect x="200" y="46" width="16" height="16" rx="2"/><rect x="242" y="46" width="16" height="16" rx="2"/>
-    <rect x="200" y="86" width="16" height="16" rx="2"/><rect x="222" y="66" width="6" height="6"/>
-    <rect x="232" y="76" width="6" height="6"/><rect x="246" y="90" width="8" height="8"/>
-    <rect x="222" y="94" width="6" height="6"/><rect x="236" y="58" width="5" height="5"/>
-  </g>
-  <g stroke="#9FC3FF" stroke-opacity=".55" stroke-width="1.2" fill="none">
-    <path d="M300 130 C 300 142, 176 138, 176 150"/><path d="M320 130 C 320 142, 344 138, 344 150"/>
-  </g>
-  <g font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#BFD3FF">
-    <text x="112" y="172">A1</text><text x="280" y="172">A2</text><text x="286" y="44">HUB</text>
-  </g>
-  <rect x="236" y="196" width="4" height="46" rx="2" fill="#58A6FF" opacity=".7"/>
-  <rect x="404" y="196" width="4" height="46" rx="2" fill="#58A6FF" opacity=".7"/>
-  <circle cx="240" cy="166" r="4" fill="#4ADE80"/><circle cx="408" cy="166" r="4" fill="#F87171"/>
-</svg>"""
+COVER_ART = """<svg class="rings" viewBox="0 0 210 297" aria-hidden="true"><defs><linearGradient id="flanks" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="210" y2="0"><stop offset="0" stop-color="#B4C2D6"/><stop offset=".29" stop-color="#B4C2D6"/><stop offset=".335" stop-color="#B4C2D6" stop-opacity="0"/><stop offset=".665" stop-color="#B4C2D6" stop-opacity="0"/><stop offset=".71" stop-color="#B4C2D6"/><stop offset="1" stop-color="#B4C2D6"/></linearGradient></defs><g fill="none" stroke="url(#flanks)" stroke-width="0.3" stroke-linecap="round" stroke-dasharray="0.01 1.4"><path d="M105 24 193 112 105 200 17 112Z"/><path d="M105 42 175 112 105 182 35 112Z"/><path d="M105 60 157 112 105 164 53 112Z"/></g></svg>"""
 
 
 # ---------------------------------------------------------------- PDF
@@ -950,7 +962,7 @@ def finalize(pdf_path, out_path, meta, toc, pages, toc_page):
     doc.set_metadata({
         "title": "Aegis — Cahier de conception P0",
         "author": authors,
-        "subject": "420-5X7-SO — Écosystème connecté, automne 2026. Remis le 23 septembre 2026.",
+        "subject": "420-5X7-SO — Écosystème connecté, automne 2026. Version finale.",
         "keywords": "Aegis, P0, IoT, Spring Boot, PostgreSQL, SwiftUI, React, MQTT, RS-485, RFID",
         "creator": "docs/cahier-conception/pdf/build_cahier_pdf.py (Chrome, CSS Paged Media)",
         "producer": f"PyMuPDF {fitz.VersionBind}",
