@@ -103,7 +103,7 @@ bloqué, ce que le système a traité comme prévu, sans confirmer un retour non
 prouvé. Avec deux prêts sur un même compte, « Mon activité » n’en présentait
 qu’un comme retournable. La série de 10 retraits et 10 retours n’a pas été
 réalisée sur le matériel. La refonte visuelle iOS « verre et mouvement » est
-terminée sur une branche, mais n’est pas intégrée à `dev`. Aucune version n’a
+en revue sur une branche et n’est pas intégrée à `dev`. Aucune version n’a
 été téléversée sur TestFlight. La section 12 détaille les essais.
 
 # 2. Problématique et contexte
@@ -319,7 +319,7 @@ L’identité a évolué deux fois depuis la première version. Le traitement A,
 l’identité **« Lumière du hub »** : un fond clair minéral, une encre bleu nuit,
 un accent bleu, la police Geist sur le Web et SF Pro sur iOS, sans indigo. Une
 révision « verre et mouvement » a suivi le 9 décembre; elle est intégrée au
-Manager, et prête sur une branche pour iOS. Les deux plateformes offrent un
+Manager, et en revue sur une branche pour iOS. Les deux plateformes offrent un
 thème clair et un thème sombre; le Manager est bilingue, français et anglais.
 
 La transparence et le mouvement soutiennent la hiérarchie sans masquer les
@@ -1613,7 +1613,7 @@ confirmer un mouvement qu’il ne peut pas prouver.
 
 Les suites naturelles sont connues : fiabiliser la lecture dans le
 compartiment ou déclencher le repli prévu, construire la seconde cellule ou
-consigner son abandon dans un ADR, intégrer la refonte iOS et corriger
+consigner son abandon dans un ADR, terminer la revue de la refonte iOS et corriger
 l’affichage de deux prêts simultanés.
 
 # Annexes
