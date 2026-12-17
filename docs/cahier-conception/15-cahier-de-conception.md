@@ -4,13 +4,10 @@ subtitle: "Cahier de conception — Écosystème connecté"
 author:
   - "Philippe Jordan Monfouayi Mba"
   - "Yoël Jimmy Razafindretsa"
-date: "23 septembre 2026"
+date: "17 décembre 2026"
 lang: fr-CA
 toc: true
 toc-depth: 2
-aegis-primary: "#0F2C46"
-aegis-accent: "#58A6FF"
-aegis-dark: "#111827"
 ---
 
 # Identification
@@ -25,23 +22,27 @@ aegis-dark: "#111827"
 | Établissement | Cégep de Sorel-Tracy |
 | Équipe | Philippe Jordan Monfouayi Mba et Yoël Jimmy Razafindretsa |
 | Enseignants | Alexandre Vovan, Jean-Philippe Hébert et Jordan Rioux-Leclair |
-| Date du document | 23 septembre 2026 |
-| Remise du cahier | Semaine 4, le 23 septembre 2026 |
-| Statut | Conception du P0; choix matériels à confirmer après les POC |
+| Date du document | 17 décembre 2026 |
+| Versions | Première version remise à la semaine 4, le 23 septembre 2026; version finale remise le 17 décembre 2026 |
+| Statut | Version finale : conception du P0 telle que réalisée et présentée le 17 décembre 2026 |
+| Dépôt du code | <https://github.com/PhilJordan18/aegis>, branche `dev` |
+| Aegis Manager déployé | <https://aegis-web-staging-a11c4df9.up.railway.app> |
 
-> **Statut du document.** Ce cahier synthétise la conception du P0 avant le
-> développement. Les décisions acceptées sont distinguées des propositions et
-> des résultats encore attendus. Aucun POC non réalisé n’est présenté comme
-> concluant.
+> **Statut du document.** Ce cahier est la version finale. Il reprend la
+> conception remise le 23 septembre et la met à jour avec ce qui a été
+> réellement construit, mesuré et décidé depuis. Lorsque la réalisation s’écarte
+> de la conception initiale, l’écart est nommé et daté; la section 1.1 en donne
+> la liste. Aucun essai non réalisé n’est présenté comme concluant.
 
 # 1. Résumé du projet
 
 Aegis est un prototype de **plateforme de disponibilité opérationnelle et de
 chaîne de possession pour des équipements critiques partagés**. Il relie une
 application iOS, une administration Web, un service central Spring Boot,
-PostgreSQL, un courtier MQTT et un casier connecté composé d’un concentrateur
-avec écran et de deux cellules
-indépendantes.
+PostgreSQL, un courtier MQTT et un casier connecté. La conception prévoit un
+concentrateur avec écran et deux cellules indépendantes; le prototype présenté
+le 17 décembre 2026 comporte **une seule cellule, A1**, pilotée par le
+concentrateur.
 
 Le système ne cherche pas seulement à indiquer où se trouve un équipement. Il
 doit déterminer si cet équipement est réellement prêt, conforme, disponible et
@@ -60,6 +61,50 @@ Le laboratoire du Cégep sert de terrain de validation. Le marché de référenc
 est celui des petites et moyennes équipes de maintenance, d’inspection et de
 services techniques qui partagent des appareils coûteux, spécialisés ou soumis
 à des règles de calibration.
+
+## 1.1 Ce qui a changé depuis la version du 23 septembre
+
+Le parcours central, les invariants et l’architecture logique n’ont pas changé.
+Les écarts portent surtout sur le casier physique, sur la session Web, sur
+l’identité visuelle et sur l’hébergement. Le tableau 2 les résume et renvoie à
+la section qui les détaille.
+
+**Tableau 2 — Écarts entre la conception du 23 septembre et la réalisation.**
+
+| Sujet | Conception du 23 septembre | Réalisation au 17 décembre | Section |
+|---|---|---|---|
+| Casier physique | Un hub et deux cellules, A1 et A2 | Une seule cellule, A1. Depuis le 12 décembre, le hub pilote lui-même A1 (cellule locale); A2 n’a pas été construite | 9 |
+| Liaison hub–cellule | Étoile RS-485, connecteurs M12 | Un segment RS-485 qualifié au banc, puis utilisé de bout en bout le 25 novembre; borniers RJ45 et câble Cat6 à la place des M12 | 9, 12 |
+| Écran du hub | Écran intégré au concentrateur | Nœud d’affichage distinct, esclave I2C du hub (ADR-019) | 9 |
+| Capteurs de la cellule | Capteur de porte et lecteur RFID | État de la porte déduit de l’interrupteur du loquet; lecteur UHF M5Stack; lecture irrégulière au fond du compartiment | 9, 12 |
+| Ouverture | QR local avant chaque déverrouillage | Inchangé pour le retrait et le retour; une exception encadrée, l’ouverture à distance par un administrateur (ADR-021) | 3.2, 5.2 |
+| Session Web | Jeton d’accès conservé en mémoire | Session de navigateur révocable par témoin `HttpOnly` (ADR-016 à 018); changement de son propre mot de passe (ADR-020) | 11.2 |
+| Interfaces | Traitement A « Verre lumineux » | Identité « Lumière du hub »; Manager bilingue, navigation à trois entrées et page publique | 5.4 |
+| Hébergement | Pile locale Docker Compose | Environnement de préproduction sur Railway, rejoint par le hub et l’iPhone; Docker Compose reste la pile locale | 11.4 |
+| Répétabilité | 10 retraits et 10 retours consécutifs | Atteints avec le simulateur le 22 novembre; sur le casier réel, des cycles isolés les 25 novembre, 12 et 14 décembre | 12 |
+| Décisions | ADR-001 à ADR-011 | ADR-012 à ADR-021 acceptés; ADR-003 est resté à l’état de proposition | 10.2 |
+
+## 1.2 État de la réalisation au 17 décembre 2026
+
+Le P0 a été présenté en classe le 17 décembre avec le casier physique à une
+cellule, l’application iOS, Aegis Manager et le service central hébergés en
+préproduction.
+
+**Ce qui fonctionne de bout en bout.** La connexion, le catalogue avec sa
+disponibilité opérationnelle et ses raisons, la réservation, le défi QR affiché
+par le casier et lu par l’iPhone, la commande ciblée, la confirmation physique
+du retrait et du retour, les anomalies, la piste d’audit et la supervision par
+l’administrateur. Le 14 décembre, deux retraits et deux retours de la lampe
+d’inspection ont été réalisés sur le casier réel avec un iPhone.
+
+**Limites constatées.** Le matin de la présentation, le lecteur RFID ne
+détectait plus la lampe placée dans le casier verrouillé : le retour est resté
+bloqué, ce que le système a traité comme prévu, sans confirmer un retour non
+prouvé. Avec deux prêts sur un même compte, « Mon activité » n’en présentait
+qu’un comme retournable. La série de 10 retraits et 10 retours n’a pas été
+réalisée sur le matériel. La refonte visuelle iOS « verre et mouvement » est
+terminée sur une branche, mais n’est pas intégrée à `dev`. Aucune version n’a
+été téléversée sur TestFlight. La section 12 détaille les essais.
 
 # 2. Problématique et contexte
 
@@ -84,8 +129,8 @@ cohérentes et corrélées à cette opération.
 
 Le projet s’inscrit dans le cours Écosystème connecté, qui exige l’intégration de
 l’Internet des objets, d’une application mobile et d’une application Web ou d’un
-service. Le cahier prépare le prototype fonctionnel qui sera développé et
-présenté au cours de la session.
+service. Ce cahier décrit le prototype fonctionnel développé pendant la session
+et présenté le 17 décembre 2026.
 
 # 3. Objectifs et limites du P0
 
@@ -95,12 +140,14 @@ Le P0 doit permettre de :
 
 - fournir des comptes préparés pour les techniciens et administrateurs, sans
   inscription publique;
-- configurer deux actifs et leur affectation aux cellules A1 et A2;
+- configurer deux actifs et leur affectation aux cellules A1 et A2 (une seule
+  cellule physique, A1, dans le prototype final);
 - calculer la disponibilité opérationnelle selon la présence, la disponibilité
   transactionnelle (réservation, prêt), l’état de service, la calibration et le
   niveau d’accès;
 - réserver un actif admissible dans une plage d’exploitation valide;
-- exiger un QR temporaire affiché localement avant chaque déverrouillage métier;
+- exiger un QR temporaire affiché localement avant chaque déverrouillage de
+  retrait ou de retour;
 - cibler uniquement le compartiment attendu;
 - créer un prêt après un retrait physiquement confirmé;
 - terminer un prêt après un retour physiquement confirmé;
@@ -125,26 +172,40 @@ Le P0 doit permettre de :
   `READY` pour un nouvel emprunt.
 - Une anomalie n’est résolue qu’avec une preuve corrective cohérente.
 
+Une seule ouverture échappe au QR local : l’**ouverture à distance par un
+administrateur** (`MANAGER_OPEN`), acceptée le 12 décembre 2026 par l’ADR-021
+pour dégager un compartiment sans technicien sur place. Elle reste une décision
+du service central : l’administrateur saisit un motif de 10 à 500 caractères et
+ressaisit son mot de passe, le hub doit être en ligne, la cellule ne doit porter
+aucune opération en cours, et le nombre d’ouvertures est plafonné par cellule.
+Elle ne crée ni prêt ni retour et laisse une trace d’audit.
+
 ## 3.3 Limites assumées
 
-Le P0 couvre un casier, deux cellules, deux actifs principaux et quelques
-comptes préparés. Il ne prétend pas démontrer une fiabilité industrielle, une
+Le P0 est conçu pour un casier, deux cellules, deux actifs principaux et quelques
+comptes préparés; le prototype final n’a qu’une cellule physique. Il ne prétend pas démontrer une fiabilité industrielle, une
 disponibilité 24/7 ou un gain financier mesuré chez un client réel.
 
 L’autorisation métier hors ligne, Android, AI Vision, le multi-site, les
 intégrations ERP/CMMS, les analyses prédictives, les réservations récurrentes et
-une garantie anti-relais du QR sont hors périmètre. Le P0 dessert une seule
-institution par déploiement, avec des comptes préparés, sans inscription
-publique ni sélection d’institution. Ces limites protègent le parcours central
-et la date de livraison.
+une garantie anti-relais du QR sont hors périmètre : ces limites protègent le
+parcours central et la date de livraison. Le P0 dessert une seule institution
+par déploiement.
 
 # 4. Scénario de démonstration
+
+Le scénario qui suit est celui de la conception. Il reste la référence des
+essais automatisés et du simulateur de hub, qui expose deux cellules. La
+présentation du 17 décembre l’a suivi sur le casier réel avec une seule
+cellule, A1, et un seul actif physique : la lampe d’inspection de démonstration
+(`AEG-DEMO-004`), munie d’une étiquette UHF. Le refus pour calibration expirée a
+été montré sur un actif du catalogue qui n’est pas dans le casier.
 
 ## 4.1 Préparation
 
 Deux équipements comparables sont configurés :
 
-**Tableau 2 — Conditions initiales du scénario de démonstration.**
+**Tableau 3 — Conditions initiales du scénario de démonstration.**
 
 | Actif et cellule | Situation initiale | Résultat attendu |
 |---|---|---|
@@ -190,11 +251,14 @@ La présentation inclut au minimum :
 
 L’objectif final de répétabilité est de réussir **10 retraits et 10 retours
 consécutifs**, sans modification manuelle de PostgreSQL et sans double traitement
-causé par un rejeu.
+causé par un rejeu. Il a été atteint le 22 novembre 2026 avec le simulateur de
+hub, par un script piloté par machine (`docs/qualite/integration/`). Il n’a pas
+été tenté en série sur le casier réel, où la lecture RFID n’est pas assez
+régulière; la section 12 en rend compte.
 
 # 5. Utilisateurs et principaux parcours
 
-**Tableau 3 — Acteurs et parcours couverts par le P0.**
+**Tableau 4 — Acteurs et parcours couverts par le P0.**
 
 | Acteur | Besoin principal | Parcours P0 |
 |---|---|---|
@@ -219,6 +283,11 @@ actif est prêt. Une réservation peut être effectuée à distance; l’ouvertu
 ensuite la preuve locale. Pendant une opération, l’application consulte l’état de
 `LockerOperation` et affiche la décision serveur plutôt qu’un succès anticipé.
 
+Deux ajouts ont été autorisés le 25 novembre 2026, après la recette
+d’intégration : le technicien consulte l’**historique de ses propres
+réservations et prêts**, et il **change lui-même son mot de passe** (ADR-020).
+Aucun des deux ne lui donne accès aux données d’un autre compte.
+
 ## 5.2 Parcours de l’administrateur
 
 L’administration Web prépare le catalogue, les règles de calibration, les
@@ -227,85 +296,78 @@ prêts, les anomalies et l’audit. Un administrateur peut reconnaître une anom
 et documenter son intervention, mais ne peut pas la marquer arbitrairement comme
 résolue.
 
+Depuis le 12 décembre 2026, il peut aussi demander l’**ouverture à distance**
+d’une cellule, dans les limites décrites à la section 3.2. La demande passe par
+le service central comme toute autre commande; l’interface exige le motif et le
+mot de passe, puis affiche l’issue rapportée par le casier.
+
 ## 5.3 Navigation et identité visuelle
 
-La structure de navigation retenue le 23 septembre 2026 comprend trois sections
-sur iOS — **Équipements**, **Mon activité**, **Compte** — et six sections sur le
-Web — **Vue d'ensemble**, **Équipements**, **Réservations et prêts**, **Casiers**,
-**Anomalies**, **Audit**. Le scan QR appartient au parcours guidé de retrait ou de
-retour; il ne constitue pas une section indépendante. Cette organisation ne
-rajoute pas de gestion complète des utilisateurs au P0.
+Sur iOS, la navigation comprend trois sections : **Équipements**, **Mon
+activité** et **Compte**. Le scan QR appartient au parcours guidé de retrait ou
+de retour; il ne constitue pas une section indépendante.
 
-L'identité partagée s'appuie sur le bleu, le bleu sombre et l'indigo, avec des
-dégradés lumineux, des surfaces vitrées mesurées et des formes arrondies. Les
-deux plateformes doivent disposer d'un thème clair et d'un thème sombre
-cohérents. Les contrôles restent adaptés à chaque plateforme; l'identité commune
-n'impose pas une disposition identique sur téléphone et ordinateur.
+Sur le Web, les six sections prévues en septembre existent toujours, mais elles
+sont regroupées sous une barre supérieure à trois entrées : **Aujourd’hui** (la
+vue d’ensemble), **Parc** (équipements et casiers) et **Activité**
+(réservations et prêts, anomalies, audit). Une page publique de présentation et
+une page de connexion précèdent la console. Cette organisation n’ajoute pas de
+gestion complète des utilisateurs au P0.
+
+L’identité a évolué deux fois depuis la première version. Le traitement A,
+« Verre lumineux », retenu le 23 septembre, a été remplacé le 21 octobre par
+l’identité **« Lumière du hub »** : un fond clair minéral, une encre bleu nuit,
+un accent bleu, la police Geist sur le Web et SF Pro sur iOS, sans indigo. Une
+révision « verre et mouvement » a suivi le 9 décembre; elle est intégrée au
+Manager, et prête sur une branche pour iOS. Les deux plateformes offrent un
+thème clair et un thème sombre; le Manager est bilingue, français et anglais.
 
 La transparence et le mouvement soutiennent la hiérarchie sans masquer les
 statuts, les raisons de blocage ou les consignes physiques. Des surfaces opaques
-et une présentation sans animation doivent préserver l'usage lorsque ces effets
-sont réduits.
+et une présentation sans animation préservent l’usage lorsque ces effets sont
+réduits. Les sources de l’identité et des maquettes approuvées sont dans
+[`docs/design/`](../design/).
 
-Après la comparaison de deux traitements sur les mêmes données, en thèmes clair
-et sombre, Philippe a retenu le traitement A sur les deux plateformes le
-23 septembre 2026 : le statut précède l’identité de l’équipement, et la gestion des équipements Web
-associe une liste à un dossier détaillé. Restent à valider avant réalisation :
-les valeurs définitives des couleurs et des espacements, une police Web sous
-licence (SF Pro convient à l’application iOS, mais pas à une console Web
-publique), le libellé « Aucun empêchement détecté » et les états défavorables.
-Le [dossier de conception des interfaces](../design/asset-lifecycle/jeu-cahier.md)
-conserve les sources modifiables, la comparaison historique et la liste des
-écrans restants.
+## 5.4 Aperçu des interfaces réalisées
 
-## 5.4 Aperçu des interfaces (traitement A)
+Les figures 1 à 3 remplacent les illustrations du traitement A de la première
+version. Les écrans iOS des figures 1 et 2 sont des rendus du prototype SwiftUI
+du parcours technicien approuvé le 28 octobre 2026, dont l’application livrée
+reprend la structure et les étapes. L’écran Web de la figure 3 est une capture d’Aegis
+Manager tel qu’il est livré sur `dev`, alimenté par les données fictives de son
+mode aperçu. Toutes les données affichées sont des données de démonstration.
 
-Les figures 1 à 3 illustrent le traitement visuel A, « Verre lumineux »,
-retenu par Philippe le 23 septembre 2026 pour iOS et pour le Web. Elles
-proviennent d’un
-prototype statique alimenté par un seul jeu de données fictives, cohérent avec
-les contrats : casier `AEGIS-DEMO-01`, mercredi 16 septembre 2026, heure du
-casier. Les écrans iOS montrent des **étapes successives** d’un même parcours.
-L’écran Web de la figure 3 montre le **même instant** que le catalogue de la
-figure 1, vu par l’administrateur. Ces illustrations ne constituent pas une
-spécification prête à implémenter; les états défavorables et les écrans
-restants sont listés à la section 10.4.
+![Catalogue iOS : Multimètre 1 prêt, Multimètre 2 bloqué](figures/renders/ios/catalogue.png){width=42%}
+![Feuille « Réserver » de Multimètre 1](figures/renders/ios/reserver.png){width=42%}
 
-![Catalogue iOS : Multimètre 1 prêt, Multimètre 2 bloqué](../design/asset-lifecycle/prototype/renders/ios/a/light/02-catalogue.png){width=42%}
-![Détail de Multimètre 1 et feuille « Réserver »](../design/asset-lifecycle/prototype/renders/ios/a/light/03-detail-reserver.png){width=42%}
+**Figure 1 — Aegis Mobile : consulter, puis réserver.** À gauche, le catalogue
+place le statut avant l’identité : MM-001 est « Prêt », MM-002 est « Bloqué »
+avec sa raison, « Calibration expirée depuis le 8 sept. 2026 ». À droite, la
+feuille « Réserver » borne l’heure de retour par la fermeture du casier,
+calculée par le serveur, et rappelle que la réservation n’ouvre aucune porte.
+*Statut : rendus du prototype SwiftUI approuvé; données fictives.*
 
-**Figure 1 — Aegis Mobile : consulter, puis réserver (10 h 30 et 10 h 31).** À
-gauche, le catalogue place le statut avant l’identité : MM-001 est « Prêt »,
-MM-002 est « Bloqué » avec sa raison, « Calibration expirée depuis le
-8 sept. 2026 ». À droite, la feuille « Réserver » borne l’heure de retour par la
-fermeture du casier, calculée par le serveur (`currentWindow`), et rappelle que
-la réservation n’ouvre aucune porte. *Statut : illustration du traitement
-retenu; données fictives.*
+![Retrait guidé : le code s’affiche sur le casier](figures/renders/ios/code-en-attente.png){width=42%}
+![Retrait guidé : retrait confirmé par le serveur](figures/renders/ios/retrait-confirme.png){width=42%}
 
-![Retrait guidé : code affiché sur le casier et scanner simulé](../design/asset-lifecycle/prototype/renders/ios/a/light/05-retrait-scanner.png){width=42%}
-![Mon activité : prêt actif après confirmation du serveur](../design/asset-lifecycle/prototype/renders/ios/a/light/06-pret-actif.png){width=42%}
+**Figure 2 — Aegis Mobile : preuve locale, puis retrait confirmé.** À gauche,
+l’opération attend la preuve locale : le code s’affiche sur le casier et
+l’application invite à le scanner. Les six étapes — demande, code du casier,
+autorisation, commande, porte, vérification — suivent l’état de l’opération lu
+auprès du service central. À droite, le retrait n’est déclaré confirmé qu’après
+la décision du serveur à partir des observations du casier; l’échéance du prêt
+reprend l’heure de la réservation. *Statut : rendus du prototype SwiftUI
+approuvé; données fictives.*
 
-**Figure 2 — Aegis Mobile : preuve locale, puis prêt confirmé (10 h 39 et
-10 h 43).** À gauche, l’opération attend la preuve locale : le code est affiché
-sur le casier, le compte à rebours reflète le défi de 60 s et l’écran rappelle
-qu’aucune porte n’est ouverte. Le viseur est une **simulation** sans secret
-réel. À droite, le prêt n’apparaît qu’après la confirmation du serveur à partir
-des observations du casier; son échéance reprend l’heure de la réservation. Les
-étapes intermédiaires (accès autorisé, commande transmise, déverrouillage
-lancé, porte ouverte, vérification) existent mais ne sont pas illustrées.
-*Statut : illustration; scanner simulé.*
+![Aegis Manager : page « Aujourd’hui »](figures/renders/web/aujourdhui.png){width=100%}
 
-![Aegis Manager : gestion des équipements avec dossier de MM-002](../design/asset-lifecycle/prototype/renders/web/a/light/02-equipements.png){width=100%}
-
-**Figure 3 — Aegis Manager : gestion des équipements (10 h 30, même instant que
-la figure 1).** La liste et le dossier de MM-002 présentent le diagnostic
-opérationnel calculé par le serveur (`AdminAssetView.operationalDiagnostic`) :
-des empêchements non personnels, ici la calibration expirée. Ce diagnostic
-n’est ni la disponibilité opérationnelle d’un technicien ni une autorisation;
-une liste vide signifie seulement qu’aucun empêchement non personnel n’est
-détecté. La disponibilité et les faits dérivés restent en lecture seule; seuls
-les réglages administratifs sont modifiables. *Statut : illustration conforme au
-contrat REST v1.3; libellé d’institution fictif.*
+**Figure 3 — Aegis Manager : « Aujourd’hui ».** La page d’accueil de
+l’administrateur résume ce qui demande une action : l’anomalie à traiter en
+premier, les prêts en retard, l’état du casier, les opérations en cours et les
+réservations actives. Chaque tuile mène à la liste filtrée correspondante. La
+disponibilité et les faits dérivés restent en lecture seule : la page ne permet
+ni de forcer un état ni de clore une anomalie. *Statut : capture de
+l’application livrée, en mode aperçu; données fictives.*
 
 # 6. Architecture globale et frontières de confiance
 
@@ -344,7 +406,7 @@ faits; ils ne confirment pas seuls une transition métier. *Statut : normatif
 
 ## 6.1 Responsabilités
 
-**Tableau 4 — Responsabilités et limites de confiance des composantes.**
+**Tableau 5 — Responsabilités et limites de confiance des composantes.**
 
 | Composante | Responsabilité | Limite de confiance |
 |---|---|---|
@@ -353,7 +415,8 @@ faits; ils ne confirment pas seuls une transition métier. *Statut : normatif
 | Aegis Control | Décisions métier, transactions, contrats et audit | Ne transforme pas une intention en fait physique |
 | PostgreSQL | Contraintes, atomicité, historique, déduplication et boîte d’envoi transactionnelle | Ne décide pas qu’un mouvement a eu lieu |
 | Broker MQTT | Authentification, ACL et transport | Ne transforme pas les messages et n’accorde aucun droit |
-| Hub ESP32 | Affichage, contrôles techniques, ciblage et acquisition | N’évalue ni l’utilisateur ni la disponibilité opérationnelle |
+| Hub ESP32 | Contrôles techniques, ciblage, acquisition et pilotage de l’écran | N’évalue ni l’utilisateur ni la disponibilité opérationnelle |
+| Nœud d’affichage | Affiche le QR et les résultats que le hub lui transmet par I2C (ADR-019) | Aucun réseau; ne reçoit que des instructions d’affichage |
 | Cellule | Actionnement et observation locale | Aucun réseau IP, MQTT ou droit métier |
 
 ## 6.2 Frontières et flux interdits
@@ -368,7 +431,8 @@ Les flux suivants sont interdits :
 - iOS ou React vers MQTT ou une serrure;
 - hub ou cellule vers PostgreSQL;
 - cellule vers Internet;
-- création d’une commande avant la validation du contrôle local;
+- création d’une commande de retrait ou de retour avant la validation du
+  contrôle local;
 - confirmation d’un prêt à partir d’un ACK ou d’un simple délai;
 - exposition du secret du QR dans une réponse REST, une trace ou une vue Web.
 
@@ -384,9 +448,17 @@ erDiagram
     USER {
         uuid id PK
         string displayName
+        string email
         string role
         string maximumAccessLevel
         string status
+        int credentialVersion
+    }
+    BROWSER_SESSION {
+        uuid id PK
+        uuid userId FK
+        datetime expiresAt
+        datetime revokedAt
     }
     ASSET_MODEL {
         uuid id PK
@@ -452,6 +524,7 @@ erDiagram
         uuid userId FK
         uuid assetId FK
         uuid compartmentId FK
+        string reason
         datetime expiresAt
     }
     PHYSICAL_OBSERVATION {
@@ -476,6 +549,7 @@ erDiagram
         uuid entityId
         datetime occurredAt
     }
+    USER ||--o{ BROWSER_SESSION : ouvre
     USER ||--o{ RESERVATION : cree
     ASSET_MODEL ||--o{ ASSET : decrit
     ASSET ||--o{ ASSET_IDENTIFIER : possede
@@ -501,6 +575,14 @@ erDiagram
 cahier autonome pour comprendre les identifiants, états et échéances qui portent
 le parcours. Les types SQL, contraintes et attributs techniques complets sont
 précisés dans le modèle PostgreSQL détaillé. *Statut : normatif, vue simplifiée.*
+
+Trois ajouts distinguent ce modèle de celui de septembre. La table
+`browser_sessions` porte les sessions révocables du Manager, et
+`users.credential_version` invalide les jetons émis avant un changement de mot
+de passe (section 11.2). `locker_operations.type` admet `MANAGER_OPEN` en plus
+de `CHECKOUT` et de `RETURN`; une telle opération porte un motif (`reason`) et
+ne vise aucun actif. Le schéma livré compte 22 tables, construites par
+15 migrations Flyway versionnées, toutes additives.
 
 Le modèle sépare notamment :
 
@@ -563,7 +645,8 @@ confirmation physique.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> REQUESTED : action utilisateur
+    [*] --> REQUESTED : retrait ou retour demandé
+    [*] --> AUTHORIZED : ouverture à distance (ADR-021)
     REQUESTED --> AWAITING_LOCAL_PROOF : défi créé
     AWAITING_LOCAL_PROOF --> AUTHORIZED : QR consommé et gardes revalidées
     AUTHORIZED --> COMMAND_SENT : commande publiée
@@ -578,21 +661,26 @@ stateDiagram-v2
 ```
 
 **Figure 8 — Chemin principal d’une opération de casier.** Les sorties anormales
-principales sont résumées au tableau 5. *Statut : normatif, chemin principal.*
+principales sont résumées au tableau 6. Une ouverture à distance naît
+`AUTHORIZED`, sans défi QR, puis suit le même parcours. *Statut : normatif,
+chemin principal.*
 
 Le diagramme montre le chemin nominal et les sorties anormales les plus
 représentatives. Toute étape non terminale peut être interrompue selon les règles
 suivantes :
 
-**Tableau 5 — Sorties anormales d’une opération de casier.**
+**Tableau 6 — Sorties anormales d’une opération de casier.**
 
 | Situation | État terminal | Condition de sûreté |
 |---|---|---|
 | Refus métier avant une commande | `FAILED` | Aucune ouverture n’a pu se produire |
 | Défi local arrivé à échéance | `EXPIRED` | Aucune commande de serrure n’a été créée |
+| Cinq secrets erronés, annulation, redémarrage ou perte du hub avant la commande | `FAILED` | Le défi est invalidé et l’écran effacé; aucune commande |
+| Commande explicitement rejetée par le hub, sans déverrouillage | `FAILED` | Le rejet est audité; aucune ouverture |
 | Délai après commande, porte certainement restée fermée | `EXPIRED` | Le casier est joignable, la situation physique est connue et aucune interaction ambiguë n’a eu lieu; une simple porte fermée au dernier instant ne suffit pas |
 | Appareil hors ligne ou résultat physique incertain | `ANOMALY` | Une ouverture a pu se produire ou la preuve est incomplète |
 | Mauvais actif ou porte non refermée | `ANOMALY` | Une intervention et une nouvelle preuve sont nécessaires |
+| Lecteur RFID en défaut après la fermeture | `ANOMALY` | Aucune présence ni absence n’est conclue sans lecture fiable |
 
 `CONFIRMED`, `FAILED`, `EXPIRED` et `ANOMALY` sont terminaux pour une opération.
 Une nouvelle tentative crée un nouvel identifiant; elle ne réactive jamais une
@@ -600,14 +688,14 @@ ancienne opération.
 
 Les délais métier ne définissent pas la durée d’alimentation de la serrure.
 
-**Tableau 6 — Repères temporels du P0.**
+**Tableau 7 — Repères temporels du P0.**
 
 | Repère | Début et durée | Conséquence |
 |---|---|---|
 | Réservation | Immédiate, jusqu’à `reservedUntil` choisi dans la plage d’exploitation | Expire sans retrait confirmé, sauf retrait déjà autorisé ou physiquement incertain; au retrait, cette heure devient `Loan.dueAt` |
 | Défi QR | À sa création; maximum retenu de 60 s, borné par l’horaire et la réservation applicable | Sans validation avant l’échéance, aucune commande de serrure; le prêt reste inchangé |
 | Fenêtre physique | **120 s à partir de `authorizedAt`**, après validation du QR | Aucun essai ne prolonge la fenêtre; à échéance, `EXPIRED` si la situation est sûre, `ANOMALY` si elle est incertaine |
-| Impulsion du verrou | À l’actionnement; limite à déterminer à partir de la fiche du verrou et des essais | Limitation locale indépendante des 120 s métier; sortie inactive au démarrage |
+| Impulsion du verrou | À l’actionnement; 300 ms sur le banc, valeur encore provisoire | Limitation locale indépendante des 120 s métier; sortie inactive au démarrage |
 | Échéance du prêt | `dueAt` reprend `reservedUntil` lors du retrait confirmé | Son dépassement indique un retard, sans rendre l’actif disponible |
 
 ## 7.5 Anomaly
@@ -619,20 +707,19 @@ reconnaissance n’est donc pas une étape obligatoire avant la résolution. Une
 récidive crée une nouvelle anomalie. L’historique précédent n’est ni rouvert ni
 supprimé.
 
-La figure 9 illustre cette règle dans l’administration Web. À 11 h 04, une
-lecture hors opération observe MM-001 dans A1 alors que son prêt est actif :
-le service central ouvre l’anomalie `ASSET_PRESENT_WITH_ACTIVE_LOAN`, sans
-terminer le prêt ni rendre l’actif disponible.
+La figure 9 illustre cette règle dans Aegis Manager. Trois anomalies sont
+ouvertes; la première signale qu’un équipement attendu dans la cellule A1 n’a
+pas été observé.
 
-![Aegis Manager : dossier d’anomalie et dialogue « Reconnaître »](../design/asset-lifecycle/prototype/renders/web/a/light/04-anomalie.png){width=100%}
+![Aegis Manager : liste des anomalies et dossier sélectionné](figures/renders/web/anomalies.png){width=100%}
 
-**Figure 9 — Reconnaître une anomalie sans la résoudre (11 h 20).** Le dossier
-présente des preuves normalisées, sans message MQTT brut : fermeture de A1 et
-absence de MM-001 lors du retrait, puis présence hors opération. Le dialogue
-exige une note; la reconnaissance ne clôt ni l’anomalie ni le prêt. Aucun bouton
-ne permet de la déclarer résolue : seule une nouvelle observation cohérente du
-casier la résoudra. *Statut : illustration; nom du titulaire et forme détaillée
-des preuves fictifs, en attente de contrat.*
+**Figure 9 — Reconnaître une anomalie sans la résoudre.** Le dossier présente
+la gravité, le statut, la cellule et l’équipement, puis les preuves normalisées,
+sans message MQTT brut. Le bouton « Reconnaître » documente la prise de
+connaissance; l’écran précise qu’il ne résout pas l’anomalie. Aucun bouton ne
+permet de la déclarer résolue : seule une nouvelle observation cohérente du
+casier le fera. *Statut : capture de l’application livrée, en mode aperçu;
+données fictives.*
 
 # 8. Flux de données et parcours retrait/retour
 
@@ -669,7 +756,7 @@ normatif.*
 
 ## 8.2 Données échangées
 
-**Tableau 7 — Canaux, données et protections.**
+**Tableau 8 — Canaux, données et protections.**
 
 | Canal | Flux principal | Protections attendues |
 |---|---|---|
@@ -739,21 +826,19 @@ Le QR et l’accusé de commande sont des étapes nécessaires, mais insuffisant
 Le prêt est créé avec la confirmation de l’actif attendu, dans la bonne cellule,
 après la séquence de porte requise.
 
-La figure 12 montre comment l’administrateur relit cette séquence une fois
-l’opération terminée. La chronologie reprend les horodatages de l’opération
-enregistrés par le service central; elle distingue l’accusé de commande
-(« Déverrouillage lancé ») de l’ouverture observée de la porte et du retrait
-confirmé.
+La figure 12 montre ce que l’administrateur relit dans Aegis Manager. La page
+« Réservations et prêts » sépare les réservations, les prêts et les opérations
+physiques; le dossier de droite donne la chronologie enregistrée par le service
+central.
 
-![Aegis Manager : prêt actif et chronologie du retrait](../design/asset-lifecycle/prototype/renders/web/a/light/03-reservations-prets.png){width=100%}
+![Aegis Manager : réservations et dossier d’une réservation](figures/renders/web/reservations.png){width=100%}
 
-**Figure 12 — Chaîne de possession d’un retrait (11 h 20).** Le prêt de MM-001
-est actif et n’est pas en retard. La chronologie va de la demande de retrait à
-10 h 39 min 37 s jusqu’au retrait confirmé à 10 h 42 min 00 s, dans la fenêtre
-physique de 120 s ouverte à l’autorisation (10 h 40 min 05 s). La vue est en
-lecture seule : aucune fin de prêt, confirmation ou restitution forcée.
-*Statut : illustration; le nom du titulaire est fictif, car le contrat n’expose
-que son identifiant.*
+**Figure 12 — Chaîne de possession vue par l’administrateur.** La réservation
+sélectionnée est active. Le dossier rappelle qu’une réservation n’ouvre aucune
+porte et ne crée aucun prêt, puis présente sa chronologie. La vue est en lecture
+seule : aucune fin de prêt, confirmation ou restitution forcée. La piste d’audit
+complète, paginée, se consulte sous « Audit ». *Statut : capture de
+l’application livrée, en mode aperçu; données fictives.*
 
 ## 8.4 Retour
 
@@ -818,18 +903,23 @@ une clé `Idempotency-Key`; les erreurs suivent `application/problem+json` avec 
 code métier stable. Les routes suivantes suffisent à comprendre le parcours sans
 consulter le catalogue complet :
 
-**Tableau 8 — Routes REST essentielles au scénario.**
+**Tableau 9 — Routes REST essentielles au scénario.**
 
 | Intention | Route principale | Autorisation et résultat |
 |---|---|---|
-| Ouvrir une session | `POST /auth/login` | Compte préparé; retourne un jeton expirant |
+| Ouvrir une session | `POST /auth/login` | Compte préparé; retourne un jeton expirant et, pour le Manager, pose le témoin de session |
+| Prolonger ou fermer la session Web | `POST /auth/session/refresh` et `POST /auth/session/revoke` | Navigateur porteur du témoin; nouveau jeton, ou révocation de la session |
+| Changer son mot de passe | `POST /auth/password` | Compte connecté; révoque ses sessions et ses jetons antérieurs |
 | Consulter les actifs | `GET /assets` | Technicien; disponibilité contextualisée |
 | Réserver | `POST /reservations` | Technicien; crée une réservation `ACTIVE` ou refuse |
 | Préparer le retrait | `POST /reservations/{id}/checkout` | Titulaire; crée une opération en attente de preuve locale |
 | Autoriser localement | `POST /locker-operations/{id}/authorize-local` | Initiateur; consomme le défi QR et retourne `202` |
 | Suivre une opération | `GET /locker-operations/{id}` | Initiateur; état serveur jusqu’au terminal |
 | Préparer le retour | `POST /loans/{id}/return` | Titulaire; crée une opération de retour |
+| Consulter son historique | `GET /me/reservations` et `GET /me/loans` | Technicien; ses propres réservations et prêts seulement |
 | Superviser les anomalies | `GET /admin/anomalies` et `POST /admin/anomalies/{id}/acknowledge` | Administrateur; lecture et reconnaissance seulement |
+| Superviser les casiers | `GET /admin/lockers` et `GET` ou `PUT` `…/operating-schedule` | Administrateur; état, erreurs d’appareil et horaire |
+| Ouvrir une cellule à distance | `POST /admin/lockers/{lockerId}/compartments/{compartmentId}/manager-openings` | Administrateur; motif et mot de passe exigés (ADR-021) |
 
 Trois données serveur rendent ces parcours utilisables sans déplacer les règles
 métier dans les interfaces. Le statut du casier expose la plage ouverte, sa fin
@@ -844,7 +934,7 @@ Le rail MQTT est versionné sous `aegis/v1/lockers/{lockerId}`. QoS 1 autorise
 des doublons : le service central et le micrologiciel dédupliquent avec
 `messageId`, `operationId`, l’expiration et l’état courant.
 
-**Tableau 9 — Sujets MQTT du P0.**
+**Tableau 10 — Sujets MQTT du P0.**
 
 | Suffixe du sujet | Sens | QoS / rétention |
 |---|---|---|
@@ -869,7 +959,11 @@ Exemple abrégé d’une commande après consommation valide du défi QR :
 ```
 
 Chaque hub possède une identité et des listes de contrôle d’accès limitées à son
-propre casier. TLS est obligatoire pour le hub réel. La commande porte sa propre
+propre casier. TLS est obligatoire pour le hub réel, qui rejoint le courtier de
+préproduction sur le port 8883. Les instructions d’affichage, qui contiennent le
+secret du défi, sont chiffrées dans la boîte d’envoi de PostgreSQL (AES-256-GCM,
+clés hors de la base, ADR-015) : le secret n’existe en clair que dans le message
+destiné au hub, protégé par TLS. La commande porte sa propre
 échéance (`expiresAt`); le hub refuse une commande reçue après celle-ci, destinée
 à une autre cellule ou déjà exécutée.
 
@@ -882,9 +976,13 @@ visible sur l’écran.
 
 # 9. Architecture physique du prototype
 
-## 9.1 Forme du prototype
+Les sections 9.1 à 9.3 décrivent la conception physique visée, telle qu’elle a
+été remise le 23 septembre. La section 9.4 décrit le casier réellement
+construit, qui n’en réalise qu’une partie.
 
-Le prototype P0 se compose d’un hub (concentrateur) et de deux cellules
+## 9.1 Forme prévue du prototype
+
+La conception prévoit un hub (concentrateur) et deux cellules
 identiques. Le hub porte l’écran du QR, le calcul et la seule connexion réseau;
 chaque cellule forme un compartiment complet avec sa porte, son verrou, sa
 détection de porte et son identification d’actif. Le rendu de la figure 14
@@ -901,16 +999,16 @@ connectique (M12 proposé, RJ45 en repli) restent soumis aux POC. Les voyants
 illustrent un état technique; ils n’affichent pas la disponibilité
 opérationnelle d’une personne, que seul le service central calcule. Dans ce
 rendu, l’écran apparaît sur une porte de service du hub; cet emplacement, comme
-les connecteurs M12 représentés, est illustratif ou proposé, pas une décision de
-construction. *Statut : modèle d’intention non coté, réalisé par Yoël Jimmy
-Razafindretsa.*
+les connecteurs M12 représentés, est illustratif. Le casier construit n’a qu’une
+cellule et n’utilise pas de M12. *Statut : modèle d’intention non coté, réalisé
+par Yoël Jimmy Razafindretsa; ne représente pas le casier présenté.*
 
 ![Vue avant et arrière du hub et des deux cellules](../diagrams/architecture-physique/architecture-physique-vues.svg){width=100%}
 
 **Figure 15 — Faces avant et arrière du prototype.** À l’avant, l’écran du hub
 et les portes A1 et A2; à l’arrière, l’alimentation et un port par cellule.
-Chaque cellule ne possède ni écran ni client MQTT. *Statut : schéma de principe,
-disposition illustrative.*
+Chaque cellule ne possède ni écran ni client MQTT. *Statut : schéma de principe
+de la conception; seule A1 a été construite.*
 
 ## 9.2 Topologie retenue
 
@@ -924,9 +1022,9 @@ figure 16 représente cette étoile.
 
 **Figure 16 — Étoile à deux départs indépendants.** ADR-002 accepte deux ports,
 deux câbles et deux segments RS-485 indépendants, chacun transportant données et
-alimentation. Le brochage, les protections, le protocole local et le budget de
-puissance restent soumis au POC. *Statut : topologie acceptée; réalisation à
-qualifier.*
+alimentation. Un seul segment a été réalisé et qualifié au banc; le second
+départ n’a pas été construit. *Statut : topologie acceptée (ADR-002);
+réalisation partielle, voir la section 9.4.*
 
 ## 9.3 Composition d’une cellule
 
@@ -935,12 +1033,52 @@ avec le hub jusqu’au verrou, au capteur de porte et à l’identification.
 
 ![Composition fonctionnelle d’une cellule](../diagrams/architecture-physique/architecture-physique-cellule.svg){width=100%}
 
-**Figure 17 — Responsabilités locales d’une cellule.** Le M12 codé A à 5 contacts est la
-recommandation actuelle pour la revue d’équipe. Il n’est pas accepté tant que la
-référence, le courant, le câble, le brochage et les protections ne sont pas
-validés. Le RJ45 propriétaire demeure une option initiale de repli économique,
-avec un risque de confusion Ethernet/PoE à maîtriser. *Statut : proposition à
-qualifier par POC.*
+**Figure 17 — Responsabilités locales d’une cellule.** Le M12 codé A à
+5 contacts, recommandé en septembre, n’a pas été retenu : le prototype utilise
+le repli économique alors envisagé, des borniers RJ45 et un câble Cat6. Le
+capteur de porte séparé a lui aussi été remplacé, par l’interrupteur du loquet.
+*Statut : schéma de la conception; composition réelle à la section 9.4.*
+
+## 9.4 Prototype réalisé au 17 décembre 2026
+
+Le casier présenté comprend un hub et **une seule cellule, A1**. La cellule A2
+n’a pas été construite. La conception physique et l’assemblage sont le travail
+de Yoël Jimmy Razafindretsa.
+
+- **Hub.** Une carte Freenove ESP32-WROVER exécute le micrologiciel Arduino
+  `firmware/locker-controller`, version 0.5.1. Elle porte le Wi-Fi, le client
+  MQTT sur TLS et, depuis le 12 décembre, les broches de la cellule A1, que le
+  hub sert alors comme cellule locale.
+- **Écran.** Un nœud d’affichage distinct, une carte Freenove FNK0103 à écran de
+  3,2 po (240 × 320), est esclave I2C du hub (ADR-019). Il affiche le QR du
+  défi, que l’iPhone a lu pour la première fois le 25 novembre.
+- **Verrou.** Un loquet pivotant de 12 V est commandé par un module MOSFET,
+  protégé par une diode 1N5408, avec une impulsion de 300 ms.
+- **Porte.** Il n’y a pas de capteur de porte séparé : l’état de la porte est
+  déduit de l’interrupteur intégré au loquet, décision prise le 25 novembre. Un
+  fil débranché se lit « porte ouverte », le côté sûr.
+- **Identification.** Un lecteur UHF M5Stack U107 est réglé à chaque démarrage
+  sur la bande nord-américaine, de 902 à 928 MHz.
+- **Alimentation.** Un adaptateur de 19 V alimente le verrou; un convertisseur
+  abaisseur fournit le 5 V au hub, à l’écran et au lecteur. Les fusibles prévus
+  n’ont pas été installés.
+- **Liaison RS-485.** Un segment a été qualifié au banc à 115 200 bauds, avec
+  des modules à direction automatique, des borniers RJ45 et un câble Cat6, puis
+  utilisé le 25 novembre entre le hub et une cellule distincte
+  (`firmware/cell-controller`). Le protocole local est une trame ASCII propre au
+  projet, protégée par un CRC-16. Depuis le 12 décembre, A1 est câblée
+  directement sur le hub : ce segment n’est plus dans son chemin.
+
+**Écarts sans décision formelle.** L’ADR-002, qui accepte l’étoile RS-485 à deux
+départs, reste la décision en vigueur. Aucun ADR ne consigne l’abandon de A2, le
+rattachement direct de A1 au hub ni le remplacement du M12 par le RJ45 : ce sont
+des replis de fin de session, signalés ici comme tels plutôt que présentés
+comme des décisions.
+
+Le simulateur de hub (`tools/hub-simulator`) reste la référence des essais
+logiciels. Il expose les deux cellules et rejoue par scénario les défauts que
+le matériel ne permet pas de provoquer à volonté : redémarrage, messages
+tardifs, rejeu, perte de connexion.
 
 # 10. Choix technologiques et ADR importants
 
@@ -950,7 +1088,8 @@ Les technologies ne sont pas justifiées par préférence. Pour chaque décision
 l’équipe part du besoin observable du P0, relève les contraintes qui empêchent
 une solution plus simple, compare les options, puis fixe une preuve capable de
 réfuter le choix. Les termes « retenu » et « proposé » conservent ici le statut
-des ADR : une solution proposée doit encore réussir son arbitrage ou son POC.
+des ADR. Le raisonnement et le tableau 11 sont ceux de la conception; la
+section 12 indique quelles preuves ont été obtenues.
 
 **Une autorité, puis des données fiables.** Réservation, prêt, autorisation et
 audit doivent recevoir une seule interprétation, même si un client est modifié
@@ -981,6 +1120,9 @@ au clavier : un client React séparé consomme la même API, sans accès direct 
 données ni au courtier. Les deux clients suivent une opération par lecture REST
 ciblée, environ chaque seconde (ADR-006), et s’authentifient par un JWT signé de
 60 minutes, conservé dans Keychain sur iOS et en mémoire sur le Web (ADR-007).
+Depuis novembre, le Manager s’appuie en plus sur une session de navigateur
+révocable (ADR-016) : elle survit au rechargement de la page sans confier de
+jeton durable au JavaScript.
 
 **Un casier physique qui exécute sans décider.** Chaque cellule doit recevoir
 données et alimentation sans radio ni autorité, et une panne sur un départ ne
@@ -990,12 +1132,13 @@ prévus; ses paramètres — 60 s au plus, usage unique, cinq secrets erronés �
 découlent du besoin de limiter la copie et le rejeu (ADR-009). Enfin, la présence
 d’un actif ne doit pas être déclarée par l’utilisateur : l’identification doit
 être automatique et propre à chaque cellule, ce qui oriente vers un lecteur RFID
-UHF local, encore à éprouver par POC (ADR-003, proposé).
+UHF local. Son POC n’ayant été que partiellement concluant, l’ADR-003 est resté
+à l’état de proposition.
 
-Le tableau 10 détaille, pour chaque besoin, les options écartées et la preuve
+Le tableau 11 détaille, pour chaque besoin, les options écartées et la preuve
 qui pourra réfuter le choix.
 
-**Tableau 10 — Besoins, alternatives et solutions techniques.**
+**Tableau 11 — Besoins, alternatives et solutions techniques.**
 
 | Besoin à satisfaire | Contraintes du P0 | Options examinées et limites | Solution retenue ou proposée | Preuve attendue |
 |---|---|---|---|---|
@@ -1003,12 +1146,12 @@ qui pourra réfuter le choix.
 | Administrer un catalogue et superviser les anomalies depuis un poste courant | Parcours denses, clavier, navigateur et accessibilité Web; aucune connexion directe à PostgreSQL ou MQTT | Des vues servies par Spring pourraient aussi respecter les règles métier. React est retenu pour un client interactif séparé consommant l’API; cette séparation impose en contrepartie sa propre construction et ses tests | **React et TypeScript**, base technique du client Web | Parcours réalisables au clavier, focus visible, erreurs nommées et accès uniquement par l’API |
 | Appliquer une seule décision métier aux clients et au casier | Réservation, prêt, autorisation, audit et idempotence doivent rester cohérents et transactionnels; équipe de deux personnes | Des règles dans iOS, React ou le firmware seraient contournables et divergentes. Des microservices ajouteraient des pannes et déploiements distribués sans besoin de charge démontré | **Spring Boot en monolithe modulaire**, retenu par l’ADR-001 | Un client contourné reste refusé par le serveur; les gardes et transitions sont testées atomiquement |
 | Conserver contraintes, historique et concurrence sans perte silencieuse | Une seule réservation et un seul prêt actifs par actif; migrations reproductibles; historique non destructif | Une base embarquée pourrait servir un petit backend, mais supporte moins bien l’accès concurrent de l’API et de la tâche de publication; PostgreSQL fournit index uniques partiels, verrous de ligne et transactions concurrentes. Un stockage documentaire reste possible mais demanderait une autre démonstration des invariants | **PostgreSQL avec Flyway** | Migrations sur base vierge et existante, contraintes d’unicité et test de concurrence sur deux réservations |
-| Échanger commandes, événements et disponibilité avec un hub qui peut se déconnecter | Communication bidirectionnelle, reconnexion, messages tardifs, doublons et identité propre au hub; le téléphone n’est jamais le canal d’ouverture | Un transport BLE pourrait conserver une autorité serveur, mais utiliser le téléphone comme relais ajouterait une dépendance exclue de notre architecture. Aucun besoin de longue portée ne justifie ici une liaison LoRa et sa passerelle. HTTP avec interrogation périodique reste possible; MQTT est retenu pour le modèle commandes/événements et la signalisation de disponibilité | **Wi-Fi, Mosquitto local et MQTT 3.1.1**, identité/secret par hub, TLS et ACL retenus par l’ADR-004 | ACL et TLS, Last Will, reconnexion, message expiré et rediffusion QoS 1 sans second effet |
+| Échanger commandes, événements et disponibilité avec un hub qui peut se déconnecter | Communication bidirectionnelle, reconnexion, messages tardifs, doublons et identité propre au hub; le téléphone n’est jamais le canal d’ouverture | Un transport BLE pourrait conserver une autorité serveur, mais utiliser le téléphone comme relais ajouterait une dépendance exclue de notre architecture. Aucun besoin de longue portée ne justifie ici une liaison LoRa et sa passerelle. HTTP avec interrogation périodique reste possible; MQTT est retenu pour le modèle commandes/événements et la signalisation de disponibilité | **Wi-Fi, Mosquitto et MQTT 3.1.1**, identité/secret par hub, TLS et ACL retenus par l’ADR-004; courtier local en développement, hébergé en préproduction | ACL et TLS, Last Will, reconnexion, message expiré et rediffusion QoS 1 sans second effet |
 | Relier le hub aux deux cellules en transportant données et alimentation sur un câble dédié | Un départ direct par cellule, environnement câblé, diagnostic A1/A2 et absence de radio ou d’autorité dans une cellule | BLE ou Wi-Fi imposeraient radio, configuration et alimentation dans chaque cellule sans transporter la puissance. I²C ou UART logique sont plus sensibles hors carte. Une étoile RS-485 passive avec A/B réunis crée un seul bus et ne fournit pas l’isolation attendue | **Deux segments RS-485 point à point indépendants**, topologie retenue par l’ADR-002; connectique et protection proposées | A1 n’actionne jamais A2; mesures d’erreurs, chute de tension, déconnexion et reprise sur chaque départ |
 | Contrôler l’écran, le réseau et les E/S sans système d’exploitation généraliste | Sorties sûres, Wi-Fi, affichage du QR et E/S dans un prototype limité | Un Raspberry Pi serait capable d’assurer ces fonctions, mais aucun besoin applicatif de Linux n’est établi ici. L’ESP32 limite la pile à maintenir, sous réserve de vérifier mémoire, interfaces et broches disponibles | **ESP32**, référence exacte conditionnée aux broches et aux essais | Sorties inactives au démarrage, QR affiché, deux liaisons locales disponibles et reconnexion réseau maîtrisée |
 | Exiger un défi lu sur le hub avant l’ouverture | Un code statique ne suffit pas; le hub ne décide jamais du droit; aucun canal téléphone–serrure | Un QR statique serait recopiable durablement. BLE et NFC demanderaient une autre intégration radio ou de proximité à qualifier. Le QR utilise l’écran et la caméra déjà prévus, sans promettre d’empêcher un relais par photo ou vidéo | **Défi QR éphémère lié à l’opération, à usage unique, 60 s maximum et 5 secrets erronés**, retenu par l’ADR-009; fréquence des préparations à qualifier | Mauvais utilisateur, expiration et rejeu refusés; lecture mesurée sur l’écran et l’iPhone réels |
 | Identifier automatiquement l’actif observé dans la bonne cellule | L’utilisateur ne doit pas pouvoir confirmer librement la présence; la cellule voisine et un tag extérieur ne doivent pas être confondus avec la cible | QR ou NFC sur l’actif exigent une lecture manuelle. Un tag BLE exige pile et gestion radio. Un lecteur UHF global identifie des tags, mais localise mal le compartiment | **RFID UHF local par cellule à éprouver**, proposé par l’ADR-003; repli QR/NFC d’identité avec mesure de présence | POC avec orientations, matériaux, cellule voisine, tag extérieur, faux positifs, faux négatifs et seuils fixés avant l’essai |
-| Reproduire l’environnement sur les deux postes et le jour de la démonstration | PostgreSQL, courtier et service doivent démarrer avec des versions et secrets contrôlés | Les installations manuelles dérivent entre postes et rendent le diagnostic de la démonstration dépendant de la machine | **Docker Compose** pour les services de développement et de démonstration | Démarrage documenté depuis un poste préparé, migrations appliquées et vérifications de santé réussies |
+| Reproduire l’environnement sur les deux postes et le jour de la démonstration | PostgreSQL, courtier et service doivent démarrer avec des versions et secrets contrôlés | Les installations manuelles dérivent entre postes et rendent le diagnostic de la démonstration dépendant de la machine | **Docker Compose** pour les services de développement; la démonstration a utilisé la préproduction hébergée (section 11.4) | Démarrage documenté depuis un poste préparé, migrations appliquées et vérifications de santé réussies |
 | Faire évoluer ensemble les contrats et leurs consommateurs | Les tranches traversent API, Web, iOS, firmware, tests et documentation; petite équipe | Des dépôts séparés multiplient les versions de contrat, les dépendances entre revues et les changements synchronisés | **Monorepo Git**, retenu par l’ADR-010 | Un changement transversal reste révisable dans un même historique avec tests et documentation associés |
 
 ## 10.2 Décisions acceptées
@@ -1016,84 +1159,79 @@ qui pourra réfuter le choix.
 Le statut « acceptée » a deux origines. Les ADR-001, 002, 008 et 010 consignent
 des principes déjà retenus dans le périmètre et les échanges d’équipe. Les choix
 logiciels des ADR-004 à 007 et 009, ainsi que la clarification de l’ADR-011, ont
-été approuvés par Philippe le 23 septembre 2026. Cette consignation les attribue
-à Philippe seul : elle n’invente ni signature ni approbation de Jimmy. Dans tous
-les cas, l’acceptation fixe l’architecture sans prouver que la décision est déjà
-implémentée ou testée.
+été approuvés par Philippe le 23 septembre 2026. Les ADR-012 à 021 ont été
+acceptés pendant la réalisation, entre le 21 octobre et le 12 décembre; chacun
+est un fichier de `docs/adr/` qui porte sa date et la personne qui l’a accepté.
+L’ADR-019 a été consigné à la demande de Jimmy; l’ADR-021 a été accepté par
+Jimmy et Philippe. Un ADR accepté n’est jamais modifié : une décision qui change
+fait l’objet d’un nouvel ADR.
 
-**Tableau 11 — Décisions d’architecture acceptées.**
+**Tableau 12 — Décisions d’architecture acceptées.**
 
 | ADR | Décision | Conséquence principale |
 |---|---|---|
 | ADR-001 | Spring Boot est l’unique autorité métier | Les clients et le casier n’accordent aucun droit |
-| ADR-002 | Hub et deux cellules en étoile avec segments RS-485 indépendants | Un port et un câble par cellule; composants et réalisation électrique à qualifier |
-| ADR-004 | Mosquitto local, MQTT 3.1.1, QoS 1 critique et identité par hub | TLS et ACL; les doublons restent possibles et doivent être traités |
+| ADR-002 | Hub et deux cellules en étoile avec segments RS-485 indépendants | Un port et un câble par cellule; un seul segment réalisé (section 9.4) |
+| ADR-004 | Mosquitto, MQTT 3.1.1, QoS 1 critique et identité par hub | TLS et ACL; les doublons restent possibles et sont traités |
 | ADR-005 | Outbox PostgreSQL et traitement idempotent | Une tâche Spring reprend les messages persistés après interruption |
 | ADR-006 | Lecture REST environ chaque seconde pendant une opération | Une lecture en vol, pause en arrière-plan, reprise et arrêt au terminal |
-| ADR-007 | JWT signé de 60 minutes, sans refresh token au P0 | Keychain sur iOS, mémoire Web; reconnexion après expiration |
+| ADR-007 | JWT signé de 60 minutes | Keychain sur iOS, mémoire Web; complété par l’ADR-016 pour le Manager |
 | ADR-008 | Réservation et durée réelle de possession sont distinctes | Un retard ne termine pas un prêt et ne libère pas l’actif |
 | ADR-009 | Défi QR lié à l’opération, 60 s maximum et 5 secrets erronés | Préparer devant le casier; la fenêtre physique de 120 s commence après autorisation |
 | ADR-010 | Monorepo pour le P0 | Les changements transversaux restent révisables dans un même historique |
 | ADR-011 | L’estimation initiale de 500 $ n’est pas un plafond | La nomenclature complète reste visible; aucun achat n’est approuvé par cette décision |
+| ADR-012 | Le développement iOS se fait sur le Mac local | Compilation, simulateur et signature restent sur le poste de développement |
+| ADR-013 | Le backlog vit dans GitHub Issues | Une issue par branche et par demande de fusion |
+| ADR-014 | La recherche du catalogue se mesure en graphèmes | Même limite côté serveur et côté clients, accents compris |
+| ADR-015 | Instructions d’affichage chiffrées, clés hors de PostgreSQL | Le secret du QR n’est jamais lisible dans la base |
+| ADR-016 | Session de navigateur révocable pour le Manager | Témoin `HttpOnly`; session restaurée au rechargement, fin absolue après 8 h par défaut |
+| ADR-017 | Un changement de mot de passe révoque les sessions | Les autres navigateurs du compte sont déconnectés |
+| ADR-018 | Révocation des jetons d’accès | Un jeton émis avant la révocation est refusé |
+| ADR-019 | Écran du hub sur un nœud distinct, relié en I2C | Le hub garde seul le réseau; l’écran n’affiche que ce qu’il reçoit |
+| ADR-020 | Chaque utilisateur change son propre mot de passe | Mot de passe actuel exigé et tentatives limitées |
+| ADR-021 | Ouverture à distance d’une cellule par un administrateur | Seule exception au QR local; motif, mot de passe, plafonds et audit |
 
-## 10.3 Paramètres ouverts et preuves à produire
+## 10.3 Paramètres fermés et preuves restantes
 
-L’arbitrage logiciel principal est fermé; ses tests restent à réaliser. Les
-références matérielles, le dimensionnement et les seuils dépendant du terrain ne
-sont pas présentés comme validés par une décision documentaire.
+Le tableau 13 reprend les points laissés ouverts en septembre et indique ce
+qu’ils sont devenus. Les références matérielles et les seuils dépendant du
+terrain ne sont pas présentés comme validés par une décision documentaire.
 
-**Tableau 12 — Conditions de réalisation et de validation restantes.**
+**Tableau 13 — Points ouverts en septembre et état au 17 décembre 2026.**
 
-| Référence | Ce qui reste à fixer ou vérifier | Moment de validation |
+| Référence | Ce qui restait à fixer ou vérifier | État au 17 décembre |
 |---|---|---|
-| ADR-002/003 | Composants, brochage, protections, localisation RFID, seuils de lecture et repli | POC avec Jimmy, avant dépendance au matériel réel |
-| ADR-004/005 | Certificats et identités réelles; doublons, reconnexion, ACL et reprise de l’outbox après panne | Première intégration backend/hub |
-| ADR-006 | Latence observée, ralentissement sur erreur, arrière-plan et reprise | Première interface de suivi |
-| ADR-007 | Algorithme et gestion des clés documentés; jeton falsifié/expiré et droits retirés refusés | Bootstrap de la connexion réelle |
-| ADR-009 | Taille et lecture du QR sur écran réel; seuil de fréquence des préparations | Avant intégration du contrôle local et répétition des cycles |
-| Déploiement | Hôte compatible, réseau autorisé, signature et confiance TLS sur les iPhone | Première tranche sur appareils réels |
-| Contrat REST | Exposer à l’administrateur les identifiants physiques actifs d’un actif (`identifierId`, type, date d’assignation) | Avant le récit CAT-02 |
+| ADR-002/003 | Composants, brochage, protections, localisation RFID, seuils de lecture et repli | Un segment RS-485 qualifié au banc; une cellule construite; lecture UHF irrégulière au fond du compartiment; ADR-003 non accepté |
+| ADR-004/005 | Certificats et identités réelles; doublons, reconnexion, ACL et reprise de l’outbox après panne | TLS et identité par hub en préproduction; doublons, reconnexion et reprise couverts par les tests d’intégration avec courtier isolé et par le simulateur |
+| ADR-006 | Latence observée, ralentissement sur erreur, arrière-plan et reprise | Lecture chaque seconde, ralentie en cas d’erreur; pause en arrière-plan et reprise réalisées dans les deux clients |
+| ADR-007 | Algorithme et gestion des clés documentés; jeton falsifié ou expiré et droits retirés refusés | HS256 seulement, secret fourni par l’environnement; refus couverts par les tests de l’API |
+| ADR-009 | Taille et lecture du QR sur écran réel; seuil de fréquence des préparations | QR lu par l’iPhone sur l’écran réel le 25 novembre; préparations plafonnées par utilisateur et par casier sur une fenêtre glissante |
+| Déploiement | Hôte compatible, réseau autorisé, signature et confiance TLS sur les iPhone | Préproduction sur Railway en HTTPS public; procédure TestFlight rédigée, aucun téléversement fait |
+| Contrat REST | Exposer à l’administrateur les identifiants physiques actifs d’un actif | Fait : `GET /admin/assets/{assetId}/identifiers` |
 
-Le plafond antérieurement proposé de trois préparations en quinze minutes est
-abandonné, car il peut interrompre une série normale. La limitation des
-préparations reste obligatoire et configurable; son seuil devra laisser passer
-les cycles représentatifs tout en refusant une rafale abusive. Aucun essai de
-démonstration ne désactive les contrôles de propriétaire, de secret, d’expiration
-ou d’usage unique. Les résultats des POC ne sont pas un prérequis à la remise de
-ce cahier : celui-ci expose la méthode et les critères, pas des succès supposés.
+Aucun essai de démonstration ne désactive les contrôles de propriétaire, de
+secret, d’expiration ou d’usage unique.
 
-## 10.4 Éléments à fermer avant la réalisation
+## 10.4 Éléments fermés pendant la réalisation et points restants
 
-**Décision proposée pour la lecture des identifiants physiques.** Avant le récit
-CAT-02, la vue détaillée `AdminAssetView` sera proposée avec une collection
-`physicalIdentifiers` limitée aux identifiants actifs. Chaque entrée exposera
-`identifierId`, le type, une valeur masquée et la date d’assignation. L’interface
-Web pourra ainsi présenter le bon identifiant et appeler la révocation existante
-sans révéler inutilement sa valeur complète. L’historique des identifiants
-révoqués restera accessible par l’audit, pas par cette collection. Cette
-extension additive doit encore être acceptée et inscrite au contrat REST avec
-ses tests avant le bootstrap; elle ne remet en cause ni `AssetIdentifier` ni le
-prototype.
+**Lecture des identifiants physiques.** L’administrateur lit les identifiants
+actifs d’un actif par une route dédiée et peut appeler la révocation existante.
+L’historique des identifiants révoqués reste accessible par l’audit.
 
-**Propositions de contrat encore non normatives.** Cinq besoins approuvés
-restent sous forme de proposition, sans champ ajouté au contrat : le nom du
-titulaire dans les vues administratives, qui n’exposent aujourd’hui que son
-identifiant; les notes ajoutées après la reconnaissance d’une anomalie et la
-source de `resolutionNote`; un libellé d’institution optionnel, configuré au
-déploiement; la pagination, le tri et les filtres multiples des listes
-administratives; enfin, des codes stables pour les motifs d’échec d’une
-opération. Les illustrations marquent comme fictives les données qui en
-dépendent.
+**Propositions de contrat de septembre.** Des cinq besoins alors laissés sous
+forme de proposition, trois sont au contrat : le nom du titulaire figure dans
+les vues administratives; les listes administratives sont paginées et
+filtrables; les échecs d’une opération portent un code stable. Le libellé
+d’institution configurable n’a pas été réalisé. Les notes ajoutées après la
+reconnaissance d’une anomalie n’ont pas été revérifiées pour cette version.
 
-**Écrans et états encore à produire.** Les sept écrans des figures 1, 2, 3, 9 et
-12 illustrent les parcours principaux, sans couvrir toute l’interface. Restent à
-concevoir : la connexion et ses erreurs; « Mon activité » avec une réservation
-active ou sans activité; les étapes intermédiaires d’une opération et ses issues
-`FAILED`, `EXPIRED` et `ANOMALY`; le parcours de retour complet; les erreurs de
-scan et le refus de la caméra; le casier hors ligne et la session expirée; le
-compte et l’apparence; côté Web, la vue d’ensemble, les casiers et l’horaire,
-l’audit, les modèles, les formulaires et leurs conflits, ainsi que les états
-vides, de chargement et d’erreur partielle.
+**Écrans et états.** Les écrans listés comme restants en septembre ont été
+conçus puis réalisés : connexion et ses erreurs, « Mon activité », étapes et
+issues d’une opération, retour, casier hors ligne, session expirée, compte;
+côté Web, « Aujourd’hui », casiers et horaire, audit, modèles, formulaires et
+états vides, de chargement et d’erreur. Deux défauts d’interface connus
+subsistent sur iOS : avec deux prêts actifs, « Mon activité » n’en propose
+qu’un au retour; et la refonte « verre et mouvement » attend son intégration.
 
 # 11. Sécurité, fiabilité et gestion des anomalies
 
@@ -1105,7 +1243,11 @@ vides, de chargement et d’erreur partielle.
 - Les secrets ne sont jamais versionnés. Les clés de signature, secrets MQTT et
   secrets QR ne sont jamais retournés par REST; seul le jeton d’accès du compte
   authentifié est remis au client lors de sa connexion.
-- Le QR est éphémère, lié à une opération et consommé atomiquement.
+- Le QR est éphémère, lié à une opération et consommé atomiquement. Son secret
+  est chiffré dans la boîte d’envoi, avec des clés hors de la base (ADR-015).
+- La session du Manager repose sur un témoin `HttpOnly`, illisible par le
+  JavaScript; le serveur n’en conserve qu’une empreinte et peut la révoquer.
+- Les tentatives de connexion et de changement de mot de passe sont limitées.
 - Le micrologiciel doit refuser une mauvaise cible, une commande expirée ou
   déjà exécutée.
 - Les sorties de serrure doivent rester inactives au démarrage.
@@ -1132,10 +1274,16 @@ un doublon : les mêmes identifiants et les protections du hub empêchent une
 seconde action. L’outbox n’ajoute ni service distribué ni nouveau broker.
 
 Pour la connexion, le JWT ne remplace pas la vérification des droits courants.
-La déconnexion efface le jeton local, sans révoquer immédiatement une copie déjà
-obtenue; celle-ci expire au plus tard à l’échéance du jeton. Ce compromis est
-accepté pour le P0. Un rechargement du Web demande une reconnexion; une expiration
-pendant une opération ne termine ni le prêt ni le traitement serveur.
+La conception de septembre acceptait deux compromis : une déconnexion qui
+n’invalidait pas un jeton déjà copié, et une reconnexion à chaque rechargement
+du Web. Les ADR-016 à 018 les ont levés. Le Manager ouvre une session de
+navigateur révocable, d’une durée absolue de 8 heures par défaut, restaurée au
+rechargement. La déconnexion révoque cette session. Un changement de mot de
+passe révoque toutes les sessions du compte et rend inutilisables les jetons
+émis auparavant, grâce à une version des identifiants portée par le jeton.
+L’application iOS garde son jeton dans Keychain, sans mécanisme de
+renouvellement. Une expiration pendant une opération ne termine ni le prêt ni le
+traitement serveur.
 
 ## 11.3 Gestion d’une réalité incertaine
 
@@ -1151,44 +1299,38 @@ porte refermée et nouvelle opération si nécessaire.
 
 ## 11.4 Déploiement de développement et de démonstration
 
-Le déploiement P0 vise une démonstration reproductible, pas une exploitation
-publique. Un ordinateur de l’équipe exécute PostgreSQL, le courtier MQTT et
-Aegis Control dans Docker Compose. Aegis Manager est servi localement; l’iPhone
-et le hub rejoignent les services par une adresse réseau documentée. Les secrets
-réels proviennent de variables locales non versionnées et les migrations Flyway
-s’exécutent au démarrage contrôlé du service central.
+La conception de septembre prévoyait une démonstration sur un ordinateur de
+l’équipe, avec Docker Compose et le réseau du laboratoire. Cette pile locale
+existe toujours et sert au développement et aux essais automatisés :
+PostgreSQL 17, Mosquitto et Aegis Control démarrent par une seule commande,
+documentée dans `services/api/README.md`.
 
-Le Wi-Fi du Cégep constitue un risque à valider : un réseau WPA2-Enterprise peut
-demander une configuration de certificat au hub et l’isolation des clients peut
-empêcher les échanges directs nécessaires à la démonstration. Avant de dépendre
-de ce réseau, l’équipe doit vérifier avec le personnel autorisé que l’ESP32 peut
-s’y authentifier et atteindre le courtier. Le repli est un réseau de laboratoire
-ou un routeur de voyage autorisé par le Cégep, préconfiguré et testé; un partage
-de connexion improvisé le jour de la démonstration n’est pas le plan principal.
+La démonstration, elle, s’appuie sur un **environnement de préproduction
+hébergé sur Railway**, mis en place en novembre. Il réunit Aegis Control, Aegis
+Manager servi en HTTPS, PostgreSQL et un courtier Mosquitto accessible en TLS
+sur le port 8883. Le hub réel et l’iPhone le rejoignent par Internet : la
+démonstration ne dépend donc plus de l’isolation des clients sur le Wi-Fi du
+Cégep, risque relevé en septembre, mais elle dépend d’un accès Internet pour le
+hub. PostgreSQL reste privé; seuls l’API, le Manager et le courtier sont
+exposés. Les secrets proviennent des variables de l’hébergeur et ne sont jamais
+versionnés. Les migrations Flyway s’exécutent au démarrage du service central.
 
-La procédure de démonstration précisera les versions, les commandes de démarrage,
-les comptes préparés, l’adresse des services, la remise à zéro des données de
-démonstration et la vérification de santé. Aucune dépendance à un service
-infonuagique non testé n’est introduite sur le chemin critique.
+Aegis Manager est accessible à l’adresse
+<https://aegis-web-staging-a11c4df9.up.railway.app>. Il s’agit d’un
+environnement de préproduction pour la démonstration, pas d’une exploitation
+publique : les comptes sont préparés, sans inscription.
 
-**Installation mobile et accès réseau.** Le Mac avec Xcode sert à compiler,
-signer et installer l’application sur les iPhone; il peut être distinct de
-l’ordinateur hébergeant les services. La proposition P0 est une installation de
-développement sur les appareils autorisés, sans publication App Store requise.
-Le compte de signature, les versions compatibles et l’échéance des profils
-seront vérifiés avant les essais. Sur l’iPhone, l’adresse du backend est celle
-de l’hôte accessible sur le réseau, jamais `localhost`.
-
-HTTPS et MQTT/TLS doivent être testés avec une chaîne de confiance autorisée sur
-les appareils réels. Le réseau local et la caméra nécessitent les déclarations
-et permissions iOS appropriées. Aucun contournement de vérification des
-certificats n’est prévu. PostgreSQL n’est pas exposé au réseau des téléphones.
-La [fiche de déploiement P0](../research/deploiement-p0-et-validations.md)
-détaille les étapes, les sources Apple/Docker et les preuves de validation.
+**Installation mobile.** Le Mac avec Xcode compile, signe et installe
+l’application sur les iPhone autorisés, en installation de développement
+(ADR-012). L’application pointe vers l’API de préproduction en HTTPS, avec la
+chaîne de confiance publique; aucun contournement de la vérification des
+certificats n’est utilisé. Une procédure de diffusion par TestFlight est
+rédigée (`docs/livraison/testflight-staging.md`), mais aucune archive n’a été
+téléversée.
 
 ## 11.5 Stratégie de vérification
 
-**Tableau 13 — Niveaux de vérification et preuves attendues.**
+**Tableau 14 — Niveaux de vérification et preuves attendues.**
 
 | Niveau | Cible | Preuves attendues |
 |---|---|---|
@@ -1205,9 +1347,22 @@ Un contrôle n’est déclaré réussi qu’avec la commande, le résultat et
 l’environnement consignés. Une compilation seule ne prouve ni l’autorisation,
 ni la cohérence transactionnelle, ni le mouvement physique.
 
+Cette stratégie a été outillée. Une intégration continue GitHub Actions exécute
+à chaque demande de fusion les tests de l’API contre un courtier isolé, les
+vérifications du Manager, les tests du simulateur de hub, les tests iOS et un
+garde qui interdit de modifier un ADR accepté. Le Manager est vérifié dans un
+navigateur réel par Playwright, accessibilité comprise. Une analyse SonarQube
+Cloud accompagne les revues sans bloquer la fusion. Les recettes d’intégration
+et la recette humaine sur la préproduction sont consignées dans
+`docs/qualite/`. Le niveau « Acceptation » n’est atteint qu’avec le simulateur
+(section 12.3).
+
 # 12. POC matériels et critères de validation
 
-**Tableau 14 — POC matériels, critères de décision et replis.**
+Le tableau 15 et les sections 12.1 et 12.2 présentent les essais prévus en
+septembre. La section 12.3 rend compte de ceux qui ont été réalisés.
+
+**Tableau 15 — POC matériels, critères de décision et replis.**
 
 | POC | Mesures ou essais | Critère de décision | Repli prévu |
 |---|---|---|---|
@@ -1257,6 +1412,12 @@ changer l’architecture, puis consolideront les paniers avec taxes et livraison
 réelles. Un repli sera retenu s’il répond mieux au besoin technique, au délai et
 aux ressources disponibles.
 
+Cette estimation n’a pas été remplacée par un coût réel consolidé. La
+nomenclature mise à jour le 28 novembre 2026 recense 82,33 $ de pièces déjà
+achetées et 57,43 $, avant taxes, pour le banc du verrou; le coût total du
+casier construit, qui ne comporte qu’une cellule et un lecteur, n’a pas été
+établi.
+
 ## 12.2 Bancs d’essai et preuves
 
 La figure 18 présente la méthode prévue pour caractériser le verrou avant son
@@ -1265,8 +1426,9 @@ intégration.
 ![Banc d’essai du verrou](../diagrams/architecture-physique/architecture-physique-test-verrou.svg){width=100%}
 
 **Figure 18 — Banc de caractérisation du verrou.** Le schéma illustre la méthode;
-les valeurs finales proviendront de la fiche du composant et des mesures réelles.
-*Statut : méthode proposée; aucune mesure réalisée.*
+les valeurs finales devaient provenir de la fiche du composant et des mesures.
+*Statut : méthode proposée; caractérisation complète non réalisée. Le verrou a
+été actionné sur le banc en décembre avec une impulsion provisoire de 300 ms.*
 
 Chaque rapport de POC consignera la date, les références, le montage, les
 conditions, le nombre de répétitions, les données brutes, les échecs et la
@@ -1279,14 +1441,47 @@ proposée : chaque condition pertinente (orientation, matériau, cellule voisine
 tag extérieur, coupure) est répétée dix fois et chaque échec est consigné. Le
 délai et le taux de lecture RFID admissibles sont fixés avant la mesure; les
 limites électriques proviennent des fiches et du dimensionnement. Aucune fausse attribution de cellule ni ouverture non commandée
-n’est acceptable dans la campagne. Ces essais préparatoires ne sont pas
-présentés comme réalisés pour la remise du cahier.
+n’est acceptable dans la campagne. Cette campagne systématique n’a pas été
+menée; les essais réellement faits sont décrits ci-dessous.
+
+## 12.3 Résultats obtenus
+
+Les preuves citées sont dans le dépôt : `firmware/bench/` pour les bancs,
+`docs/qualite/` pour les recettes logicielles.
+
+- **RS-485.** Le banc `rs485-link-test` a fait passer 10 000 trames à
+  115 200 bauds sans perte ni erreur de CRC sur un segment.
+- **Lecteur UHF.** Sur le banc, une étiquette placée à une dizaine de
+  centimètres est lue de façon stable. Dans le compartiment, la lecture au fond
+  de la cellule reste irrégulière; le réglage sur la bande nord-américaine et
+  l’éloignement des câbles de l’antenne l’ont améliorée sans la rendre fiable.
+- **Écran et QR.** Le QR affiché par le nœud d’affichage a été lu par l’iPhone
+  le 25 novembre.
+- **Premier cycle réel, 25 novembre.** Un retrait a été confirmé de bout en bout
+  sur la préproduction, avec le hub et la cellule A1 reliés en RS-485.
+  L’alimentation de 12 V étant coupée, la gâche a été libérée à la main :
+  l’impulsion n’a levé que la broche de commande.
+- **Cycles avec verrou alimenté, 12 décembre.** Deux retours et un retrait ont
+  été confirmés; un second retrait s’est terminé en anomalie
+  (`INCONSISTENT_PHYSICAL_STATE`), l’objet étant resté à portée du lecteur.
+- **Essai du 14 décembre.** Deux retraits et deux retours de la lampe
+  d’inspection ont été réalisés avec un iPhone. Ils sont consignés au journal
+  de bord, sans fichier de preuves dans le dépôt.
+- **Présentation du 17 décembre.** Le lecteur ne détectait plus la lampe placée
+  dans le casier verrouillé; le retour est resté bloqué, sans faux succès.
+- **Répétabilité au simulateur, 22 novembre.** 10 retraits et 10 retours
+  consécutifs ont réussi avec un seul démarrage du simulateur, sans SQL manuel.
+
+**Non réalisés.** La caractérisation du verrou (courant, échauffement), les
+essais d’alimentation et de protection par départ, le ciblage entre A1 et A2,
+faute de seconde cellule, la campagne RFID répétée dix fois par condition et la
+série de 10 retraits et 10 retours sur le matériel.
 
 # 13. Organisation de l’équipe et plan de réalisation
 
 ## 13.1 Répartition
 
-**Tableau 15 — Responsabilités principales et revues croisées.**
+**Tableau 16 — Responsabilités principales et revues croisées.**
 
 | Domaine | Responsable principal | Revue ou collaboration |
 |---|----------------------|---|
@@ -1304,6 +1499,12 @@ mécanique, le câblage et les pilotes matériels. Les contrats REST/MQTT,
 l’intégration, les POC, les revues et la démonstration sont expliqués et validés
 par les deux membres.
 
+Cette répartition a été tenue. Philippe a porté l’architecture logicielle, le
+service central, le Manager, l’application iOS, le simulateur, l’hébergement de
+préproduction et la coordination. Jimmy a porté la conception physique, les
+achats, l’assemblage du casier et les essais sur le banc. Les essais de bout en
+bout sur le matériel ont été menés à deux.
+
 La capacité garantie est de **18 heures-personnes par semaine** : 7 heures de
 cours communes pour deux personnes, soit 14 heures-personnes, auxquelles Philippe
 ajoute 4 heures hors cours. Aucun temps supplémentaire de Jimmy n’est présumé.
@@ -1313,7 +1514,7 @@ est une limite de planification, pas une obligation de remplir toutes les heures
 
 ## 13.2 Macro-itérations
 
-**Tableau 16 — Objectifs des macro-itérations.**
+**Tableau 17 — Objectifs des macro-itérations.**
 
 | Période | Objectif | Porte de sortie |
 |---|---|---|
@@ -1326,11 +1527,21 @@ un par personne. Chaque cycle se termine par une intégration, des tests, une
 mini-démonstration et une entrée de journal. Les semaines 13 et 14 servent à la
 stabilisation, pas à l’ajout tardif d’une fonctionnalité P1.
 
+**Déroulement réel.** Le logiciel a suivi ce plan en s’appuyant sur le
+simulateur : la chaîne complète de réservation, de retrait et de retour
+fonctionnait au simulateur le 21 novembre, et la série de 10 retraits et
+10 retours y a réussi le 22 novembre. Le matériel est arrivé plus tard que
+prévu : premiers bancs à la mi-novembre, premier cycle réel le 25 novembre,
+verrou alimenté le 12 décembre, présentation le 17 décembre. Deux ajouts
+ont été autorisés explicitement après le gel prévu : l’historique personnel et
+le changement de mot de passe, le 25 novembre, puis l’ouverture à distance, le
+12 décembre.
+
 # 14. Risques, replis et éléments hors périmètre
 
 ## 14.1 Registre synthétique des risques
 
-**Tableau 17 — Risques, signaux d’alerte et replis.**
+**Tableau 18 — Risques, signaux d’alerte et replis.**
 
 | Risque | Signal d’alerte | Réduction ou repli |
 |---|---|---|
@@ -1345,6 +1556,15 @@ stabilisation, pas à l’ajout tardif d’une fonctionnalité P1.
 | Écart entre l’estimation et le coût d’achat | Prix et stocks variables, provisions à remplacer, taxes, livraisons et matériel du laboratoire encore inconnus | Nomenclature fonctionnelle versionnée, inventaire, POC RFID et paniers consolidés avant commande |
 | Croissance du périmètre | Travail P1 alors qu’un jalon P0 manque | Porte de changement, gel semaine 12 et réduction de la finition non essentielle |
 
+**Risques qui se sont matérialisés.** Trois des risques du tableau 18 se sont
+produits. La lecture RFID est restée irrégulière dans le compartiment : le
+repli QR/NFC n’a pas été déclenché, et ce défaut a bloqué un retour le jour de
+la présentation. L’intégration du matériel a été tardive, comme le premier
+cycle réel du 25 novembre le montre; le simulateur a permis au logiciel de ne
+pas en dépendre. Le périmètre a grandi de deux ajouts, autorisés un par un. Le
+risque lié au Wi-Fi du Cégep a été contourné par l’hébergement de
+préproduction.
+
 ## 14.2 Replis approuvés en principe dans le périmètre
 
 - Si le RFID UHF ne localise pas suffisamment, utiliser une identification
@@ -1355,6 +1575,11 @@ stabilisation, pas à l’ajout tardif d’une fonctionnalité P1.
   simulateur sans présenter celui-ci comme une preuve de fonctionnement réel.
 
 Tout déclenchement de repli matériel important produit un ADR de remplacement.
+Le deuxième repli a été déclenché de fait le 12 décembre, sous une forme
+réduite : le hub pilote directement une seule cellule. L’ADR de remplacement
+correspondant n’a pas été écrit; il reste à produire (section 9.4). Le troisième
+repli a servi tout au long du projet, sans que le simulateur soit présenté
+comme une preuve matérielle.
 
 ## 14.3 Éléments explicitement hors périmètre
 
@@ -1369,35 +1594,43 @@ Tout déclenchement de repli matériel important produit un ADR de remplacement.
 
 # 15. Conclusion
 
-Aegis propose une réponse cohérente à un problème qui dépasse l’inventaire :
-savoir si un équipement critique est réellement prêt pour une personne et
-maintenir une chaîne de possession vérifiable lorsqu’il quitte son compartiment.
+Aegis répond à un problème qui dépasse l’inventaire : savoir si un équipement
+critique est réellement prêt pour une personne, et maintenir une chaîne de
+possession vérifiable lorsqu’il quitte son compartiment.
 
-La conception repose sur une autorité métier unique, des états explicites, des
-contrats idempotents et une séparation stricte entre intentions numériques et
-preuves physiques. Le prototype reste volontairement limité à deux cellules,
-mais ses identifiants et frontières permettent d’envisager une extension sans
-compromettre le P0.
+La conception de septembre reposait sur une autorité métier unique, des états
+explicites, des contrats idempotents et une séparation stricte entre intentions
+numériques et preuves physiques. Ces principes ont tenu jusqu’à la
+présentation : aucun n’a été abandonné, et les décisions ajoutées en cours de
+route les ont renforcés. Le logiciel couvre le P0 complet, vérifié par des
+tests automatisés et par une série de dix cycles au simulateur.
 
-La prochaine étape consiste à valider ce cahier en équipe, terminer les POC les
-plus risqués, puis construire le produit par tranches verticales. La réussite ne
-sera pas mesurée par le nombre de fonctionnalités, mais par la capacité des deux
-membres à expliquer et répéter un retrait et un retour fiables, sécurisés et
-traçables.
+Le casier physique est en retrait par rapport à cette conception : une cellule
+au lieu de deux, une lecture RFID encore irrégulière, pas de série de dix
+cycles sur le matériel. Le jour de la présentation, un retour est resté bloqué
+faute de lecture; le système a alors fait ce pour quoi il est conçu, refuser de
+confirmer un mouvement qu’il ne peut pas prouver.
+
+Les suites naturelles sont connues : fiabiliser la lecture dans le
+compartiment ou déclencher le repli prévu, construire la seconde cellule ou
+consigner son abandon dans un ADR, intégrer la refonte iOS et corriger
+l’affichage de deux prêts simultanés.
 
 # Annexes
 
 ## Annexe A — Glossaire court
 
-**Tableau 18 — Glossaire du cahier.**
+**Tableau 19 — Glossaire du cahier.**
 
 | Terme | Définition |
 |---|---|
 | Disponibilité opérationnelle (*readiness*) | Décision contextuelle indiquant si un actif est prêt pour un utilisateur |
 | Chaîne de possession | Historique vérifiable de la responsabilité d’un actif |
-| Concentrateur (*hub*) | Contrôleur central avec écran, réseau et ports de cellules |
+| Concentrateur (*hub*) | Contrôleur central qui porte le réseau, pilote l’écran et sert les cellules |
 | Cellule | Compartiment physique indépendant relié au hub |
-| Défi local | Secret QR temporaire requis avant un déverrouillage métier |
+| Défi local | Secret QR temporaire requis avant un déverrouillage de retrait ou de retour |
+| Ouverture à distance | Ouverture d’une cellule demandée par un administrateur, sans défi local (`MANAGER_OPEN`, ADR-021) |
+| Préproduction (*staging*) | Environnement hébergé qui a servi à la recette et à la démonstration |
 | Observation physique | Fait normalisé provenant de la porte, du verrou ou de l’identification d’actif |
 | Idempotence | Propriété empêchant un doublon de produire un second effet |
 | Disponibilité transactionnelle | État de l’actif vis-à-vis des engagements : `AVAILABLE`, `RESERVED`, `BORROWED` ou `UNAVAILABLE`; ne se confond pas avec la disponibilité opérationnelle |
@@ -1417,7 +1650,7 @@ traçables.
 
 ## Annexe B — Traçabilité documentaire
 
-**Tableau 19 — Correspondance entre le cahier et ses sources normatives.**
+**Tableau 20 — Correspondance entre le cahier et ses sources normatives.**
 
 | Sujet du cahier | Sources de référence |
 |---|---|
@@ -1430,7 +1663,9 @@ traçables.
 | Parcours et récits utilisateur | Document 11 — carte des récits du P0 |
 | Matériel et POC | Document 12 et `docs/research/nomenclature-materielle-candidate.md` |
 | Décisions | Document 13 (registre de tous les ADR) et fiches détaillées dans `docs/adr/` |
-| Interfaces | `docs/design/asset-lifecycle/` — spécification des sections, jeu d’illustrations et prototype |
+| Interfaces | `docs/design/` — identité, maquettes approuvées et captures; `docs/design/asset-lifecycle/` conserve le traitement A de septembre |
+| Essais et recettes | `docs/qualite/` pour le logiciel, `firmware/bench/` pour le matériel |
+| Hébergement et diffusion | `docs/livraison/` |
 | Rendu 3D d’intention | `docs/diagrams/architecture-physique/rendu-3d/` — vues P0; motifs exploratoires dans `docs/research/rendu-3d-motifs.md` |
 | Planification | Document 14 — semaines 4 à 15 |
 
@@ -1439,8 +1674,7 @@ traçables.
 - Vovan, Alexandre; Hébert, Jean-Philippe; Rioux-Leclair, Jordan. *Plan d’étude —
   420-5X7-SO Écosystème connecté*. Cégep de Sorel-Tracy, automne 2026.
 - Équipe Aegis. [*Dépôt de travail et documents normatifs*](https://github.com/PhilJordan18/aegis),
-  révision consultée le 23 septembre 2026. L’accès dépend des droits accordés au
-  correcteur.
+  branche `dev`, révision consultée le 17 décembre 2026. Le dépôt est public.
 - Texas Instruments. [*The RS-485 Design Guide*](https://www.ti.com/lit/an/slla272d/slla272d.pdf),
   consulté le 23 septembre 2026.
 - OWASP Foundation. [*Transaction Authorization Cheat Sheet*](https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html),
@@ -1458,12 +1692,16 @@ traçables.
 
 Claude Code et Codex ont contribué à la recherche, à la structuration, à la
 révision linguistique, à l’analyse de cohérence et à la production de diagrammes
-et de maquettes. Les illustrations d’interface du traitement A ont été produites avec Claude Code
-à partir d’un prototype HTML versionné et de données fictives, puis retenues par
-Philippe après comparaison. Claude Opus a été utilisé comme contre-relecteur du
-présent cahier; ses remarques ont été vérifiées contre le scope, les ADR, les contrats et
-le plan d’étude avant intégration. Aucune mesure matérielle ni réussite de test
-n’a été inventée.
+et de maquettes. Pendant la réalisation, ils ont aussi assisté l’écriture du
+code, des tests et du micrologiciel, sous la revue des deux membres. Les
+illustrations d’interface proviennent du prototype SwiftUI et de l’application
+Web livrée, alimentés par des données fictives.
+
+Cette version finale a été mise à jour avec Claude Code : comparaison de la
+version du 23 septembre avec le dépôt, puis réécriture des passages devenus
+inexacts. Les faits ajoutés ont été vérifiés dans les ADR, les contrats, les
+migrations, les fichiers de preuves et le journal de bord. Aucune mesure
+matérielle ni réussite de test n’a été inventée.
 
 Philippe et Jimmy demeurent responsables des décisions, des sources, des
 mesures, de la validation du contenu et de leur capacité à expliquer chaque
@@ -1476,7 +1714,10 @@ elle ne présente pas cette autorisation comme une question encore ouverte.
 
 ## Annexe E — Nomenclature fonctionnelle candidate du prototype
 
-**Tableau 20 — Références candidates, quantités et estimation du 23 septembre 2026.**
+**Tableau 21 — Références candidates, quantités et estimation du 23 septembre 2026.**
+Cette annexe conserve l’estimation de septembre, à titre de trace de conception.
+Elle ne décrit pas le casier construit, dont la composition réelle est donnée à
+la section 9.4 et dont le coût n’a pas été consolidé.
 Les prix et liens ci-dessous reprennent la [nomenclature de recherche](../research/nomenclature-materielle-candidate.md).
 Ils n’ont pas été relevés à nouveau lors de cette intégration. Les références
 restent candidates : leur présence dans le tableau ne vaut ni compatibilité
@@ -1518,7 +1759,7 @@ référence finale.
 | Moyens de fabrication | Perceuse, scie ou découpe, équipement de protection et, si requis, impression 3D | 1 ensemble | 0,00 $ | 0,00 $ | Hypothèse d’accès au laboratoire; tout achat ou service externe doit être ajouté |
 | **Total des articles** |  |  |  | **714,02 $** | **Inclut 622,02 $ de lignes sourcées et 92,00 $ de provisions** |
 
-**Tableau 21 — Totaux de planification indicatifs.**
+**Tableau 22 — Totaux de planification indicatifs.**
 
 | Total de planification | Montant CA |
 |---|---:|

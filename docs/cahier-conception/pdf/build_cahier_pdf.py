@@ -43,23 +43,26 @@ BUILD = HERE / "build"
 CSS = HERE / "aegis-print.css"
 CDP = HERE / "cdp.mjs"
 PROTOTYPE = REPO / "docs" / "design" / "asset-lifecycle" / "prototype"
-GITHUB_BLOB = "https://github.com/PhilJordan18/aegis/blob/main/"
+# main only moves at a release; dev carries the delivered state.
+GITHUB_BLOB = "https://github.com/PhilJordan18/aegis/blob/dev/"
 
 MERMAID_URL = "https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.min.js"
 FONTSOURCE = "https://cdn.jsdelivr.net/npm/@fontsource/{family}@5.3.0/{face}.css"
-FONT_FACES = (("inter", ("400", "500", "600", "700", "400-italic")),
+FONT_FACES = (("geist", ("400", "500", "600")),
+              ("geist-mono", ("400",)),
+              ("instrument-serif", ("400-italic",)),
+              ("inter", ("400", "500", "600", "700", "400-italic")),
               ("inter-tight", ("600", "700", "800")),
               ("jetbrains-mono", ("400", "600")))
 FONT_LINKS = "\n".join(f'<link rel="stylesheet" href="{FONTSOURCE.format(family=family, face=face)}">'
                         for family, faces in FONT_FACES for face in faces)
 MERMAID_FONT_PX = 16
-COVER_LEDE = ("Plateforme de disponibilité opérationnelle et de chaîne de possession "
-              "pour des équipements critiques partagés")
+COVER_LEDE = "L’essentiel, sous contrôle."
 
 # Layout decisions (see the report in the delivery message for the reasons).
 LANDSCAPE_FIGURES = {3, 9, 11, 12, 13, 15, 16, 17, 18}   # dedicated landscape pages
 DEFERRED_FIGURES = {15, 16, 17, 18}               # moved after their chapter's prose
-LANDSCAPE_TABLES = {10, 20}                       # wide multi-column tables
+LANDSCAPE_TABLES = {11, 21}                       # wide multi-column tables
 BREAK_BEFORE_SECTIONS = {"10.4", "Annexe D"}      # keep short, cohesive sections on one page
 FLOW_CHAPTERS = {"15"}                            # short conclusion follows chapter 14 without a blank page
 PORTRAIT_BOX_MM = (172.0, 255.0)
@@ -80,6 +83,8 @@ OPEN_ITEM_LEADS = (
     "Lecture des identifiants physiques.",
     "Propositions de contrat encore non normatives.",
     "Écrans et états encore à produire.",
+    "Propositions de contrat de septembre.",
+    "Écrans et états.",
 )
 
 MERMAID_THEME = {
@@ -244,7 +249,7 @@ def ui_render(rel_path, force):
 ER_PARTS = (
     ("Catalogue, casier et traçabilité",
      ["ASSET_MODEL", "ASSET", "ASSET_IDENTIFIER", "LOCKER", "COMPARTMENT", "ASSET_PLACEMENT",
-      "USER", "AUDIT_EVENT"], set()),
+      "USER", "BROWSER_SESSION", "AUDIT_EVENT"], set()),
     ("Réservation, prêt et opération",
      ["USER", "ASSET", "LOCKER", "COMPARTMENT", "RESERVATION", "LOAN", "LOCKER_OPERATION",
       "PHYSICAL_OBSERVATION", "ANOMALY"], {"USER", "ASSET", "LOCKER", "COMPARTMENT"}),
@@ -817,31 +822,24 @@ class Builder:
 
     def cover(self):
         ident = self.identification
-        authors = self.meta.get("author", [])
-        teachers = ident.get("Enseignants", "").replace(" et ", ", ")
-        rows = [
-            ("Cours", ident.get("Cours", "")),
-            ("Session", ident.get("Session", "")),
-            ("Établissement", ident.get("Établissement", "")),
-            ("Remise", "23 septembre 2026 — semaine 4"),
-            ("Équipe", "<br>".join(html.escape(a) for a in authors)),
-            ("Enseignants", "<br>".join(html.escape(t.strip()) for t in teachers.split(","))),
-        ]
-        grid = "".join(f'<div class="cover-item"><span class="cover-k">{k}</span>'
-                       f'<span class="cover-v">{v if "<br>" in v else html.escape(v)}</span></div>'
-                       for k, v in rows)
+        authors = [html.escape(a) for a in self.meta.get("author", [])]
+        people = ('<div><div class="label">Rédigé par</div><div class="name">'
+                  + " et ".join(authors) + "</div></div>")
         return f"""<section class="cover">
-<div class="cover-top">
-  <div class="cover-kicker">Cahier de conception · P0</div>
-  <h1 class="cover-title">Aegis</h1>
-  <p class="cover-lede">{COVER_LEDE}</p>
-  <p class="cover-course">420-5X7-SO — Écosystème connecté</p>
-</div>
+<div class="school">{html.escape(ident.get("Établissement", ""))}</div>
+<div class="program">Techniques de l’informatique · {html.escape(ident.get("Session", ""))}</div>
+<div class="course">420-5X7-SO · Écosystème connecté · Groupe 00002</div>
 {COVER_ART}
-<div class="cover-panel">{grid}</div>
-<div class="cover-status"><strong>Statut du document.</strong> Cahier de conception du P0, remis
-avant le développement. Les décisions acceptées y sont distinguées des propositions; les
-résultats des POC physiques restent à produire et ne sont présentés comme obtenus nulle part.</div>
+<div class="center">
+  <span class="label">Équipe Aegis · Cahier de conception · Version finale</span>
+  <img class="mark" src="{os.path.relpath(HERE / "aegis-core-mark.svg", BUILD)}" alt="Symbole d’Aegis">
+  <div class="word">aegis</div>
+  <div class="tagline">{COVER_LEDE}</div>
+  <div class="rule"></div>
+  <div class="people">{people}</div>
+  <div class="to"><div class="label">Présenté à</div><div class="name">{html.escape(ident.get("Enseignants", ""))}</div></div>
+</div>
+<div class="date"><div class="label">Date de remise</div><div class="big">{html.escape(self.meta.get("date", ""))}</div></div>
 </section>"""
 
     def toc_html(self, pages=None):
@@ -876,7 +874,8 @@ résultats des POC physiques restent à produire et ne sont présentés comme ob
 <script>
 (async () => {{
   try {{
-    const faces = ['400 12px Inter', '600 12px Inter', '700 12px Inter', 'italic 400 12px Inter',
+    const faces = ['400 12px Geist', '600 12px Geist', '400 12px "Geist Mono"', 'italic 400 12px "Instrument Serif"',
+                   '400 12px Inter', '600 12px Inter', '700 12px Inter', 'italic 400 12px Inter',
                    '700 12px "Inter Tight"', '800 12px "Inter Tight"', '400 12px "JetBrains Mono"'];
     for (const f of faces) await document.fonts.load(f, 'AaÉéèàçô');
     await document.fonts.ready;
@@ -893,33 +892,7 @@ résultats des POC physiques restent à produire et ne sont présentés comme ob
 </body></html>"""
 
 
-COVER_ART = """<svg class="cover-art" viewBox="0 0 520 300" aria-hidden="true">
-  <defs>
-    <linearGradient id="ca-stroke" x1="0" x2="1"><stop offset="0" stop-color="#58A6FF"/><stop offset="1" stop-color="#8B7CF6"/></linearGradient>
-    <linearGradient id="ca-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#58A6FF" stop-opacity=".16"/><stop offset="1" stop-color="#8B7CF6" stop-opacity=".05"/></linearGradient>
-  </defs>
-  <g fill="url(#ca-fill)" stroke="url(#ca-stroke)" stroke-width="1.6">
-    <rect x="170" y="18" width="180" height="112" rx="12"/>
-    <rect x="96" y="150" width="160" height="126" rx="12"/>
-    <rect x="264" y="150" width="160" height="126" rx="12"/>
-  </g>
-  <rect x="190" y="36" width="78" height="76" rx="6" fill="#0B1F3A" stroke="#58A6FF" stroke-opacity=".7"/>
-  <g fill="#9FC3FF" opacity=".85">
-    <rect x="200" y="46" width="16" height="16" rx="2"/><rect x="242" y="46" width="16" height="16" rx="2"/>
-    <rect x="200" y="86" width="16" height="16" rx="2"/><rect x="222" y="66" width="6" height="6"/>
-    <rect x="232" y="76" width="6" height="6"/><rect x="246" y="90" width="8" height="8"/>
-    <rect x="222" y="94" width="6" height="6"/><rect x="236" y="58" width="5" height="5"/>
-  </g>
-  <g stroke="#9FC3FF" stroke-opacity=".55" stroke-width="1.2" fill="none">
-    <path d="M300 130 C 300 142, 176 138, 176 150"/><path d="M320 130 C 320 142, 344 138, 344 150"/>
-  </g>
-  <g font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#BFD3FF">
-    <text x="112" y="172">A1</text><text x="280" y="172">A2</text><text x="286" y="44">HUB</text>
-  </g>
-  <rect x="236" y="196" width="4" height="46" rx="2" fill="#58A6FF" opacity=".7"/>
-  <rect x="404" y="196" width="4" height="46" rx="2" fill="#58A6FF" opacity=".7"/>
-  <circle cx="240" cy="166" r="4" fill="#4ADE80"/><circle cx="408" cy="166" r="4" fill="#F87171"/>
-</svg>"""
+COVER_ART = """<svg class="rings" viewBox="0 0 210 297" aria-hidden="true"><defs><linearGradient id="flanks" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="210" y2="0"><stop offset="0" stop-color="#B4C2D6"/><stop offset=".29" stop-color="#B4C2D6"/><stop offset=".335" stop-color="#B4C2D6" stop-opacity="0"/><stop offset=".665" stop-color="#B4C2D6" stop-opacity="0"/><stop offset=".71" stop-color="#B4C2D6"/><stop offset="1" stop-color="#B4C2D6"/></linearGradient></defs><g fill="none" stroke="url(#flanks)" stroke-width="0.3" stroke-linecap="round" stroke-dasharray="0.01 1.4"><path d="M105 24 193 112 105 200 17 112Z"/><path d="M105 42 175 112 105 182 35 112Z"/><path d="M105 60 157 112 105 164 53 112Z"/></g></svg>"""
 
 
 # ---------------------------------------------------------------- PDF
@@ -950,7 +923,7 @@ def finalize(pdf_path, out_path, meta, toc, pages, toc_page):
     doc.set_metadata({
         "title": "Aegis — Cahier de conception P0",
         "author": authors,
-        "subject": "420-5X7-SO — Écosystème connecté, automne 2026. Remis le 23 septembre 2026.",
+        "subject": "420-5X7-SO — Écosystème connecté, automne 2026. Version finale.",
         "keywords": "Aegis, P0, IoT, Spring Boot, PostgreSQL, SwiftUI, React, MQTT, RS-485, RFID",
         "creator": "docs/cahier-conception/pdf/build_cahier_pdf.py (Chrome, CSS Paged Media)",
         "producer": f"PyMuPDF {fitz.VersionBind}",

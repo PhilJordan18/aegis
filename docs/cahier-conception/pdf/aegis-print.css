@@ -1,61 +1,68 @@
 /* Aegis — feuille d’impression du cahier de conception (Chrome, CSS Paged Media, A4). */
 
 :root {
-  --navy-950: #06152B;
-  --navy-900: #0B1F3A;
-  --navy-800: #0F2C46;
-  --blue-600: #1D4ED8;
-  --blue-500: #2F6FEB;
-  --sky-400: #58A6FF;
-  --indigo-700: #3730A3;
-  --indigo-600: #4338CA;
-  --violet-500: #7C6FE0;
-  --ink: #152033;
-  --ink-2: #3A4659;
-  --ink-3: #5B6679;
-  --line: #D6DFEE;
-  --line-2: #E6ECF6;
-  --tint: #F4F7FC;
-  --tint-2: #EDF2FB;
-  --tint-violet: #F4F2FE;
+  /* Identité « clair minéral » : mêmes valeurs que apps/admin-web/src/styles/tokens.css. */
+  --navy-950: #122339;
+  --navy-900: #122339;
+  --navy-800: #122339;
+  --blue-600: #234BCE;
+  --blue-500: #234BCE;
+  --sky-400: #92B8F7;
+  --indigo-700: #234BCE;
+  --indigo-600: #234BCE;
+  --violet-500: #087A9B;
+  --ink: #122339;
+  --ink-2: #344D68;
+  --ink-3: #53647B;
+  --line: #D7DFE9;
+  --line-2: #E4EAF1;
+  --tint: #F5F7FB;
+  --tint-2: #EEF2F8;
+  --tint-violet: #E8EEFC;
   --diagram: #1e1e1e;
-  --sans: "Inter", "Helvetica Neue", Arial, sans-serif;
-  --display: "Inter Tight", "Inter", "Helvetica Neue", Arial, sans-serif;
-  --mono: "JetBrains Mono", "SF Mono", Menlo, monospace;
+  --sans: "Geist", "Helvetica Neue", Arial, sans-serif;
+  --display: "Geist", "Helvetica Neue", Arial, sans-serif;
+  --serif: "Instrument Serif", Georgia, serif;
+  --mono: "Geist Mono", "SF Mono", Menlo, monospace;
 }
 
 /* ------------------------------------------------------------ pages */
 
 @page {
   size: A4;
-  margin: 21mm 19mm 19mm 19mm;
+  margin: 24mm 19mm 19mm 19mm;
   @top-left {
-    content: "Aegis · Cahier de conception P0";
-    font: 600 6.9pt/1 var(--sans);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #0F2C46;
+    content: "aegis";
+    font: 600 13pt/1 var(--sans);
+    letter-spacing: -0.045em;
+    color: #122339;
     vertical-align: bottom;
-    padding-bottom: 5.5mm;
+    padding-bottom: 4mm;
+    border-bottom: 0.75pt solid #D7DFE9;
+    margin-bottom: 4mm;
   }
   @top-right {
-    content: "420-5X7-SO · Écosystème connecté · Automne 2026";
-    font: 500 6.9pt/1 var(--sans);
-    color: #5B6679;
+    content: "Cahier de conception · Version finale";
+    font: 400 6.6pt/1 var(--mono);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #53647B;
     vertical-align: bottom;
-    padding-bottom: 5.5mm;
+    padding-bottom: 4.6mm;
+    border-bottom: 0.75pt solid #D7DFE9;
+    margin-bottom: 4mm;
   }
   @bottom-left {
-    content: "Philippe Jordan Monfouayi Mba · Yoël Jimmy Razafindretsa · 23 septembre 2026";
+    content: "Aegis · Philippe Monfouayi Mba et Yoël Jimmy Razafindretsa · 420-5X7-SO";
     font: 400 6.8pt/1 var(--sans);
-    color: #5B6679;
+    color: #53647B;
     vertical-align: top;
     padding-top: 5mm;
   }
   @bottom-right {
     content: counter(page) " / " counter(pages);
-    font: 600 7.4pt/1 var(--sans);
-    color: #0F2C46;
+    font: 400 7pt/1 var(--mono);
+    color: #53647B;
     vertical-align: top;
     padding-top: 5mm;
   }
@@ -109,7 +116,7 @@ ol li::marker { color: var(--navy-800); font-weight: 600; }
 code {
   font-family: var(--mono);
   font-size: 0.84em;
-  color: #26307A;
+  color: var(--ink-2);
   background: var(--tint-2);
   border: 0.3pt solid #D9E2F2;
   border-radius: 0.9mm;
@@ -209,79 +216,39 @@ h2.section + .tbl, h2.section + .card { break-before: avoid; }
 
 .cover {
   page: cover;
+  position: relative;
   width: 210mm;
   height: 297mm;
   box-sizing: border-box;
-  padding: 25mm 22mm 19mm;
-  display: flex;
-  flex-direction: column;
-  color: #FFFFFF;
-  background:
-    radial-gradient(118mm 92mm at 88% 10%, rgba(124, 111, 224, 0.38), rgba(124, 111, 224, 0) 70%),
-    radial-gradient(150mm 120mm at -8% 104%, rgba(47, 111, 235, 0.32), rgba(47, 111, 235, 0) 70%),
-    linear-gradient(158deg, #06152B 0%, #0B1F3A 40%, #17245A 78%, #231C58 100%);
+  padding: 18mm 18mm 16mm;
+  text-align: center;
+  color: var(--ink);
+  background: radial-gradient(62mm 62mm at 105mm 112mm, rgba(146, 184, 247, 0.30), rgba(146, 184, 247, 0) 100%) #FFFFFF;
   overflow: hidden;
   break-after: page;
 }
-.cover-kicker {
-  font: 600 8.4pt/1 var(--sans);
+.cover .label {
+  font: 400 7pt/1.4 var(--mono);
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  color: #9FC3FF;
+  color: var(--ink-3);
 }
-.cover-title {
-  margin: 7mm 0 5mm;
-  font: 800 66pt/0.92 var(--display);
-  letter-spacing: -0.035em;
-  color: #FFFFFF;
-}
-.cover-lede {
-  margin: 0;
-  max-width: 150mm;
-  font: 400 15.5pt/1.34 var(--sans);
-  color: #DCE7F8;
-}
-.cover-course {
-  margin: 6mm 0 0;
-  font: 600 10pt/1.3 var(--sans);
-  letter-spacing: 0.02em;
-  color: #FFFFFF;
-}
-.cover-art {
-  width: 128mm;
-  height: auto;
-  margin: 10mm 0 0 auto;
-  display: block;
-}
-.cover-panel {
-  margin-top: auto;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4.4mm 9mm;
-  padding: 6.2mm 7mm;
-  border-radius: 4.2mm;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.035));
-  border: 0.5pt solid rgba(191, 211, 255, 0.28);
-  box-shadow: inset 0 0.3mm 0 rgba(255, 255, 255, 0.10);
-}
-.cover-item { display: flex; flex-direction: column; gap: 1.2mm; }
-.cover-k {
-  font: 600 6.6pt/1 var(--sans);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: #9FB6DA;
-}
-.cover-v { font: 500 9.6pt/1.4 var(--sans); color: #FFFFFF; }
-.cover-status {
-  margin-top: 4.5mm;
-  padding: 4mm 5mm;
-  border-radius: 3.2mm;
-  background: rgba(88, 166, 255, 0.10);
-  border: 0.5pt solid rgba(88, 166, 255, 0.40);
-  font: 400 8.5pt/1.5 var(--sans);
-  color: #DCE7F8;
-}
-.cover-status strong { color: #FFFFFF; }
+.cover .school { margin-top: 2mm; font-weight: 600; font-size: 11pt; }
+.cover .program { font-size: 10pt; color: var(--ink-2); margin-top: 1.5mm; }
+.cover .course { margin-top: 3mm; font: 400 8.4pt/1.4 var(--mono); letter-spacing: 0.18em; color: var(--ink-3); text-transform: uppercase; }
+.cover .rings { position: absolute; left: 0; top: 0; width: 210mm; height: 297mm; }
+.cover .center { position: absolute; left: 0; right: 0; top: 76mm; }
+.cover .center > .label { margin-bottom: 9mm; display: block; }
+.cover .mark { height: 27mm; display: block; margin: 0 auto 4mm; }
+.cover .word { font-weight: 600; font-size: 47pt; line-height: 1; letter-spacing: -0.055em; margin-bottom: 5.5mm; }
+.cover .tagline { font-family: var(--serif); font-style: italic; font-size: 19pt; line-height: 1.3; color: var(--ink-2); }
+.cover .rule { width: 26mm; height: 0.9mm; background: var(--blue-600); margin: 6mm auto 7mm; }
+.cover .people { display: flex; justify-content: center; gap: 20mm; }
+.cover .name { font-weight: 600; font-size: 11.5pt; margin-top: 1.6mm; }
+.cover .to { margin-top: 8mm; }
+.cover .to .name { font-weight: 500; font-size: 10.4pt; }
+.cover .date { position: absolute; left: 0; right: 0; bottom: 18mm; }
+.cover .date .big { font-weight: 600; font-size: 17pt; letter-spacing: -0.03em; margin-top: 1.6mm; }
 
 /* ------------------------------------------------------------ table of contents */
 
@@ -424,15 +391,15 @@ tbody tr:last-child td { border-bottom: 0; }
 td code, th code { font-size: 0.86em; }
 td strong { color: var(--navy-900); }
 
-#tableau-20 th:nth-child(3),
-#tableau-20 td:nth-child(3) { text-align: center; }
+#tableau-21 th:nth-child(3),
+#tableau-21 td:nth-child(3) { text-align: center; }
 
-#tableau-20 th:nth-child(4),
-#tableau-20 td:nth-child(4),
-#tableau-20 th:nth-child(5),
-#tableau-20 td:nth-child(5),
-#tableau-21 th:last-child,
-#tableau-21 td:last-child {
+#tableau-21 th:nth-child(4),
+#tableau-21 td:nth-child(4),
+#tableau-21 th:nth-child(5),
+#tableau-21 td:nth-child(5),
+#tableau-22 th:last-child,
+#tableau-22 td:last-child {
   text-align: right;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -534,3 +501,25 @@ section.landscape .keep--lead .fig--web .fig-media img { width: auto !important;
   font-size: 0.86em;
   overflow-wrap: anywhere;
 }
+
+/* ------------------------------------------------------------ identité de la remise finale */
+
+em { font-family: var(--serif); font-size: 1.14em; line-height: 1; }
+h1.chapter { font-weight: 600; font-size: 24pt; letter-spacing: -0.035em; padding-bottom: 4.4mm; }
+h1.chapter::after { height: 0.75pt; background: var(--line); }
+h1.chapter .h-num {
+  min-width: 0; height: auto; padding: 0; border-radius: 0; background: none;
+  font: italic 400 27pt/1 var(--serif); color: var(--blue-600);
+}
+h2.section { font-weight: 600; letter-spacing: -0.02em; }
+h2.section .h-num { font: 400 0.72em/1 var(--mono); letter-spacing: 0.06em; }
+th {
+  font: 400 6.4pt/1.35 var(--mono); letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--ink-3); background: none; border-bottom: 1.05pt solid var(--ink);
+}
+th code { text-transform: none; letter-spacing: 0; }
+tbody tr:nth-child(even) td { background: none; }
+td { border-bottom: 0.75pt solid var(--line); }
+.status--proposal { color: #234BCE; border-color: #C9D6F7; }
+.callout, .card { border-radius: 3mm; border-color: var(--line); background: var(--tint); }
+.callout--status { border-left-color: var(--blue-600); }
