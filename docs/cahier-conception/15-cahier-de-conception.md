@@ -73,10 +73,10 @@ la section qui les détaille.
 
 | Sujet | Conception du 23 septembre | Réalisation au 17 décembre | Section |
 |---|---|---|---|
-| Casier physique | Un hub et deux cellules, A1 et A2 | Une seule cellule, A1. Depuis le 12 décembre, le hub pilote lui-même A1 (cellule locale); A2 n’a pas été construite | 9 |
+| Casier physique | Un hub et deux cellules, A1 et A2 | Une seule cellule, A1, dans un boîtier en contreplaqué; A2 n’a pas été construite, faute de moyens. Depuis le 12 décembre, le hub pilote lui-même A1 (cellule locale) | 9 |
 | Liaison hub–cellule | Étoile RS-485, connecteurs M12 | Un segment RS-485 qualifié au banc, puis utilisé de bout en bout le 25 novembre; borniers RJ45 et câble Cat6 à la place des M12 | 9, 12 |
 | Écran du hub | Écran intégré au concentrateur | Nœud d’affichage distinct, esclave I2C du hub (ADR-019) | 9 |
-| Capteurs de la cellule | Capteur de porte et lecteur RFID | État de la porte déduit de l’interrupteur du loquet; lecteur UHF M5Stack; lecture irrégulière au fond du compartiment | 9, 12 |
+| Capteurs de la cellule | Capteur de porte et lecteur RFID | État de la porte déduit de l’interrupteur du loquet; lecteur UHF M5Stack dans le compartiment | 9, 12 |
 | Ouverture | QR local avant chaque déverrouillage | Inchangé pour le retrait et le retour; une exception encadrée, l’ouverture à distance par un administrateur (ADR-021) | 3.2, 5.2 |
 | Session Web | Jeton d’accès conservé en mémoire | Session de navigateur révocable par témoin `HttpOnly` (ADR-016 à 018); changement de son propre mot de passe (ADR-020) | 11.2 |
 | Interfaces | Traitement A « Verre lumineux » | Identité « Lumière du hub »; Manager bilingue, navigation à trois entrées et page publique | 5.4 |
@@ -95,16 +95,20 @@ disponibilité opérationnelle et ses raisons, la réservation, le défi QR affi
 par le casier et lu par l’iPhone, la commande ciblée, la confirmation physique
 du retrait et du retour, les anomalies, la piste d’audit et la supervision par
 l’administrateur. Le 14 décembre, deux retraits et deux retours de la lampe
-d’inspection ont été réalisés sur le casier réel avec un iPhone.
+d’inspection ont été réalisés sur le casier réel avec un iPhone. Le matin de la
+présentation, le lecteur RFID ne détectait plus la lampe placée dans le
+casier; le problème a été corrigé et le P0 a été présenté avec le casier.
 
-**Limites constatées.** Le matin de la présentation, le lecteur RFID ne
-détectait plus la lampe placée dans le casier verrouillé : le retour est resté
-bloqué, ce que le système a traité comme prévu, sans confirmer un retour non
-prouvé. Avec deux prêts sur un même compte, « Mon activité » n’en présentait
-qu’un comme retournable. La série de 10 retraits et 10 retours n’a pas été
-réalisée sur le matériel. La refonte visuelle iOS « verre et mouvement » est
-en revue sur une branche et n’est pas intégrée à `dev`. Aucune version n’a
-été téléversée sur TestFlight. La section 12 détaille les essais.
+**Ce qui reste limité.** Le casier ne compte qu’une cellule, faute de moyens :
+les étiquettes RFID et le matériel d’une seconde cellule dépassaient le budget
+de l’équipe, et le boîtier a été construit en contreplaqué pour la même raison.
+La série de 10 retraits et 10 retours n’a pas été réalisée sur le matériel. Les
+applications iOS et Web sont terminées pour le P0 et ont servi à la
+présentation; il leur reste des défauts mineurs, par exemple « Mon activité »,
+qui ne propose qu’un prêt au retour quand un compte en a deux. Une révision
+visuelle iOS, « verre et mouvement », est en revue sur une branche et n’est pas
+intégrée à `dev`. Aucune version n’a été téléversée sur TestFlight. La
+section 12 détaille les essais.
 
 # 2. Problématique et contexte
 
@@ -253,8 +257,7 @@ L’objectif final de répétabilité est de réussir **10 retraits et 10 retour
 consécutifs**, sans modification manuelle de PostgreSQL et sans double traitement
 causé par un rejeu. Il a été atteint le 22 novembre 2026 avec le simulateur de
 hub, par un script piloté par machine (`docs/qualite/integration/`). Il n’a pas
-été tenté en série sur le casier réel, où la lecture RFID n’est pas assez
-régulière; la section 12 en rend compte.
+été tenté en série sur le casier réel; la section 12 en rend compte.
 
 # 5. Utilisateurs et principaux parcours
 
@@ -978,20 +981,28 @@ visible sur l’écran.
 
 Les sections 9.1 à 9.3 décrivent la conception physique visée, telle qu’elle a
 été remise le 23 septembre. La section 9.4 décrit le casier réellement
-construit, qui n’en réalise qu’une partie.
+construit, qui n’en réalise qu’une partie. La figure 14 montre ce casier.
+
+![Casier réalisé : boîtier fermé et intérieur](figures/photos/casier-realise.png){width=100%}
+
+**Figure 14 — Casier réalisé.** À gauche, le boîtier en contreplaqué, avec
+l’écran du nœud d’affichage en façade. À droite, l’intérieur pendant le
+câblage : la carte de l’écran, le loquet, le lecteur UHF, le convertisseur de
+tension et le hub sur sa plaque d’essai. *Statut : photographies du prototype,
+décembre 2026.*
 
 ## 9.1 Forme prévue du prototype
 
 La conception prévoit un hub (concentrateur) et deux cellules
 identiques. Le hub porte l’écran du QR, le calcul et la seule connexion réseau;
 chaque cellule forme un compartiment complet avec sa porte, son verrou, sa
-détection de porte et son identification d’actif. Le rendu de la figure 14
-donne une image d’ensemble; la figure 15 en fixe les faces utiles de manière
+détection de porte et son identification d’actif. Le rendu de la figure 15
+donne une image d’ensemble; la figure 16 en fixe les faces utiles de manière
 schématique.
 
 ![Rendu 3D d’intention du casier P0 : vue avant, portes ouvertes et vue arrière](../diagrams/architecture-physique/rendu-3d/casier-p0-vues.png){width=100%}
 
-**Figure 14 — Modèle d’intention du casier P0 (vue avant, portes ouvertes, vue
+**Figure 15 — Modèle d’intention du casier P0 (vue avant, portes ouvertes, vue
 arrière).** Le rendu montre la répartition des rôles : le hub porte l’écran du
 QR, chaque cellule un compartiment, et deux câbles dédiés forment l’étoile à
 l’arrière. Ce n’est pas un dessin technique coté : gabarit, fixation et
@@ -1005,7 +1016,7 @@ par Yoël Jimmy Razafindretsa; ne représente pas le casier présenté.*
 
 ![Vue avant et arrière du hub et des deux cellules](../diagrams/architecture-physique/architecture-physique-vues.svg){width=100%}
 
-**Figure 15 — Faces avant et arrière du prototype.** À l’avant, l’écran du hub
+**Figure 16 — Faces avant et arrière du prototype.** À l’avant, l’écran du hub
 et les portes A1 et A2; à l’arrière, l’alimentation et un port par cellule.
 Chaque cellule ne possède ni écran ni client MQTT. *Statut : schéma de principe
 de la conception; seule A1 a été construite.*
@@ -1016,11 +1027,11 @@ Un départ indépendant par cellule isole les défauts : un court-circuit, un c�
 arraché ou une erreur de trame sur A2 ne peut ni alimenter ni commander A1, et
 chaque défaut se diagnostique par port. Un bus partagé aurait réduit le câblage,
 mais aurait fait dépendre les deux cellules d’un même segment électrique. La
-figure 16 représente cette étoile.
+figure 17 représente cette étoile.
 
 ![Topologie physique en étoile](../diagrams/architecture-physique/architecture-physique-topologie-etoile.svg){width=100%}
 
-**Figure 16 — Étoile à deux départs indépendants.** ADR-002 accepte deux ports,
+**Figure 17 — Étoile à deux départs indépendants.** ADR-002 accepte deux ports,
 deux câbles et deux segments RS-485 indépendants, chacun transportant données et
 alimentation. Un seul segment a été réalisé et qualifié au banc; le second
 départ n’a pas été construit. *Statut : topologie acceptée (ADR-002);
@@ -1028,12 +1039,12 @@ réalisation partielle, voir la section 9.4.*
 
 ## 9.3 Composition d’une cellule
 
-La figure 17 décompose une cellule en responsabilités locales, de la liaison
+La figure 18 décompose une cellule en responsabilités locales, de la liaison
 avec le hub jusqu’au verrou, au capteur de porte et à l’identification.
 
 ![Composition fonctionnelle d’une cellule](../diagrams/architecture-physique/architecture-physique-cellule.svg){width=100%}
 
-**Figure 17 — Responsabilités locales d’une cellule.** Le M12 codé A à
+**Figure 18 — Responsabilités locales d’une cellule.** Le M12 codé A à
 5 contacts, recommandé en septembre, n’a pas été retenu : le prototype utilise
 le repli économique alors envisagé, des borniers RJ45 et un câble Cat6. Le
 capteur de porte séparé a lui aussi été remplacé, par l’interrupteur du loquet.
@@ -1041,8 +1052,10 @@ capteur de porte séparé a lui aussi été remplacé, par l’interrupteur du l
 
 ## 9.4 Prototype réalisé au 17 décembre 2026
 
-Le casier présenté comprend un hub et **une seule cellule, A1**. La cellule A2
-n’a pas été construite. La conception physique et l’assemblage sont le travail
+Le casier présenté comprend un hub et **une seule cellule, A1**, dans un
+boîtier en contreplaqué (figure 14). La cellule A2 n’a pas été construite : les
+étiquettes RFID et le matériel d’une seconde cellule dépassaient les moyens de
+l’équipe. La conception physique et l’assemblage sont le travail
 de Yoël Jimmy Razafindretsa.
 
 - **Hub.** Une carte Freenove ESP32-WROVER exécute le micrologiciel Arduino
@@ -1201,7 +1214,7 @@ terrain ne sont pas présentés comme validés par une décision documentaire.
 
 | Référence | Ce qui restait à fixer ou vérifier | État au 17 décembre |
 |---|---|---|
-| ADR-002/003 | Composants, brochage, protections, localisation RFID, seuils de lecture et repli | Un segment RS-485 qualifié au banc; une cellule construite; lecture UHF irrégulière au fond du compartiment; ADR-003 non accepté |
+| ADR-002/003 | Composants, brochage, protections, localisation RFID, seuils de lecture et repli | Un segment RS-485 qualifié au banc; une cellule construite; lecture UHF mise au point dans le compartiment; ADR-003 non accepté |
 | ADR-004/005 | Certificats et identités réelles; doublons, reconnexion, ACL et reprise de l’outbox après panne | TLS et identité par hub en préproduction; doublons, reconnexion et reprise couverts par les tests d’intégration avec courtier isolé et par le simulateur |
 | ADR-006 | Latence observée, ralentissement sur erreur, arrière-plan et reprise | Lecture chaque seconde, ralentie en cas d’erreur; pause en arrière-plan et reprise réalisées dans les deux clients |
 | ADR-007 | Algorithme et gestion des clés documentés; jeton falsifié ou expiré et droits retirés refusés | HS256 seulement, secret fourni par l’environnement; refus couverts par les tests de l’API |
@@ -1229,9 +1242,9 @@ reconnaissance d’une anomalie n’ont pas été revérifiées pour cette versi
 conçus puis réalisés : connexion et ses erreurs, « Mon activité », étapes et
 issues d’une opération, retour, casier hors ligne, session expirée, compte;
 côté Web, « Aujourd’hui », casiers et horaire, audit, modèles, formulaires et
-états vides, de chargement et d’erreur. Deux défauts d’interface connus
-subsistent sur iOS : avec deux prêts actifs, « Mon activité » n’en propose
-qu’un au retour; et la refonte « verre et mouvement » attend son intégration.
+états vides, de chargement et d’erreur. Il reste des défauts mineurs sur iOS,
+par exemple « Mon activité », qui ne propose qu’un prêt au retour quand un
+compte en a deux; la révision « verre et mouvement » attend son intégration.
 
 # 11. Sécurité, fiabilité et gestion des anomalies
 
@@ -1416,16 +1429,18 @@ Cette estimation n’a pas été remplacée par un coût réel consolidé. La
 nomenclature mise à jour le 28 novembre 2026 recense 82,33 $ de pièces déjà
 achetées et 57,43 $, avant taxes, pour le banc du verrou; le coût total du
 casier construit, qui ne comporte qu’une cellule et un lecteur, n’a pas été
-établi.
+établi. Les moyens disponibles ont dicté deux choix : un boîtier en
+contreplaqué et une seule cellule, les étiquettes RFID et le matériel d’une
+seconde cellule étant trop coûteux.
 
 ## 12.2 Bancs d’essai et preuves
 
-La figure 18 présente la méthode prévue pour caractériser le verrou avant son
+La figure 19 présente la méthode prévue pour caractériser le verrou avant son
 intégration.
 
 ![Banc d’essai du verrou](../diagrams/architecture-physique/architecture-physique-test-verrou.svg){width=100%}
 
-**Figure 18 — Banc de caractérisation du verrou.** Le schéma illustre la méthode;
+**Figure 19 — Banc de caractérisation du verrou.** Le schéma illustre la méthode;
 les valeurs finales devaient provenir de la fiche du composant et des mesures.
 *Statut : méthode proposée; caractérisation complète non réalisée. Le verrou a
 été actionné sur le banc en décembre avec une impulsion provisoire de 300 ms.*
@@ -1453,8 +1468,8 @@ Les preuves citées sont dans le dépôt : `firmware/bench/` pour les bancs,
   115 200 bauds sans perte ni erreur de CRC sur un segment.
 - **Lecteur UHF.** Sur le banc, une étiquette placée à une dizaine de
   centimètres est lue de façon stable. Dans le compartiment, la lecture au fond
-  de la cellule reste irrégulière; le réglage sur la bande nord-américaine et
-  l’éloignement des câbles de l’antenne l’ont améliorée sans la rendre fiable.
+  de la cellule a d’abord été irrégulière; le réglage sur la bande
+  nord-américaine et l’éloignement des câbles de l’antenne l’ont améliorée.
 - **Écran et QR.** Le QR affiché par le nœud d’affichage a été lu par l’iPhone
   le 25 novembre.
 - **Premier cycle réel, 25 novembre.** Un retrait a été confirmé de bout en bout
@@ -1467,8 +1482,10 @@ Les preuves citées sont dans le dépôt : `firmware/bench/` pour les bancs,
 - **Essai du 14 décembre.** Deux retraits et deux retours de la lampe
   d’inspection ont été réalisés avec un iPhone. Ils sont consignés au journal
   de bord, sans fichier de preuves dans le dépôt.
-- **Présentation du 17 décembre.** Le lecteur ne détectait plus la lampe placée
-  dans le casier verrouillé; le retour est resté bloqué, sans faux succès.
+- **Présentation du 17 décembre.** Le matin, le lecteur ne détectait plus la
+  lampe placée dans le casier verrouillé, et le retour restait bloqué, sans
+  faux succès. Le problème a été corrigé et le P0 a été présenté en classe avec
+  le casier.
 - **Répétabilité au simulateur, 22 novembre.** 10 retraits et 10 retours
   consécutifs ont réussi avec un seul démarrage du simulateur, sans SQL manuel.
 
@@ -1556,12 +1573,14 @@ le changement de mot de passe, le 25 novembre, puis l’ouverture à distance, l
 | Écart entre l’estimation et le coût d’achat | Prix et stocks variables, provisions à remplacer, taxes, livraisons et matériel du laboratoire encore inconnus | Nomenclature fonctionnelle versionnée, inventaire, POC RFID et paniers consolidés avant commande |
 | Croissance du périmètre | Travail P1 alors qu’un jalon P0 manque | Porte de changement, gel semaine 12 et réduction de la finition non essentielle |
 
-**Risques qui se sont matérialisés.** Trois des risques du tableau 18 se sont
-produits. La lecture RFID est restée irrégulière dans le compartiment : le
-repli QR/NFC n’a pas été déclenché, et ce défaut a bloqué un retour le jour de
-la présentation. L’intégration du matériel a été tardive, comme le premier
-cycle réel du 25 novembre le montre; le simulateur a permis au logiciel de ne
-pas en dépendre. Le périmètre a grandi de deux ajouts, autorisés un par un. Le
+**Risques qui se sont matérialisés.** Quatre des risques du tableau 18 se sont
+produits. La lecture RFID a demandé plus de mise au point que prévu :
+irrégulière pendant les essais, elle bloquait encore un retour le matin de la
+présentation, avant d’être corrigée; le repli QR/NFC n’a pas été nécessaire.
+L’écart entre l’estimation et les moyens disponibles a réduit le casier à une
+cellule, dans un boîtier en contreplaqué. L’intégration du matériel a été
+tardive, comme le premier cycle réel du 25 novembre le montre; le simulateur a
+permis au logiciel de ne pas en dépendre. Le périmètre a grandi de deux ajouts, autorisés un par un. Le
 risque lié au Wi-Fi du Cégep a été contourné par l’hébergement de
 préproduction.
 
@@ -1605,16 +1624,17 @@ présentation : aucun n’a été abandonné, et les décisions ajoutées en cou
 route les ont renforcés. Le logiciel couvre le P0 complet, vérifié par des
 tests automatisés et par une série de dix cycles au simulateur.
 
-Le casier physique est en retrait par rapport à cette conception : une cellule
-au lieu de deux, une lecture RFID encore irrégulière, pas de série de dix
-cycles sur le matériel. Le jour de la présentation, un retour est resté bloqué
-faute de lecture; le système a alors fait ce pour quoi il est conçu, refuser de
-confirmer un mouvement qu’il ne peut pas prouver.
+Le casier physique est plus modeste que cette conception : une cellule au lieu
+de deux, faute de moyens, un boîtier en contreplaqué, et pas de série de dix
+cycles sur le matériel. Il a servi à présenter le P0 de bout en bout le
+17 décembre, avec l’application iOS et le Manager. Le matin même, un retour
+restait bloqué faute de lecture RFID : avant que le problème soit corrigé, le
+système a fait ce pour quoi il est conçu, refuser de confirmer un mouvement
+qu’il ne peut pas prouver.
 
-Les suites naturelles sont connues : fiabiliser la lecture dans le
-compartiment ou déclencher le repli prévu, construire la seconde cellule ou
-consigner son abandon dans un ADR, terminer la revue de la refonte iOS et corriger
-l’affichage de deux prêts simultanés.
+Les suites naturelles sont connues : construire la seconde cellule ou consigner
+son abandon dans un ADR, mener la série de dix cycles sur le matériel, intégrer
+la révision visuelle iOS et corriger les défauts mineurs relevés.
 
 # Annexes
 
