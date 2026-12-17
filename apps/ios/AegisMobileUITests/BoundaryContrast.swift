@@ -12,7 +12,17 @@ import UIKit
 /// first row is the fill, the last row the outside; the border is the most
 /// common row colour that is neither, a 1 pt stroke covering whole rows at
 /// the screenshot's scale.
+///
+/// A glass surface varies by a level or two from row to row: such a shade of
+/// the fill or of the outside is not a border. Taken as one, it made the
+/// same pixels measure 3.01:1 in one process and 1.00:1 in another (#271),
+/// as ties were broken in hash order. Ties are now broken by colour value.
 enum BoundaryContrast {
+    /// Up to this many levels on every channel, a row colour is a shade of
+    /// the fill or of the outside. A border that close to both sides is
+    /// below 1.1:1 and is reported as missing, which fails the same way.
+    static let shadeTolerance: UInt32 = 8
+
     struct Measure {
         let border: UInt32
         let inside: Double
@@ -21,6 +31,30 @@ enum BoundaryContrast {
     }
 
     static func measure(_ image: UIImage) -> Measure? {
+        guard let rows = rowColours(image) else { return nil }
+        let height = rows.count
+        let fill = rows[0], outside = rows[height - 1]
+        var borders: [UInt32: Int] = [:]
+        for colour in rows.dropFirst().dropLast() where !isShade(colour, of: fill) && !isShade(colour, of: outside) {
+            borders[colour, default: 0] += 1
+        }
+        guard let border = borders.max(by: { ($0.value, $0.key) < ($1.value, $1.key) })?.key else { return nil }
+        let line = luminance(border)
+        return Measure(border: border, inside: contrast(line, luminance(fill)),
+                       outside: contrast(line, luminance(outside)))
+    }
+
+    /// A filled control without a border (V3 lead buttons, #267): the first
+    /// row of the strip is its fill, the last the outside; nil when they
+    /// are the same colour.
+    static func fillEdge(_ image: UIImage) -> (fill: UInt32, outside: UInt32, ratio: Double)? {
+        guard let rows = rowColours(image), rows[0] != rows[rows.count - 1] else { return nil }
+        let fill = rows[0], outside = rows[rows.count - 1]
+        return (fill, outside, contrast(luminance(fill), luminance(outside)))
+    }
+
+    /// Each row reduced to its most common exact colour.
+    private static func rowColours(_ image: UIImage) -> [UInt32]? {
         guard let cgImage = image.cgImage, cgImage.width > 0, cgImage.height > 2,
               let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         let width = cgImage.width, height = cgImage.height
@@ -33,20 +67,18 @@ enum BoundaryContrast {
             return true
         }
         guard drawn else { return nil }
-        let rows: [UInt32] = (0..<height).map { row in
+        return (0..<height).map { row in
             var counts: [UInt32: Int] = [:]
             for pixel in pixels[(row * width)..<((row + 1) * width)] { counts[pixel & 0x00FF_FFFF, default: 0] += 1 }
-            return counts.max { $0.value < $1.value }!.key
+            return counts.max { ($0.value, $0.key) < ($1.value, $1.key) }!.key
         }
-        let fill = rows[0], outside = rows[height - 1]
-        var borders: [UInt32: Int] = [:]
-        for colour in rows.dropFirst().dropLast() where colour != fill && colour != outside {
-            borders[colour, default: 0] += 1
+    }
+
+    private static func isShade(_ colour: UInt32, of reference: UInt32) -> Bool {
+        stride(from: 0, to: 24, by: 8).allSatisfy { shift in
+            let a = (colour >> UInt32(shift)) & 0xFF, b = (reference >> UInt32(shift)) & 0xFF
+            return (a > b ? a - b : b - a) <= shadeTolerance
         }
-        guard let border = borders.max(by: { $0.value < $1.value })?.key else { return nil }
-        let line = luminance(border)
-        return Measure(border: border, inside: contrast(line, luminance(fill)),
-                       outside: contrast(line, luminance(outside)))
     }
 
     private static func contrast(_ a: Double, _ b: Double) -> Double {

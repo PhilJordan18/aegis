@@ -21,18 +21,17 @@ struct SignInView: View {
                     .padding(.top, 14)
             }
 
-            fields
-                .padding(.top, 23)
+            // V3 (#267): the fields and the button share one glass card.
+            VStack(alignment: .leading, spacing: 16) {
+                fields
+                SubmitButton(session: session, submit: submit)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 20)
+            .glassPanel()
+            .padding(.top, 20)
 
-            SubmitButton(session: session, submit: submit)
-                .padding(.top, 17)
-
-            Text("Compte fourni par votre administrateur.")
-                .fixedSize(horizontal: false, vertical: true)
-                .font(.footnote)
-                .foregroundStyle(Color.brandMuted)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
+            FootNote(text: Text("Compte fourni par votre administrateur."))
                 .padding(.top, 17)
         }
         .onAppear {
@@ -68,7 +67,7 @@ struct SignInView: View {
             .font(.caption.weight(.semibold))
             .tracking(1.6)
             .accessibilityLabel(Text("Espace technicien"))
-            .foregroundStyle(Color.brandMuted)
+            .foregroundStyle(Glass.secondaryText)
             .padding(.bottom, 9)
         Text("Connexion")
             .fixedSize(horizontal: false, vertical: true)
@@ -78,15 +77,15 @@ struct SignInView: View {
             .padding(.bottom, 7)
         Text("Vos équipements. Votre activité.")
             .font(.subheadline)
-            .foregroundStyle(Color.brandMuted)
+            .foregroundStyle(Glass.secondaryText)
             .fixedSize(horizontal: false, vertical: true)
     }
 
     private var fields: some View {
-        VStack(spacing: 0) {
-            FieldRow(label: "Adresse courriel", error: session.emailError) {
+        VStack(spacing: 16) {
+            FieldRow(label: "Adresse courriel", error: session.emailError, focused: focus == .email) {
                 TextField("Adresse courriel", text: edits(\.email, .email),
-                          prompt: Text(verbatim: String(localized: "nom@entreprise.ca")).foregroundStyle(Color.brandMuted))
+                          prompt: Text(verbatim: String(localized: "nom@entreprise.ca")).foregroundStyle(Glass.secondaryText))
                     .textContentType(.username)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
@@ -99,8 +98,7 @@ struct SignInView: View {
                     .accessibilityFocused($voiceOverFocus, equals: .email)
                     .accessibilityIdentifier("signin.email")
             }
-            Rectangle().fill(Color.fieldEdge).frame(height: 1).accessibilityHidden(true)
-            FieldRow(label: "Mot de passe", error: session.passwordError) {
+            FieldRow(label: "Mot de passe", error: session.passwordError, focused: focus == .password) {
                 HStack(spacing: 4) {
                     Group {
                         // The persistent label names the field: no repeated placeholder.
@@ -129,16 +127,13 @@ struct SignInView: View {
                             .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
-                    .foregroundStyle(Color.brandMuted)
+                    .foregroundStyle(Glass.secondaryText)
                     .accessibilityLabel(revealsPassword ? Text("Masquer le mot de passe") : Text("Afficher le mot de passe"))
                     .accessibilityIdentifier("signin.reveal")
                     .padding(.vertical, -10)
                 }
             }
         }
-        .padding(.horizontal, 15)
-        .background(Color.brandField, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.fieldEdge))
         .disabled(session.isSubmitting)
     }
 
@@ -173,18 +168,16 @@ struct SignInView: View {
 private struct FieldRow<Input: View>: View {
     let label: LocalizedStringKey
     let error: FieldError?
+    let focused: Bool
     @ViewBuilder let input: Input
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label)
-                .fixedSize(horizontal: false, vertical: true)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(Color.brandText)
-                .accessibilityHidden(true)
+            FieldLabel(text: label)
             input
                 .font(.body)
                 .foregroundStyle(Color.brandText)
+                .fieldSurface(focused: focused, invalid: error != nil)
             if let error {
                 // Read right after its field by VoiceOver.
                 Label(SignInText.message(for: error), systemImage: "exclamationmark.circle.fill")
@@ -194,7 +187,6 @@ private struct FieldRow<Input: View>: View {
                     .accessibilityIdentifier("signin.fieldError")
             }
         }
-        .padding(.vertical, 13)
     }
 }
 
@@ -203,21 +195,11 @@ private struct SubmitButton: View {
     let submit: () -> Void
 
     var body: some View {
+        // V3 pill: the label stays readable and the sheen runs while busy.
         Button(action: submit) {
-            HStack(spacing: 10) {
-                if session.isSubmitting {
-                    ProgressView().tint(.white)
-                    Text("Connexion…")
-                    Spacer(minLength: 0)
-                } else {
-                    Text("Se connecter")
-                    Spacer(minLength: 0)
-                    Image(systemName: "arrow.right")
-                        .accessibilityHidden(true)
-                }
-            }
+            Text(session.isSubmitting ? "Connexion…" : "Se connecter")
         }
-        .buttonStyle(PrimaryButtonStyle())
+        .buttonStyle(GlassButtonStyle(kind: .solid, busy: session.isSubmitting))
         .disabled(session.isRateLimited)
         // Busy stays legible: the model ignores repeated submissions instead of
         // dimming the control.

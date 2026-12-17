@@ -37,24 +37,16 @@ extension AssetStatus.Tone {
     }
 }
 
-/// Capsule with symbol and text. A stale status keeps its symbol, turns
-/// neutral and is named "Dernier état" (handoff §1, §8.1).
+/// V3 capsule: the status shape, then the text. A stale status keeps its
+/// shape, turns neutral and is named "Dernier état" (handoff §1, §8.1).
 struct StatusChip: View {
     let status: AssetStatus
     var stale = false
 
     var body: some View {
         let tone = stale ? AssetStatus.Tone.neutral : status.tone
-        Label {
-            Text(stale ? String(localized: "Dernier état : \(status.label)") : status.label)
-        } icon: {
-            Image(systemName: status.symbol).foregroundStyle(tone.icon)
-        }
-        .font(.subheadline.weight(.semibold))
-        .foregroundStyle(tone.text)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(tone.fill, in: Capsule())
+        GlassChip(text: stale ? String(localized: "Dernier état : \(status.label)") : status.label,
+                  mark: status.tone.mark, foreground: tone.text, fill: tone.fill, markColour: tone.markColour)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenLabel)
         .accessibilityIdentifier("asset.status")
@@ -84,9 +76,14 @@ struct CatalogCard<Content: View>: View {
 
 /// Label and value side by side; stacked at accessibility sizes, where a
 /// long value would otherwise be squeezed beside its label.
+///
+/// An identifier value, such as « A1 · AEGIS-DEMO-01 », stays on one line:
+/// its hyphens do not break and, where it is wider than the card, it
+/// shrinks rather than splitting a locker code across two lines (#271).
 struct FactRow: View {
     let label: String
     let value: String
+    var isIdentifier = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -98,12 +95,24 @@ struct FactRow: View {
             Text(label)
                 .foregroundStyle(Color.brandText)
                 .frame(maxWidth: stacked ? nil : .infinity, alignment: .leading)
-            Text(value)
-                .foregroundStyle(Color.brandMuted)
+            valueText
+                .foregroundStyle(Glass.secondaryText)
                 .multilineTextAlignment(stacked ? .leading : .trailing)
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var valueText: some View {
+        if isIdentifier {
+            Text(verbatim: value.unbroken)
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
+                .layoutPriority(1)
+                .accessibilityLabel(Text(verbatim: value))
+        } else {
+            Text(value)
+        }
     }
 }
 

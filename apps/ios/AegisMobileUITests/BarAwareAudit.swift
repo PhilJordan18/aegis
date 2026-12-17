@@ -3,8 +3,11 @@ import XCTest
 /// The areas of a screen hidden by its bars, and the dithering of the dark
 /// panel in captures.
 enum BarAwareAudit {
-    /// The tab bar's fade above its top edge, as in the other audited suites.
-    static let fadeHeight: CGFloat = 120
+    /// Height above the tab bar covered by a scroll-edge fade. The V3 tab
+    /// bar (#267) is drawn by the app in a safe-area inset and draws none:
+    /// what lies above it is measured whole, what lies under it on its
+    /// visible part. The system bar's 120 pt allowance no longer applies.
+    static let fadeHeight: CGFloat = 0
     /// The navigation bar's scroll edge effect below its frame: on the AX5
     /// capture of #234 its gradient reached the page colour 20 pt under the
     /// bar, where a strip of black text on white measured 1.00:1.
@@ -29,7 +32,7 @@ extension XCTestCase {
         XCTAssertTrue(app.waitForStillScreen(), "The screen kept changing; the audit needs a still screen.")
         let window = app.windows.firstMatch.frame
         var visible = window
-        let tabBar = app.tabBars.firstMatch
+        let tabBar = app.aegisTabBar
         if tabBar.exists, tabBar.isHittable {
             visible.size.height = max(0, tabBar.frame.minY - BarAwareAudit.fadeHeight - window.minY)
         }
@@ -49,32 +52,35 @@ extension XCTestCase {
             if issue.auditType == .textClipped {
                 tolerated = self.cutByABar(issue.element, in: app, visible: visible, window: window, note: &note)
             } else if issue.auditType == .contrast {
-                if let target = issue.element {
-                    // The audit scrolls while it runs (#222): its frame and
-                    // the screenshot are only read together on a still screen.
-                    guard app.waitForStillScreen() else {
-                        findings.record(issue, tolerated: false, note: " (the screen never stopped moving)")
-                        return true
-                    }
-                    let partly = self.visiblePartContrast(of: target, visible: visible, window: window, in: app)
-                    if let judged = findings.tolerates(partly, note: &note) {
-                        tolerated = judged
-                    } else {
-                        // The audit scrolls while it runs (#222): an entirely
-                        // visible element is measured on the still screen.
-                        let entire = self.entireContrast(of: target, window: window, in: app,
-                                                         shade: BarAwareAudit.panelShade)
-                        tolerated = findings.tolerates(entire, note: &note) ?? false
-                    }
-                } else {
-                    tolerated = self.unattributedContrast(in: app, visible: visible, window: window,
-                                                          findings: findings, note: &note)
-                }
+                tolerated = self.measuredContrast(of: issue.element, in: app, visible: visible, window: window,
+                                                  findings: findings, note: &note)
             }
             findings.record(issue, tolerated: tolerated, note: note)
             return true
         }
         findings.report(to: self, areas: ["visible=\(visible)"], acceptedName: "audit-visible-part-contrast")
+    }
+
+    /// A contrast issue judged by measure, the rule of the audited suites:
+    /// an element partly under a bar is measured on its visible part, an
+    /// entirely visible one on the still screen (the audit scrolls while it
+    /// runs, #222), one without its element by `unattributedContrast`. It is
+    /// tolerated only when every measure reaches its threshold.
+    @MainActor
+    func measuredContrast(of element: XCUIElement?, in app: XCUIApplication, visible: CGRect,
+                          window: CGRect, findings: AuditRecord, note: inout String) -> Bool {
+        guard let target = element else {
+            return unattributedContrast(in: app, visible: visible, window: window, findings: findings, note: &note)
+        }
+        // Its frame and the screenshot are only read together on a still screen.
+        guard app.waitForStillScreen() else {
+            note = " (the screen never stopped moving)"
+            return false
+        }
+        let partly = visiblePartContrast(of: target, visible: visible, window: window, in: app)
+        if let judged = findings.tolerates(partly, note: &note) { return judged }
+        let entire = entireContrast(of: target, window: window, in: app)
+        return findings.tolerates(entire, note: &note) ?? false
     }
 
     /// A contrast issue the audit reports without its element. On these
@@ -88,7 +94,7 @@ extension XCTestCase {
     /// every measure reaches 4.5:1; any measure below, or a visible element
     /// with no ink, fails the audit.
     @MainActor
-    private func unattributedContrast(in app: XCUIApplication, visible: CGRect, window: CGRect,
+    func unattributedContrast(in app: XCUIApplication, visible: CGRect, window: CGRect,
                                       findings: AuditRecord, note: inout String) -> Bool {
         // The snapshot and the screenshot must show the same screen: with
         // the audit scrolling, « Role » once measured where another row was.
@@ -120,7 +126,12 @@ extension XCTestCase {
         var measures = 0
         // A row spans the panel's width; its texts are narrower.
         let rows = content.map(\.frame).filter { $0.width >= window.width * 0.8 }
+        let texts = content.filter { $0.elementType == .staticText }.map(\.frame)
         for element in content {
+            // A button that holds texts, a V3 card or tile (#267), is read
+            // through them: its own frame holds wells and glass edges that
+            // are no text.
+            if element.elementType == .button, texts.contains(where: { element.frame.contains($0) }) { continue }
             let part = element.frame.intersection(visible)
             guard !part.isNull, part.width >= 1, part.height >= 1 else { continue }
             let entire = visible.contains(element.frame)
@@ -146,7 +157,7 @@ extension XCTestCase {
             let place = entire ? "entirely visible, frame=\(element.frame)"
                 : "partly visible, \(part) of frame=\(element.frame)"
             let line = "\(kind) '\(element.label)' id=\(element.identifier) \(place), read \(read), \(conditions)"
-            guard let ratio = RenderedContrast.ratio(of: image, shade: BarAwareAudit.panelShade) else {
+            guard let ratio = RenderedContrast.onSurfaces(of: image) else {
                 if entire {
                     passed = findings.measured(passed: false, line + ": no ink to measure, evidence \(name)") && passed
                 }

@@ -77,7 +77,7 @@ final class AccountSettingsUITests: XCTestCase {
 
         app = launch([])
         XCTAssertTrue(app.navigationBars["Compte"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.tabBars.buttons["Compte"].exists)
+        XCTAssertTrue(app.aegisTab("Compte").exists)
         XCTAssertTrue(app.buttons["account.language"].label.contains("Français"), app.buttons["account.language"].label)
         attach(app, "fr-after-relaunch")
         openLanguages(app)
@@ -180,7 +180,8 @@ final class AccountSettingsUITests: XCTestCase {
         evidence.name = "language-value"
         evidence.lifetime = .keepAlways
         add(evidence)
-        let ratio = RenderedContrast.ratio(of: image, shade: BarAwareAudit.panelShade)
+        // On a glass row since V3 (#267): judged against the surfaces it touches.
+        let ratio = RenderedContrast.onSurfaces(of: image)
         XCTAssertNotNil(ratio, "no ink beside the language")
         XCTAssertGreaterThanOrEqual(ratio ?? 0, 4.5, String(format: "language value rendered %.2f:1", ratio ?? 0))
     }

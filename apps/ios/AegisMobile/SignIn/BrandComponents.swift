@@ -42,16 +42,9 @@ struct BrandHero: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 26)
+        .padding(.horizontal, 20)
         .padding(.top, compact ? 12 : 20)
         .padding(.bottom, compact ? 22 : 40)
-        .background {
-            EllipticalGradient(colors: [Color.brandHalo, .clear],
-                               center: UnitPoint(x: 0.75, y: 0.8),
-                               startRadiusFraction: 0, endRadiusFraction: 0.63)
-                .ignoresSafeArea(edges: .top)
-                .accessibilityHidden(true)
-        }
     }
 
     private static var lines: String {
@@ -72,27 +65,17 @@ struct BrandHero: View {
     }
 }
 
-/// Panel with rounded top corners that continues to the bottom of the screen.
+/// The entry content column. V3 (#267): it sits on the ambient canvas, no
+/// longer on a panel; its form is a glass card of its own.
 struct BrandPanel<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }
-            .padding(.horizontal, 26)
-            .padding(.top, 25)
+            .padding(.horizontal, 20)
+            .padding(.top, 4)
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity, alignment: .topLeading)
-            .background {
-                UnevenRoundedRectangle(topLeadingRadius: 27, topTrailingRadius: 27, style: .continuous)
-                    .fill(Color.brandPanel)
-                    .overlay {
-                        UnevenRoundedRectangle(topLeadingRadius: 27, topTrailingRadius: 27, style: .continuous)
-                            .strokeBorder(Color.brandBorder, lineWidth: 1)
-                            .mask(alignment: .top) { Rectangle().frame(height: 40) }
-                    }
-                    .ignoresSafeArea(edges: .bottom)
-                    .accessibilityHidden(true)
-            }
     }
 }
 
@@ -116,51 +99,13 @@ struct EntryScreen<Content: View>: View {
                 .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: compact)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background {
-                VStack(spacing: 0) { Color.brandTop; Color.brandPanel }
-                    .ignoresSafeArea()
-            }
+            .background { AmbientBackground() }
         }
     }
 }
 
-struct PrimaryButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.headline)
-            .foregroundStyle(isEnabled ? Color.white : Color.brandMuted)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: 54)
-            // The asset itself, not `Color.accentColor`: a screen that tints its
-            // text actions with the lighter accent must not lighten this fill
-            // under white text.
-            .background(isEnabled ? Color("AccentColor") : Color.brandField,
-                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(isEnabled ? Color.white.opacity(0.25) : Color.fieldEdge))
-            .opacity(configuration.isPressed ? 0.85 : 1)
-    }
-}
-
-struct SecondaryButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.headline)
-            .foregroundStyle(Color.brandAccent)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .background(Color.brandField, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.fieldEdge))
-            .opacity(configuration.isPressed ? 0.85 : 1)
-    }
-}
-
-/// One-sentence message under the heading. Errors and information share the
-/// tinted treatment of the approved handoff; the symbol changes with the kind.
+/// One-sentence message under the heading: the V3 error banner, or the
+/// glass information banner; the symbol changes with the kind.
 struct NoticeBanner: View {
     let message: String
     let isError: Bool
@@ -172,13 +117,9 @@ struct NoticeBanner: View {
         } icon: {
             Image(systemName: isError ? "exclamationmark.circle.fill" : "info.circle.fill")
         }
-        .font(.subheadline)
+        .font(.subheadline.weight(isError ? .semibold : .regular))
         .foregroundStyle(isError ? Color.errorText : Color.brandText)
-        .padding(.horizontal, 13)
-        .padding(.vertical, 11)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(isError ? Color.errorFill : Color.brandField,
-                    in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .bannerSurface(isError: isError)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("signin.notice")
     }

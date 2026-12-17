@@ -73,7 +73,7 @@ final class PasswordChangeUITests: XCTestCase {
         enterNew(app, Self.new, confirmation: Self.new)
         XCTAssertTrue(app.staticTexts[language["changed"]].waitForExistence(timeout: 10))
         XCTAssertEqual(app.textFields["signin.email"].value as? String, "technician@aegis.demo")
-        XCTAssertFalse(app.tabBars.firstMatch.exists)
+        XCTAssertFalse(app.aegisTabBar.exists)
         attach(app, "fr-password-changed")
     }
 
@@ -96,7 +96,13 @@ final class PasswordChangeUITests: XCTestCase {
         XCTAssertTrue(fill.waitForExistence(timeout: 5), "iOS offered no strong password for the new password")
         attach(app, "fr-strong-password-offer")
         fill.tap()
-        app.buttons["password.submit"].tap()
+        // The fill closes the keyboard and the form moves back down. A tap
+        // computed while it moved landed beside the button on loaded hosted
+        // runners (#271, #274): the button is tapped once the form is still.
+        XCTAssertTrue(app.waitForStillScreen(), "The form kept moving after the strong password fill.")
+        let submit = app.buttons["password.submit"]
+        for _ in 0..<6 where !submit.isHittable { app.swipeUp() }
+        submit.tap()
         XCTAssertTrue(app.staticTexts[Language.french["changed"]].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["password.current.error"].exists)
     }
@@ -226,16 +232,41 @@ final class PasswordChangeUITests: XCTestCase {
     }
 
     /// Xcode's accessibility audit, with the one exception documented in
-    /// `SignInUITests`: native single-line fields reported as possibly clipped.
+    /// `SignInUITests` (native single-line fields reported as possibly
+    /// clipped) and the tab bar's own labels; contrast is measured by the
+    /// shared rule (`measuredContrast`) and fails below its threshold.
     @MainActor
     private func audit(_ app: XCUIApplication) throws {
-        try app.performAccessibilityAudit { issue in
+        let window = app.windows.firstMatch.frame
+        var visible = window
+        let tabBar = app.aegisTabBar
+        if tabBar.exists, tabBar.isHittable {
+            visible.size.height = max(0, tabBar.frame.minY - BarAwareAudit.fadeHeight - window.minY)
+        }
+        let findings = AuditRecord()
+        try app.performMeasuredAccessibilityAudit(for: .all) { issue in
             let element = issue.element.map { "\($0.elementType) '\($0.label)' id=\($0.identifier) frame=\($0.frame)" }
                 ?? "none"
             print("AUDIT ISSUE: \(issue.compactDescription) — \(element) — \(issue.detailedDescription)")
+            var note = ""
             let fieldTypes: [XCUIElement.ElementType] = [.textField, .secureTextField]
-            return issue.auditType == .textClipped && fieldTypes.contains(issue.element?.elementType ?? .any)
+            let target = issue.element
+            let clippedField = issue.auditType == .textClipped
+            let tolerated: Bool
+            if clippedField, fieldTypes.contains(target?.elementType ?? .any) {
+                tolerated = true
+            } else if issue.auditType == .contrast {
+                // Measured, never trusted nor waived: text on glass over the
+                // ambient glow (#267) is judged by the shared rule.
+                tolerated = self.measuredContrast(of: target, in: app, visible: visible, window: window,
+                                                  findings: findings, note: &note)
+            } else {
+                tolerated = false
+            }
+            findings.record(issue, tolerated: tolerated, note: note)
+            return true
         }
+        findings.report(to: self, areas: ["visible=\(visible)"], acceptedName: "audit-measured-contrast")
     }
 
     @MainActor

@@ -12,7 +12,7 @@ struct LanguageRow: View {
             LanguageSettingsView(language: language)
         } label: {
             LabeledContent {
-                Text(LanguageSettingsView.name(language.selection)).foregroundStyle(Color.brandMuted)
+                Text(LanguageSettingsView.name(language.selection)).foregroundStyle(Glass.secondaryText)
             } label: {
                 Label {
                     Text("Langue")
@@ -50,7 +50,7 @@ struct LanguageSettingsView: View {
                     .accessibilityIdentifier("language.\(option.rawValue)")
                 }
             }
-            .listRowBackground(Color.brandPanel)
+            .glassRow()
 
             // Rows rather than a section footer, which does not follow every
             // Dynamic Type size.
@@ -64,14 +64,13 @@ struct LanguageSettingsView: View {
                     }
                 }
                 .font(.footnote)
-                .foregroundStyle(Color.brandMuted)
+                .foregroundStyle(Glass.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(Color.brandTop.ignoresSafeArea())
+        .glassListCanvas()
         .navigationTitle("Langue")
         .navigationBarTitleDisplayMode(.inline)
     }

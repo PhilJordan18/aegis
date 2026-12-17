@@ -2,8 +2,8 @@ import XCTest
 
 /// How a contrast issue reported on an element is judged from what is visible
 /// of it. An element only partly visible, cut by the screen edge or under the
-/// floating tab bar's fade, is measured on its visible part with
-/// `RenderedContrast` (#208, #211): a faint text the audit reported there
+/// floating tab bar, is measured on its visible part with
+/// `SurfaceContrast` (#208, #211, #267): a faint text the audit reported there
 /// fails, whatever the text size or the iOS version.
 enum VisiblePartContrast {
     /// Entirely inside the visible area: the suite's other rules judge it.
@@ -31,7 +31,7 @@ extension XCTestCase {
         if visible.contains(target.frame) { return .entirelyVisible }
         let shot = app.screenshot()
         let image = Self.crop(shot, to: part, window: window)
-        guard let ratio = RenderedContrast.ratio(of: image, shade: BarAwareAudit.panelShade) else {
+        guard let ratio = RenderedContrast.onSurfaces(of: image) else {
             return .nothingToMeasure("no ink in its visible part \(part)")
         }
         let name = "audit-visible-part-contrast '\(target.label)'"
@@ -51,12 +51,15 @@ extension XCTestCase {
     /// 4.5:1 or more. A passing measure only qualifies the issue the audit
     /// reported on this element; it is no exception for any other (#222).
     /// The crop is attached under the name its line gives, and the line
-    /// keeps the conditions of the measure with its result. The capture's
-    /// dithering is folded, as for a visible part (#234).
+    /// keeps the conditions of the measure with its result. Each ink is
+    /// read against the surface it is drawn on, the shades of a dithered
+    /// panel or of a V3 gradient as one surface (`SurfaceContrast`, #267).
+    /// `waitsForStillScreen: false` is for a suite that has just waited with
+    /// its own rule, such as the guided operation, whose countdown ticks.
     @MainActor
     func entireContrast(of target: XCUIElement, window: CGRect, in app: XCUIApplication,
-                        shade: UInt8 = BarAwareAudit.panelShade) -> VisiblePartContrast {
-        guard app.waitForStillScreen() else {
+                        waitsForStillScreen: Bool = true) -> VisiblePartContrast {
+        guard !waitsForStillScreen || app.waitForStillScreen() else {
             return .measured(passed: false, line: "'\(target.label)': the screen never stopped moving")
         }
         let frame = target.frame
@@ -72,7 +75,7 @@ extension XCTestCase {
         add(evidence)
         let measure = "'\(target.label)' id=\(target.identifier) entirely visible on a still screen, frame=\(frame), "
             + measureConditions(in: app, window: window, shot: shot)
-        guard let ratio = RenderedContrast.ratio(of: image, shade: shade) else {
+        guard let ratio = RenderedContrast.onSurfaces(of: image) else {
             return .measured(passed: false, line: measure + ": no ink to measure, evidence \(name)")
         }
         return .measured(passed: ratio >= 4.5,

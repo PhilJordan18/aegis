@@ -306,7 +306,7 @@ final class SignInUITests: XCTestCase {
 
     @MainActor
     private func openAccount(_ app: XCUIApplication, _ language: Language) {
-        let tab = app.tabBars.buttons[language["account"]]
+        let tab = app.aegisTab(language["account"])
         XCTAssertTrue(tab.waitForExistence(timeout: 30))
         tab.tap()
         XCTAssertTrue(app.descendants(matching: .any)["account.name"].firstMatch.waitForExistence(timeout: 10))
@@ -343,15 +343,41 @@ final class SignInUITests: XCTestCase {
     /// clipped text, Dynamic Type and traits. One documented exception: the audit
     /// reports native single-line text fields as possibly clipped at larger
     /// sizes, while they grow with Dynamic Type (see the very-large-text test
-    /// and capture). Every other issue fails the test.
+    /// and capture). A contrast issue is measured by the shared rule
+    /// (`measuredContrast`) and fails below its threshold. Every other issue
+    /// fails the test.
     @MainActor
     private func audit(_ app: XCUIApplication) throws {
-        try app.performAccessibilityAudit { issue in
-            let element = issue.element.map { "\($0.elementType) '\($0.label)' id=\($0.identifier)" } ?? "none"
-            print("AUDIT ISSUE: \(issue.compactDescription) — \(element) — \(issue.detailedDescription)")
-            let fieldTypes: [XCUIElement.ElementType] = [.textField, .secureTextField]
-            return issue.auditType == .textClipped && fieldTypes.contains(issue.element?.elementType ?? .any)
+        let window = app.windows.firstMatch.frame
+        var visible = window
+        let tabBar = app.aegisTabBar
+        if tabBar.exists, tabBar.isHittable {
+            visible.size.height = max(0, tabBar.frame.minY - BarAwareAudit.fadeHeight - window.minY)
         }
+        let findings = AuditRecord()
+        try app.performMeasuredAccessibilityAudit(for: .all) { issue in
+            let element = issue.element.map { "\($0.elementType) '\($0.label)' id=\($0.identifier) frame=\($0.frame)" }
+                ?? "none"
+            print("AUDIT ISSUE: \(issue.compactDescription) — \(element) — \(issue.detailedDescription)")
+            var note = ""
+            let fieldTypes: [XCUIElement.ElementType] = [.textField, .secureTextField]
+            let target = issue.element
+            let clippedField = issue.auditType == .textClipped
+            let tolerated: Bool
+            if clippedField, fieldTypes.contains(target?.elementType ?? .any) {
+                tolerated = true
+            } else if issue.auditType == .contrast {
+                // Measured, never trusted nor waived: text on glass over the
+                // ambient glow (#267) is judged by the shared rule.
+                tolerated = self.measuredContrast(of: target, in: app, visible: visible, window: window,
+                                                  findings: findings, note: &note)
+            } else {
+                tolerated = false
+            }
+            findings.record(issue, tolerated: tolerated, note: note)
+            return true
+        }
+        findings.report(to: self, areas: ["visible=\(visible)"], acceptedName: "audit-measured-contrast")
     }
 
     @MainActor

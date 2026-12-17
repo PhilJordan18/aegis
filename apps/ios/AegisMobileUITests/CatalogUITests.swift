@@ -53,7 +53,8 @@ final class CatalogUITests: XCTestCase {
                 let app = launch(language, scenario: "catalog")
 
                 XCTAssertTrue(card(app, "MM-001").waitForExistence(timeout: 30))
-                XCTAssertTrue(app.navigationBars[language["title"]].exists)
+                // V3 (#267): the screen title is a header in the content, no navigation bar.
+                XCTAssertTrue(app.staticTexts[language["title"]].exists)
                 try audit(app)
                 attach(app, "\(language.code)-catalog-\(theme)")
                 // On a small screen the evaluation footer is below the cards.
@@ -117,7 +118,7 @@ final class CatalogUITests: XCTestCase {
             XCTAssertTrue(card(app, "MM-001").waitForExistence(timeout: 30))
             XCTAssertTrue(app.waitForStillScreen(), "The screen kept changing; the measure needs a still screen.")
             let window = app.windows.firstMatch.frame
-            let search = app.searchFields.firstMatch
+            let search = element(app, "catalog.search")
             XCTAssertTrue(search.exists, "\(theme): no search field to measure")
             // Every measure is taken before any verdict, so that one failure
             // does not hide the others.
@@ -130,14 +131,18 @@ final class CatalogUITests: XCTestCase {
                 lines.append(line)
                 if !passed { below.append("\(theme): \(line)") }
             }
-            // The magnifier sits at the leading end of the field: three
-            // quarters of the field's height hold it without the prompt or the
-            // caret, which would be measured in its place.
+            // The magnifier sits before the text field, inside the glass
+            // capsule (V3, #267): a square of the field's height ending at the
+            // field holds it and the leading padding, without the prompt or
+            // the caret, which would be measured in its place.
             func measureSearch(_ moment: String) {
                 guard app.waitForStillScreen() else { return below.append("\(theme) \(moment): the screen kept changing") }
                 let field = search.frame
                 measure(search, moment)
-                let glyph = CGRect(x: field.minX, y: field.minY, width: field.height * 0.75, height: field.height)
+                // The magnifier's square before the text, without the glass
+                // capsule's curved border around it (#267).
+                let glyph = CGRect(x: field.minX - field.height, y: field.minY, width: field.height, height: field.height)
+                    .insetBy(dx: 8, dy: 8)
                 let shot = app.screenshot()
                 let image = Self.crop(shot, to: glyph, window: window)
                 let name = "rendered-contrast-search-magnifier-\(theme)-\(moment)"
@@ -146,7 +151,7 @@ final class CatalogUITests: XCTestCase {
                 evidence.lifetime = .keepAlways
                 add(evidence)
                 let conditions = "search magnifier \(moment) at \(glyph), " + measureConditions(in: app, window: window, shot: shot)
-                guard let ratio = RenderedContrast.ratio(of: image) else {
+                guard let ratio = RenderedContrast.onSurfaces(of: image) else {
                     return below.append("\(theme): \(conditions): no ink to measure, evidence \(name)")
                 }
                 let line = conditions + String(format: ": rendered %.2f:1, threshold 4.5:1", ratio) + ", evidence \(name)"
@@ -155,13 +160,19 @@ final class CatalogUITests: XCTestCase {
             }
             measureSearch("at launch")
             var labels = Set<String>()
-            for pass in 0..<2 {
-                if pass == 1 {
-                    app.swipeUp()
-                    XCTAssertTrue(app.waitForStillScreen(), "The screen kept changing after the swipe.")
+            let expected: Set = ["Prêt", "Bloqué", "Emprunté", "À vérifier", "Indisponible"]
+            // Half a window at a time, held before release: a swipe's fling
+            // depends on the event timing and, on a loaded hosted runner,
+            // left two chips unseen (#271). At most four drags.
+            for pass in 0..<5 where labels != expected {
+                if pass > 0 {
+                    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+                        .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)),
+                               withVelocity: .slow, thenHoldForDuration: 0.3)
+                    XCTAssertTrue(app.waitForStillScreen(), "The screen kept changing after the drag.")
                 }
                 var visible = window
-                let tabBar = app.tabBars.firstMatch
+                let tabBar = app.aegisTabBar
                 if tabBar.exists { visible.size.height = max(0, tabBar.frame.minY - fadeHeight - window.minY) }
                 let chips = app.descendants(matching: .any).matching(identifier: "asset.status").allElementsBoundByIndex
                 for chip in chips where visible.contains(chip.frame) && !labels.contains(chip.label) {
@@ -169,39 +180,25 @@ final class CatalogUITests: XCTestCase {
                     measure(chip)
                 }
             }
-            let expected: Set = ["Prêt", "Bloqué", "Emprunté", "À vérifier", "Indisponible"]
             if labels != expected { below.append("\(theme): chips measured \(labels.sorted()), expected \(expected.sorted())") }
 
             // After the asset sheet, then after a search typed and deleted.
-            app.swipeDown()
+            // Back to the top, search field included: the drags above may
+            // have gone further than the one swipe this used to undo.
+            for _ in 0..<5 where !(search.isHittable && search.frame.minY >= window.minY) { app.swipeDown() }
             XCTAssertTrue(app.waitForStillScreen(), "The screen kept changing after the swipe back.")
             card(app, "MM-001").tap()
             XCTAssertTrue(element(app, "asset.name").waitForExistence(timeout: 10))
             app.navigationBars.buttons.firstMatch.tap()
             XCTAssertTrue(card(app, "MM-001").waitForExistence(timeout: 10))
             measureSearch("after the asset sheet")
+            // The V3 field (#267) is the app's own glass capsule, the same on
+            // every iOS: it is measured while the search is active too. It
+            // has no cancel button; the search ends once the text is deleted.
             search.tap()
             search.typeText("MM")
+            measureSearch("while the search is active")
             search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2) + "\n")
-            XCTAssertTrue(card(app, "MM-001").waitForExistence(timeout: 10))
-            // While the search is active, iOS 26 draws the field as a glass
-            // gradient whose shades `RenderedContrast` takes for inks
-            // (1.01:1): there that state is kept as evidence, not measured
-            // (measured by hand on its pixels, 2026-11-27; the measuring
-            // tool's rework is a separate task). Before iOS 26 it is measured.
-            // The prompt is measured again once the search is closed.
-            if ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 26 {
-                measureSearch("while the search is active")
-            } else {
-                XCTAssertTrue(app.waitForStillScreen())
-                let active = XCTAttachment(image: Self.crop(app.screenshot(), to: search.frame, window: window))
-                active.name = "search-active-\(theme)-not-measured-glass-gradient"
-                active.lifetime = .keepAlways
-                add(active)
-            }
-            let close = app.buttons.matching(NSPredicate(format: "label IN %@", ["Annuler", "Fermer", "Cancel", "Close"])).firstMatch
-            XCTAssertTrue(close.exists, "\(theme): no button closes the search")
-            close.tap()
             XCTAssertTrue(card(app, "MM-001").waitForExistence(timeout: 10))
             measureSearch("after a deleted search")
 
@@ -247,7 +244,7 @@ final class CatalogUITests: XCTestCase {
         let app = launch(.french, scenario: "catalog")
         XCTAssertTrue(card(app, "MM-001").waitForExistence(timeout: 30))
 
-        let search = app.searchFields.firstMatch
+        let search = element(app, "catalog.search")
         search.tap()
         search.typeText("zzz\n")
         XCTAssertTrue(app.staticTexts[Language.french["noMatch"]].waitForExistence(timeout: 10))
@@ -462,17 +459,20 @@ final class CatalogUITests: XCTestCase {
     /// the largest accessibility size and cannot grow further.
     /// The audit waits for a still screen and runs once: an audit XCTest
     /// abandons fails the test (`performMeasuredAccessibilityAudit`).
-    /// Height above the floating tab bar covered by its scroll-edge fade.
-    private let fadeHeight: CGFloat = 120
+    /// Height above the tab bar covered by a scroll-edge fade. The V3 tab
+    /// bar (#267) is drawn by the app in a safe-area inset and draws none:
+    /// what lies above it is measured whole, what lies under it on its
+    /// visible part. The system bar's 120 pt allowance no longer applies.
+    private let fadeHeight: CGFloat = 0
 
     @MainActor
     private func audit(_ app: XCUIApplication, atLargestSize: Bool = false) throws {
         XCTAssertTrue(app.waitForStillScreen(), "The screen kept changing; the audit needs a still screen.")
-        let tabBar = app.tabBars.firstMatch
+        let tabBar = app.aegisTabBar
         let window = app.windows.firstMatch.frame
         var visible = window
         if tabBar.exists { visible.size.height = max(0, tabBar.frame.minY - fadeHeight - window.minY) }
-        let search = app.searchFields.firstMatch
+        let search = element(app, "catalog.search")
         let searchFrame = search.exists ? search.frame : .null
         // The chips give way to a menu at accessibility sizes (handoff §2):
         // the audit, enlarging the text, sees them disappear instead of grow.
@@ -483,12 +483,9 @@ final class CatalogUITests: XCTestCase {
         // The system large title does not wrap: on a 375 pt screen
         // "Équipements" is truncated from AX3 (a known limit, reported).
         // The pixel sampling of the status chips reports "nearly passed" for
-        // pairs above 5:1 (Prêt, light: 5.75:1), before iOS 26 and, since the
-        // cards are no longer lazy, on iOS 26 too. Their ratios are computed
-        // from the asset catalogue by `StatusContrastTests`; a reported chip
-        // is also measured on its render.
-        let chipFrames = app.descendants(matching: .any).matching(identifier: "asset.status")
-            .allElementsBoundByIndex.map(\.frame)
+        // pairs above 5:1 (Prêt, light: 5.75:1). Their ratios are computed
+        // from the asset catalogue by `StatusContrastTests`; a reported chip,
+        // as any reported element, is also measured on its render.
         let bar = app.navigationBars.firstMatch
         let largeTitle = bar.exists ? bar.frame : .null
         var types = XCUIAccessibilityAuditType.all
@@ -504,9 +501,6 @@ final class CatalogUITests: XCTestCase {
             let tolerated: Bool
             if let target = issue.element {
                 let center = CGPoint(x: target.frame.midX, y: target.frame.midY)
-                let summary = issue.compactDescription
-                let nearlyInChip = summary.contains("nearly")
-                    && chipFrames.contains { $0.contains(center) }
                 switch issue.auditType {
                 case .textClipped:
                     tolerated = [.textField, .searchField].contains(target.elementType)
@@ -525,15 +519,23 @@ final class CatalogUITests: XCTestCase {
                     let partly = self.visiblePartContrast(of: target, visible: visible, window: window, in: app)
                     if let judged = findings.tolerates(partly, note: &note) {
                         tolerated = judged
-                    } else if searchFrame.contains(center) || target.elementType == .searchField || nearlyInChip {
+                    } else {
+                        // Entirely visible: measured on the still screen, as
+                        // in the shared audit. Since V3 (#267) the audit also
+                        // samples text on glass over the ambient glow.
                         let entire = self.entireContrast(of: target, window: window, in: app)
                         tolerated = findings.tolerates(entire, note: &note) ?? false
-                    } else {
-                        tolerated = false
                     }
                 default:
                     tolerated = false
                 }
+            } else if issue.auditType == .contrast {
+                // Reported without its element, as on the Account screen
+                // (#232): since V3 (#267), by what scrolls under the glass
+                // tab bar in dark mode. Judged by the shared rule: every text
+                // under a bar is measured, and any below 4.5:1 fails.
+                tolerated = self.unattributedContrast(in: app, visible: visible, window: window,
+                                                      findings: findings, note: &note)
             } else {
                 tolerated = false
             }
