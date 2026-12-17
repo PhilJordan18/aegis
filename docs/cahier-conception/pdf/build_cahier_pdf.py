@@ -66,7 +66,7 @@ LANDSCAPE_TABLES = {11, 21}                       # wide multi-column tables
 BREAK_BEFORE_SECTIONS = {"10.4", "Annexe D"}      # keep short, cohesive sections on one page
 FLOW_CHAPTERS = {"15"}                            # short conclusion follows chapter 14 without a blank page
 PORTRAIT_BOX_MM = (172.0, 255.0)
-MERMAID_BOX_MM = (164.0, 196.0)                   # inside the dark panel padding
+MERMAID_BOX_MM = (164.0, 196.0)                   # inside the diagram panel padding
 MERMAID_MAX_MM_PER_UNIT = 0.26                    # avoid inflating small diagrams
 UI_PAIR_WIDTH_MM = 69.0
 WEB_SCREEN_WIDTH_MM = 250.0
@@ -87,23 +87,54 @@ OPEN_ITEM_LEADS = (
     "Écrans et états.",
 )
 
+# The Markdown keeps the repository's dark diagram palette; the PDF prints on a light page,
+# so the build swaps in the document palette (ink, line, tint, accent, core).
+DIAGRAM_PANEL = "#F5F7FB"
 MERMAID_THEME = {
-    "darkMode": True, "background": "#1e1e1e", "fontFamily": "Inter, sans-serif",
+    "darkMode": False, "background": DIAGRAM_PANEL, "fontFamily": "Geist, sans-serif",
     "fontSize": f"{MERMAID_FONT_PX}px",
-    "primaryColor": "#0F2C46", "primaryBorderColor": "#58A6FF", "primaryTextColor": "#E6EDF3",
-    "secondaryColor": "#2B2440", "secondaryBorderColor": "#9F91F0", "secondaryTextColor": "#EDE9FE",
-    "tertiaryColor": "#2A2A2E", "tertiaryBorderColor": "#9CA3AF", "tertiaryTextColor": "#E6EDF3",
-    "mainBkg": "#0F2C46", "nodeBorder": "#58A6FF", "textColor": "#E6EDF3", "titleColor": "#E6EDF3",
-    "lineColor": "#9CA3AF", "edgeLabelBackground": "#1e1e1e", "clusterBkg": "#16202c",
-    "actorBkg": "#0F2C46", "actorBorder": "#58A6FF", "actorTextColor": "#E6EDF3",
-    "actorLineColor": "#6B7280", "signalColor": "#C9D1D9", "signalTextColor": "#E6EDF3",
-    "labelBoxBkgColor": "#2B2440", "labelBoxBorderColor": "#9F91F0", "labelTextColor": "#EDE9FE",
-    "loopTextColor": "#EDE9FE", "noteBkgColor": "#3A2A0E", "noteTextColor": "#FCEACD",
-    "noteBorderColor": "#D9A441", "activationBkgColor": "#1F3A5A", "activationBorderColor": "#58A6FF",
-    "altSectionBkgColor": "#16202c", "sectionBkgColor": "#16202c",
-    "attributeBackgroundColorOdd": "#16202c", "attributeBackgroundColorEven": "#1b2735",
-    "stateBkg": "#0F2C46", "stateLabelColor": "#E6EDF3", "transitionColor": "#9CA3AF",
-    "transitionLabelColor": "#E6EDF3", "compositeBackground": "#16202c",
+    "primaryColor": "#FFFFFF", "primaryBorderColor": "#344D68", "primaryTextColor": "#122339",
+    "secondaryColor": "#E8EEFC", "secondaryBorderColor": "#234BCE", "secondaryTextColor": "#122339",
+    "tertiaryColor": "#EEF2F8", "tertiaryBorderColor": "#8696AB", "tertiaryTextColor": "#122339",
+    "mainBkg": "#FFFFFF", "nodeBorder": "#344D68", "textColor": "#122339", "titleColor": "#122339",
+    "lineColor": "#53647B", "edgeLabelBackground": DIAGRAM_PANEL, "clusterBkg": "#EEF2F8",
+    "actorBkg": "#FFFFFF", "actorBorder": "#344D68", "actorTextColor": "#122339",
+    "actorLineColor": "#B9C6D6", "signalColor": "#344D68", "signalTextColor": "#122339",
+    "labelBoxBkgColor": "#E8EEFC", "labelBoxBorderColor": "#234BCE", "labelTextColor": "#234BCE",
+    "loopTextColor": "#344D68", "noteBkgColor": "#E1F2F6", "noteTextColor": "#122339",
+    "noteBorderColor": "#087A9B", "activationBkgColor": "#E8EEFC", "activationBorderColor": "#234BCE",
+    "altSectionBkgColor": "#FFFFFF", "sectionBkgColor": "#FFFFFF",
+    "attributeBackgroundColorOdd": "#FFFFFF", "attributeBackgroundColorEven": "#F5F7FB",
+    "stateBkg": "#E8EEFC", "stateLabelColor": "#122339", "transitionColor": "#53647B",
+    "transitionLabelColor": "#344D68", "compositeBackground": "#EEF2F8",
+}
+MERMAID_CSS = (
+    ".node rect.basic{rx:7px;ry:7px;stroke-width:1.1px}"
+    ".statediagram-state rect.basic{fill:#E8EEFC!important;stroke:#234BCE!important;rx:9px;ry:9px}"
+    ".statediagram-state .nodeLabel{font-family:'Geist Mono',monospace;font-size:14px}"
+    ".edgeLabel,.edgeLabel p{color:#344D68}"
+    "rect.actor{rx:6px;ry:6px;stroke-width:1.1px}"
+    ".outer-path>path:first-child{fill:#E8EEFC}"          # entity header band
+    ".label.name .nodeLabel{font-weight:600}"
+    ".divider path{stroke:#B9C6D6}"
+)
+# Same swap for the hand-drawn SVG schematics: dark repository colour -> document palette.
+SCHEMATIC_LIGHT = {
+    "1e1e1e": "F5F7FB", "252525": "FFFFFF", "2a2a2e": "FFFFFF", "3a3a3a": "EEF2F8", "454545": "EEF2F8",
+    "e8e8e8": "122339", "b0b0b0": "53647B", "a3a3a3": "8696AB", "9ca3af": "8696AB", "5c5c5c": "B9C6D6",
+    "3d5a41": "E1F2F6", "243828": "E1F2F6", "8fd382": "087A9B",
+    "0f2c46": "E8EEFC", "6cb2ff": "234BCE", "58a6ff": "234BCE", "d6e8fb": "122339",
+    "5a4420": "FBF0D9", "3a2a0e": "FBF0D9", "e0a94a": "9A6400", "d9a441": "9A6400",
+    "f5e0b8": "122339", "fceacd": "122339",
+}
+LIGHT_CLASSES = {
+    "persona": "fill:#FFFFFF,stroke:#344D68,color:#122339",
+    "external": "fill:#FFFFFF,stroke:#344D68,color:#122339",
+    "software": "fill:#E8EEFC,stroke:#234BCE,color:#122339",
+    "process": "fill:#E8EEFC,stroke:#234BCE,color:#122339",
+    "infra": "fill:#EEF2F8,stroke:#8696AB,color:#122339",
+    "store": "fill:#EEF2F8,stroke:#8696AB,color:#122339",
+    "hardware": "fill:#E1F2F6,stroke:#087A9B,color:#122339",
 }
 
 
@@ -264,8 +295,8 @@ TYPE_CONFIG = {
                               "messageFontSize": 16, "actorFontSize": 16, "noteFontSize": 15}},
 }
 TYPE_BOX_MM = {"er-1": (164.0, 140.0), "er-2": (164.0, 212.0)}
-SEQUENCE_BOX_MM = (250.0, 150.0)       # each temporal half on a landscape page
-SEQUENCE_LABEL_PT = 6.3                # same label size for both sequence figures
+SEQUENCE_BOX_MM = (250.0, 152.5)       # each temporal half on a landscape page
+SEQUENCE_LABEL_PT = 6.0                # same label size for both sequence figures
 NOTES_AFTER_FIGURES = {11}             # explanatory paragraphs set in two columns under the figure
 SEQUENCE_WRAP_CHARS = 26
 SEQUENCE_PARTS = ("préparation et preuve locale", "autorisation, commande, observations et suivi")
@@ -376,6 +407,8 @@ def split_sequence(svg, anchor_text="authorize-local"):
 def mermaid_jobs(sources):
     jobs = []   # (source index, part label or None, type, src)
     for index, src in enumerate(sources):
+        src = re.sub(r"classDef (\w+) .*", lambda m: f"classDef {m[1]} {LIGHT_CLASSES[m[1]]}", src)
+        src = src.replace("ADR-0", "ADR\u20110")   # keep an ADR number on one line in a label
         kind = diagram_type(src)
         if kind == "er":
             for part, derived in enumerate(split_er(src), start=1):
@@ -390,25 +423,26 @@ def mermaid_jobs(sources):
 def render_mermaid(sources, force):
     jobs = mermaid_jobs(sources)
     payload = [{"type": kind, "src": src, "cfg": TYPE_CONFIG[kind]} for _i, _p, kind, src in jobs]
-    digest = hashlib.sha256(json.dumps([MERMAID_URL, FONT_LINKS, MERMAID_THEME, payload]).encode()).hexdigest()[:16]
+    digest = hashlib.sha256(json.dumps([MERMAID_URL, FONT_LINKS, MERMAID_THEME, MERMAID_CSS, payload]).encode()).hexdigest()[:16]
     cache = BUILD / f"mermaid-{digest}.json"
     if cache.exists() and not force:
         rendered = json.loads(cache.read_text())
     else:
         page = f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
 {FONT_LINKS}
-<style>body{{margin:0;background:#1e1e1e;font-family:Inter,sans-serif}}</style>
+<style>body{{margin:0;background:{DIAGRAM_PANEL};font-family:Geist,sans-serif}}</style>
 <script src="{MERMAID_URL}"></script>
 <script>mermaid.initialize({{startOnLoad: false}});</script></head><body><div id="stage"></div>
 <script>
 (async () => {{
   try {{
-    for (const w of ['400', '500', '600', '700']) await document.fonts.load(w + ' 16px Inter', 'Éèàçô');
+    for (const f of ['400 16px Geist', '500 16px Geist', '600 16px Geist', '400 16px Geist Mono']) await document.fonts.load(f, 'Éèàçô');
     await document.fonts.ready;
     const jobs = {json.dumps(payload)};
     const out = [];
     for (let i = 0; i < jobs.length; i++) {{
       mermaid.initialize(Object.assign({{startOnLoad: false, theme: 'base', securityLevel: 'loose',
+        fontFamily: 'Geist, sans-serif', themeCSS: {json.dumps(MERMAID_CSS)},
         themeVariables: {json.dumps(MERMAID_THEME)}}}, jobs[i].cfg));
       const {{svg}} = await mermaid.render('aegis-mmd-' + i, jobs[i].src);
       const holder = document.createElement('div');
@@ -639,6 +673,11 @@ class Builder:
                 w = PORTRAIT_BOX_MM[0]
                 h = w * pix.height / pix.width
                 info.append(f"{src.name}: {w:.0f}x{h:.0f} mm, {pix.width / (w / 25.4):.0f} dpi")
+            if kind == "schematic":
+                light = BUILD / f"light-{src.name}"
+                light.write_text(re.sub(r"#([0-9A-Fa-f]{6})\b", lambda m: "#" + SCHEMATIC_LIGHT[m[1].lower()],
+                                        src.read_text(encoding="utf-8")), encoding="utf-8")
+                src = light
             src_rel = os.path.relpath(src, BUILD)
             parts.append(f'<img src="{src_rel}" alt="{html.escape(alt)}" '
                          f'style="width:{w:.1f}mm;height:{h:.1f}mm">')

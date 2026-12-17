@@ -19,7 +19,7 @@
   --tint: #F5F7FB;
   --tint-2: #EEF2F8;
   --tint-violet: #E8EEFC;
-  --diagram: #1e1e1e;
+  --diagram: #F5F7FB;
   --sans: "Geist", "Helvetica Neue", Arial, sans-serif;
   --display: "Geist", "Helvetica Neue", Arial, sans-serif;
   --serif: "Instrument Serif", Georgia, serif;
@@ -441,10 +441,11 @@ figcaption {
 .fig--schematic .fig-media img {
   box-sizing: border-box;
   border-radius: 2.4mm;
-  border: 0.45pt solid rgba(15, 44, 70, 0.28);
+  border: 0.5pt solid var(--line);
 }
 .fig--diagram .fig-media {
   background: var(--diagram);
+  border: 0.5pt solid var(--line);
   border-radius: 3.2mm;
   padding: 4.5mm 4mm;
 }
