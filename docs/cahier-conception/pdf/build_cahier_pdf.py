@@ -60,8 +60,8 @@ MERMAID_FONT_PX = 16
 COVER_LEDE = "L’essentiel, sous contrôle."
 
 # Layout decisions (see the report in the delivery message for the reasons).
-LANDSCAPE_FIGURES = {3, 9, 11, 12, 13, 16, 17, 18, 19}   # dedicated landscape pages
-DEFERRED_FIGURES = {16, 17, 18, 19}               # moved after their chapter's prose
+LANDSCAPE_FIGURES = {3, 9, 11, 12, 13, 16, 17, 18, 20}   # dedicated landscape pages
+DEFERRED_FIGURES = {16, 17, 18, 20}               # moved after their chapter's prose
 LANDSCAPE_TABLES = {11, 21}                       # wide multi-column tables
 BREAK_BEFORE_SECTIONS = {"10.4", "Annexe D"}      # keep short, cohesive sections on one page
 FLOW_CHAPTERS = {"15"}                            # short conclusion follows chapter 14 without a blank page

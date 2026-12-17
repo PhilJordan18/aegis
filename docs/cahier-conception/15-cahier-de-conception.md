@@ -983,13 +983,13 @@ Les sections 9.1 à 9.3 décrivent la conception physique visée, telle qu’ell
 été remise le 23 septembre. La section 9.4 décrit le casier réellement
 construit, qui n’en réalise qu’une partie. La figure 14 montre ce casier.
 
-![Casier réalisé : boîtier fermé et intérieur](figures/photos/casier-realise.png){width=100%}
+![Casier réalisé : boîtier fermé et intérieur](figures/photos/casier-realise.jpg){width=100%}
 
 **Figure 14 — Casier réalisé.** À gauche, le boîtier en contreplaqué, avec
 l’écran du nœud d’affichage en façade. À droite, l’intérieur pendant le
 câblage : la carte de l’écran, le loquet, le lecteur UHF, le convertisseur de
-tension et le hub sur sa plaque d’essai. *Statut : photographies du prototype,
-décembre 2026.*
+tension et le hub sur sa plaque d’essai. *Statut : photographies du prototype
+construit.*
 
 ## 9.1 Forme prévue du prototype
 
@@ -1081,6 +1081,17 @@ de Yoël Jimmy Razafindretsa.
   (`firmware/cell-controller`). Le protocole local est une trame ASCII propre au
   projet, protégée par un CRC-16. Depuis le 12 décembre, A1 est câblée
   directement sur le hub : ce segment n’est plus dans son chemin.
+
+La figure 19 montre l’écran pendant une opération et le câblage du casier.
+
+![Écran du casier pendant un retour et câblage intérieur](figures/photos/casier-ecran-cablage.jpg){width=100%}
+
+**Figure 19 — Écran et câblage du casier réalisé.** À gauche, l’écran en façade
+affiche le QR d’un retour au casier A1 et le temps restant avant son
+expiration. À droite, l’intérieur sous un autre angle : le hub sur sa plaque
+d’essai, le lecteur UHF et le convertisseur de tension sur une paroi, la carte
+de l’écran au dos du panneau avant, le loquet et la charnière. *Statut :
+photographies du prototype construit.*
 
 **Écarts sans décision formelle.** L’ADR-002, qui accepte l’étoile RS-485 à deux
 départs, reste la décision en vigueur. Aucun ADR ne consigne l’abandon de A2, le
@@ -1435,12 +1446,12 @@ seconde cellule étant trop coûteux.
 
 ## 12.2 Bancs d’essai et preuves
 
-La figure 19 présente la méthode prévue pour caractériser le verrou avant son
+La figure 20 présente la méthode prévue pour caractériser le verrou avant son
 intégration.
 
 ![Banc d’essai du verrou](../diagrams/architecture-physique/architecture-physique-test-verrou.svg){width=100%}
 
-**Figure 19 — Banc de caractérisation du verrou.** Le schéma illustre la méthode;
+**Figure 20 — Banc de caractérisation du verrou.** Le schéma illustre la méthode;
 les valeurs finales devaient provenir de la fiche du composant et des mesures.
 *Statut : méthode proposée; caractérisation complète non réalisée. Le verrou a
 été actionné sur le banc en décembre avec une impulsion provisoire de 300 ms.*
@@ -1462,7 +1473,18 @@ menée; les essais réellement faits sont décrits ci-dessous.
 ## 12.3 Résultats obtenus
 
 Les preuves citées sont dans le dépôt : `firmware/bench/` pour les bancs,
-`docs/qualite/` pour les recettes logicielles.
+`docs/qualite/` pour les recettes logicielles. Avant la construction du
+boîtier, les essais se sont faits sur table, composants à nu, comme le montre
+la figure 21.
+
+![Essais sur table avant la construction du boîtier](figures/photos/essais-sur-table.jpg){width=100%}
+
+**Figure 21 — Essais sur table avant la construction du boîtier.** À gauche, le
+poste d’essai : les messages MQTT du hub défilent dans un terminal, à côté de
+la console du courtier Mosquitto hébergé; le portable programme la carte et
+affiche son moniteur série. À droite, les composants à nu : deux cartes ESP32
+sur plaques d’essai reliées par un câble, l’écran, le loquet et le lecteur UHF.
+*Statut : photographies des premiers essais.*
 
 - **RS-485.** Le banc `rs485-link-test` a fait passer 10 000 trames à
   115 200 bauds sans perte ni erreur de CRC sur un segment.
