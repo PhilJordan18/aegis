@@ -1,5 +1,9 @@
 # Landing publique Aegis — brief (issue #153)
 
+> **25 décembre 2026 — ancien casier.** Le casier, ses rendus et ses caractéristiques matérielles dans ce
+> dossier datent d’avant Vitrine et ne sont plus une référence. Voir
+> l’[ADR-022](../../adr/ADR-022-casier-vitrine.md) et le [document 12](../../cahier-conception/12-architecture-physique.md).
+
 Mode : **Discovery, puis Prototype** (skill `aegis-product-design`). Date : 9 novembre 2026.
 Plateforme : Web, route publique `/` d'Aegis Manager. Branche : `153-feat-public-landing`
 depuis `origin/dev` `023ab51`. Aucun code applicatif n'est modifié à ce stade.

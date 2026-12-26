@@ -702,11 +702,11 @@ Le mot « producteur » indique l’origine de la donnée. Il ne donne pas autom
 
 ---
 
-### 19.3 Frontière optique et câble de cellule
+### 19.3 Frontière optique et liaison de cellule
 
 `O01` (écran du hub → caméra iOS) est une entrée non fiable à valider, pas une connexion réseau. Le mobile parse le format Aegis attendu; il n’ouvre aucune URL arbitraire. Une photo relayée reste possible.
 
-Les liaisons `R01/R02` empruntent chacune le port dédié d’une cellule dans l’étoile. Le connecteur RJ45 transporte un câblage Aegis propriétaire; il ne fournit ni IP, ni Ethernet, ni PoE standard. Les trames d’une cellule ne doivent jamais être attribuées à l’autre port.
+Les liaisons `R01/R02` empruntent chacune le port dédié d’une cellule dans l’étoile. La connexion (borniers RJ45 au banc, contacts du rail dans Vitrine) est propre à Aegis; elle ne fournit ni IP, ni Ethernet, ni PoE standard. Les trames d’une cellule ne doivent jamais être attribuées à l’autre port.
 
 ## 20. Classification des données
 
@@ -857,7 +857,7 @@ Ce document ne fixe pas :
 - les politiques de rétention;
 - les choix définitifs de QoS, session et Last Will MQTT;
 - la stratégie finale de rafraîchissement des clients;
-- les registres et trames Modbus RTU;
+- la trame locale RS-485, décrite dans `firmware/locker-controller/README.md`;
 - les seuils RFID finaux après le POC;
 - le détail électrique ou mécanique du locker.
 

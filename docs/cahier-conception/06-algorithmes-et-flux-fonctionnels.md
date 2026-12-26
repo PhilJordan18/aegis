@@ -1552,7 +1552,7 @@ Ce document ne fixe pas :
 - la stratégie de notification temps réel du Web et d’iOS;
 - les tolérances d’horloge du device;
 - les seuils RFID définitifs après le POC;
-- les registres et trames Modbus RTU exacts;
+- la trame locale RS-485, décrite dans `firmware/locker-controller/README.md`;
 - les composants électriques du hub et des cellules.
 
 Ces choix techniques peuvent évoluer sans modifier les décisions métier, les preuves minimales, les effets atomiques et les comportements d’échec définis ici.

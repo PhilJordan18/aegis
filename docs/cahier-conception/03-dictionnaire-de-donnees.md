@@ -634,9 +634,9 @@ INCONSISTENT_PHYSICAL_STATE
 
 | Décision | Résultat retenu |
 |---|---|
-| Relation cellule / compartiment | Une cellule est un compartiment physique empilable. Le P0 cible un hub et deux cellules. |
+| Relation cellule / compartiment | Une cellule est un compartiment physique modulaire. Le P0 cible un hub et deux cellules. Dans Vitrine, le hub est le même module et contient aussi un compartiment (ADR-022). |
 | RFID par cellule | Chaque cellule possède son propre lecteur RFID UHF et effectue la lecture localement. Tous les actifs P0 possèdent un tag actif unique. |
-| Bus local | Étoile validée : un câble Cat5e/Cat6 terminé en RJ45 par cellule. Proposition de réalisation : une liaison RS-485 half-duplex indépendante par port; Modbus RTU minimal à confirmer au POC. Aucun raccordement Ethernet/PoE. |
+| Bus local | Étoile validée : une liaison RS-485 half-duplex indépendante par port (ADR-002), avec une trame Aegis en ASCII et CRC-16. Casier cible : contacts dédiés du rail mural (ADR-022). Aucun raccordement Ethernet/PoE. |
 | Accusé de réception | `COMMAND_ACKNOWLEDGED` est un état distinct de `LockerOperation`. |
 | Réservations du technicien | Une seule réservation `ACTIVE` par technicien dans le P0. |
 | Fenêtre de réservation | Durée personnalisée choisie par le technicien, obligatoirement comprise dans les heures d’exploitation configurées par l’administrateur. |

@@ -1,143 +1,136 @@
-# Aegis — Architecture physique et interfaces du prototype
+# Aegis — Architecture physique et interfaces
 
 **Cours :** 420-5X7-SO — Écosystème connecté  
 **Équipe :** Philippe Jordan Monfouayi Mba et Yoël Jimmy Razafindretsa  
-**Date de révision :** 18 septembre 2026
-**Mise à jour ciblée :** 23 septembre 2026 — statuts RS-485 et QR alignés sur les ADR; aucun résultat de POC ajouté.
-**Version :** 2.0 — dossier de réalisation, interfaces et responsabilités  
-**Statut :** architecture de référence; étoile et deux cellules retenues. Les choix électriques et les résultats de POC restent explicitement ouverts.  
-**Références :** [scope](02-scope.md), [contrat MQTT](10-contrats-mqtt.md), [ADRs](13-registre-adrs-proposes.md).
+**Date de révision :** 25 décembre 2026  
+**Version :** 3.0 — prototype construit et casier cible Vitrine; remplace la version 2.0 du 18 septembre  
+**Statut :** prototype présenté le 17 décembre; Vitrine retenu par l’ADR-022, non construit  
+**Références :** [scope](02-scope.md), [contrat MQTT](10-contrats-mqtt.md), [ADR-002](../adr/ADR-002-etoile-rs485.md), [ADR-019](../adr/ADR-019-ecran-hub-noeud-cyd-i2c.md), [ADR-022](../adr/ADR-022-casier-vitrine.md).
 
-## 1. Périmètre matériel
+## 1. Deux objets à ne pas confondre
 
-Le prototype comporte **un hub avec écran et deux cellules indépendantes A1 et A2**. Une cellule correspond à un compartiment. Les modules peuvent être fixés ou empilés mécaniquement; cela n’impose aucune liaison électrique entre cellules.
+| | Prototype construit | Casier cible **Vitrine** |
+|---|---|---|
+| État | Présenté le 17 décembre 2026 | Conception retenue, **non construite** |
+| Contenu | Un hub et une cellule, A1 | Modules identiques; référence : hub entre A1 et A2 |
+| Boîtier | Contreplaqué | Aluminium anodisé, portes en verre fumé |
+| Hub | Électronique et écran | **Aussi un casier** : même module, avec un compartiment |
+| Écran | 3,2 po, nœud CYD en I2C (ADR-019) | 5 po en portrait, derrière le verre de la porte du hub |
+| Liaison hub–cellule | A1 pilotée directement par le hub | RS-485 dédié par emplacement, par les contacts du rail |
+| État de la porte | Contact d’état du loquet | Contact d’état de la serrure |
 
-Chaque cellule rejoint directement le hub par son propre câble. Ce document remplace l’ancienne représentation en chaîne avec bus traversant.
-
-Les dessins mécaniques produits par l’équipe décrivent l’encombrement, les
-fixations et le verrou. Ce document fixe les interfaces et les conditions de
-validation nécessaires à la réalisation. Un schéma électrique coté et un
-brochage approuvé devront correspondre aux composants effectivement retenus.
+Toute nouvelle conception mécanique ou électronique part de **Vitrine**. Le
+prototype reste la seule source de résultats mesurés.
 
 ### 1.1 Décisions et points ouverts
 
-| Sujet | Base de réalisation | État |
+| Sujet | Décision | État |
 |---|---|---|
-| Modularité | Un hub et deux cellules; une cellule = un compartiment | Retenu par l’équipe |
-| Topologie | Deux départs directs depuis le hub; pas de câble traversant entre cellules | Étoile validée |
-| Écran | QR temporaire, consignes et résultat backend | Inclus au P0 |
-| Connectique | M12 codé A à 5 contacts recommandé pour la revue; RJ45 propriétaire comme option initiale | Proposition en attente de validation conjointe de l’équipe; dimensionnement à vérifier |
-| Transport local | Un segment RS-485 indépendant par départ | Choix d’architecture accepté par ADR-002; réalisation électrique à qualifier |
-| Protocole local | Modbus RTU minimal ou alternative explicitement documentée | À choisir avec les composants |
-| Détection | RFID UHF local, tag propre à chaque actif | Premier choix soumis au POC |
-| Verrou | Verrou rotatif à impulsion, candidat 12 V étudié par l’équipe | Fonctionnement et caractéristiques à vérifier |
+| Forme, matériaux, montage | Vitrine, modules identiques de 300 × 340 × 260 mm | ADR-022 |
+| Topologie | Étoile : une liaison dédiée par cellule, aucun passage par une autre | ADR-002 |
+| Transport local | Un segment RS-485 indépendant par liaison | ADR-002; un segment qualifié sur banc |
+| Protocole local | Trame Aegis en ASCII avec CRC-16, à 115 200 bauds; **ce n’est pas du Modbus** | En place dans le firmware |
+| Connectique | Banc : borniers RJ45 et Cat6. Cible : contacts du rail | Contacts à choisir et à qualifier |
+| Porte | Pas de capteur séparé; contact d’état de la serrure | Décision du 25 novembre 2026, reprise par l’ADR-022 |
+| Détection | Un lecteur UHF par module | ADR-003 encore proposé; à prouver dans l’aluminium |
 
-### 1.2 Responsabilité de réalisation
+### 1.2 Responsabilités
 
-Jimmy porte la mécanique, les composants, l’alimentation, le câblage et les mesures. Philippe porte l’API, les contrats et le simulateur. **L’hypothèse de partage du firmware reste à confirmer** : Jimmy prend les pilotes de serrure, porte, RFID et liaison locale; Philippe prend MQTT, les messages d’écran et la corrélation logicielle.
-
-L’affichage QR exige les deux parties : Jimmy vérifie le composant, son pilote et la lisibilité; Philippe traite le cycle du défi et le résultat backend. Un seul membre modifie un fichier donné à la fois. La première intégration et la vérification du ciblage A1/A2 se font ensemble.
+Jimmy porte la mécanique, les composants, l’alimentation, le câblage et les
+mesures. Philippe porte l’API, les contrats et le simulateur.
 
 ## 2. Blocs et responsabilités
 
-| Bloc | Éléments | Fonction |
-|---|---|---|
-| Backend | Spring Boot, PostgreSQL | Autoriser, créer les défis, consommer les QR, confirmer les mouvements |
-| Broker | MQTT, TLS, identités et ACL | Acheminer les commandes, événements, statuts et instructions d’écran |
-| Hub | ESP32, écran, réseau, alimentation et interfaces de ports | Afficher le QR, exécuter les commandes backend, cibler une cellule et remonter les observations |
-| Cellule A1 | Contrôleur local, serrure, driver, capteur de porte, voyant, lecteur RFID | Une cellule indépendante, reliée au port 1 |
-| Cellule A2 | Même fonction | Une cellule indépendante, reliée au port 2 |
-| Actif | Tag RFID UHF unique | Identité observée localement |
+| Bloc | Fonction |
+|---|---|
+| Backend | Autoriser, créer les défis, consommer les QR, confirmer les mouvements |
+| Broker MQTT | Acheminer commandes, événements, statuts et instructions d’écran |
+| Hub | Afficher le QR, exécuter les commandes, cibler une cellule, remonter les observations |
+| Cellule | Serrure, voyant et lecteur RFID; ni Wi-Fi ni client MQTT |
+| Actif | Tag RFID UHF unique |
 
-Le hub ne décide jamais des droits d’ouverture. Les cellules n’ont ni Wi-Fi ni client MQTT. Le téléphone utilise son appareil photo; aucun lecteur de QR supplémentaire n’est nécessaire dans le hub.
+Le hub ne décide jamais des droits d’ouverture.
 
-## 3. Un câble dédié : définition concrète
+### 2.1 Prototype construit
 
-| Départ | Arrivée | Contenu dans la gaine | Partage avec l’autre cellule |
-|---|---|---|---|
-| Port 1 du hub | A1 | Alimentation et signaux de sa liaison locale | Aucun tronçon ni connecteur de cellule partagé |
-| Port 2 du hub | A2 | Alimentation et signaux de sa liaison locale | Aucun tronçon ni connecteur de cellule partagé |
+| Élément | Réalisation |
+|---|---|
+| Hub | Freenove ESP32-WROVER, firmware `locker-controller`, A1 en direct (`LOCAL_CELL 1`) |
+| Écran | Freenove FNK0103, esclave I2C; hub SDA GPIO 21, SCL GPIO 22 |
+| Serrure | Loquet Sutertech 12 V, module MOSFET, diode 1N5408, impulsion de 300 ms |
+| État de porte | Contact du loquet sur GPIO 27 |
+| Lecteur | M5Stack U107, bande 902–928 MHz |
+| Alimentation | Adaptateur 19 V; bobine en PWM, environ 12 V moyens; abaisseur 5 V |
 
-Les cellules peuvent partager l’alimentation principale dans le hub. Un câble dédié n’implique ni isolation galvanique ni alimentation indépendante. La protection d’un départ doit limiter les conséquences d’un défaut sur l’autre.
+Limites : A2 n’a pas été construite, les fusibles prévus n’ont pas été installés, et
+la liaison RS-485 a été qualifiée sur banc, pas dans le casier présenté. L’abandon
+d’A2 et la liaison directe d’A1 n’ont pas d’ADR. Le câblage exact est dans le
+[README du firmware](../../firmware/locker-controller/README.md).
 
-Ajouter une troisième cellule exige un port, les interfaces et la capacité d’alimentation correspondants. La modularité n’implique pas un nombre illimité de cellules sans changement du hub.
+### 2.2 Casier Vitrine
 
-## 4. Connecteur entre le câble du hub et la cellule
+![Casier Vitrine : A1, hub et A2](../diagrams/architecture-physique/vitrine/vitrine-rangee-3.png)
 
-Le connecteur représenté entre le câble dédié du hub et l’interface RS-485 est
-la prise physique de la cellule. La chaîne complète est : contrôleur du hub,
-transceiver RS-485 du port, câble et connecteurs, transceiver RS-485 de la
-cellule, puis contrôleur local. L’alimentation 12 V et son retour empruntent des
-conducteurs séparés dans le même câble; ils ne traversent pas le transceiver.
+| Élément | Spécification de conception |
+|---|---|
+| Module, hub et cellules | 300 × 340 × 260 mm (L × H × P); intérieur environ 296 × 336 × 250 mm |
+| Corps | Aluminium de 2 mm microbillé, anodisé clair |
+| Porte | Verre trempé fumé de 6 mm, bordure noire sérigraphiée; 8 mm hors tout, charnière à gauche |
+| Écran du hub | 5 po en portrait, environ 68 × 112 mm, en haut à gauche |
+| Voyant | Barre lumineuse intérieure : vert prêt, rouge bloqué, gris atténué vide ou en prêt |
+| Montage | Rail mural alimenté de 40 × 14 mm, caché; joint de 3 mm entre modules |
+| Rangée de référence | A1, hub, A2 : 906 × 340 mm |
 
-Pour la revue d’équipe, le choix recommandé est un **M12 codé A à 5 contacts**.
-Il est verrouillable, robuste et physiquement distinct d’Ethernet. Quatre contacts
-suffisent aux fonctions minimales (+12 V, 0 V, RS-485 A et RS-485 B); le
-cinquième demeure réservé jusqu’à la décision sur le blindage ou un besoin de
-diagnostic. Cette affectation est propre à Aegis et ne doit pas être présentée
-comme un brochage M12 standard.
+Vues, cotes, dispositions et modèle 3D :
+[architecture-physique.md](../diagrams/architecture-physique/architecture-physique.md).
 
-Le M12 reste une proposition jusqu’à la mesure du courant du verrou, au choix
-de la section du câble et à la validation de la référence exacte. À titre de
-repère, des [références industrielles M12 A à 5 contacts](https://www.te.com/en/product-CAT-M1-B8722.html)
-existent avec une capacité annoncée de 4 A par contact, mais la valeur
-applicable est toujours celle de la fiche du connecteur et du câble réellement
-achetés.
+## 3. Une liaison dédiée par cellule
 
-### 4.1 Option RJ45 initialement étudiée
+Chaque emplacement du rail possède son propre bloc de contacts : 12 V, 0 V, RS-485 A
+et B, reliés à un port du hub. Aucun tronçon de données n’est partagé entre deux
+cellules. L’alimentation principale peut être commune dans le hub, mais chaque départ
+est protégé séparément.
 
-Une première option étudiée par l’équipe utilise un câble à paires torsadées
-Cat5e/Cat6 avec des connecteurs couramment appelés **RJ45 (8P8C)**. Elle fournit
-huit conducteurs. Le connecteur ne détermine ni le protocole ni les tensions.
+Ajouter une cellule exige un port, une interface et un budget de puissance.
 
-La réalisation proposée transporte :
+## 4. Connectique
 
-- une paire torsadée réservée à RS-485 A/B;
-- des conducteurs distincts pour l’alimentation et son retour;
-- d’éventuels conducteurs restants affectés seulement après dimensionnement.
+| Contexte | Connecteur |
+|---|---|
+| Banc RS-485 | Borniers à vis RJ45 et câble Cat6 droit |
+| Casier Vitrine | Contacts du rail : nombre, courant, détrompage et référence à définir |
 
-**Cette prise Aegis n’est pas un port Ethernet et n’utilise pas le PoE standard.** Ne pas la raccorder à un switch, routeur, ordinateur ou injecteur PoE. Étiqueter les deux extrémités, employer des câbles dédiés et différencier les prises du réseau. Si le risque de confusion reste important, choisir un connecteur physiquement incompatible.
-
-Le RJ45 demeure un repli économique possible, mais son risque de confusion avec
-Ethernet/PoE impose davantage de prévention. Le brochage final n’est fixé pour
-aucune des deux options dans cette révision. Il dépend de la section réelle du
-câble, du courant d’une cellule et du lecteur RFID, de la longueur, des contacts
-et de l’alimentation. Le marquage Cat5e/Cat6 ne garantit pas à lui seul la
-capacité à alimenter la serrure.
+**Le RJ45 du banc n’est ni Ethernet ni PoE** : ne jamais le raccorder à un appareil
+réseau. Le connecteur M12 étudié en septembre n’a jamais été utilisé et n’est plus
+retenu. Le branchement à chaud d’un module n’est pas supporté tant qu’il n’est pas qualifié.
 
 ## 5. RS-485 dans une étoile
 
-L’[ADR-002 accepté](../adr/ADR-002-etoile-rs485.md) retient **deux liaisons RS-485 point à point indépendantes**. Ce choix est explicite, pas une conséquence automatique de toute topologie en étoile :
+L’[ADR-002](../adr/ADR-002-etoile-rs485.md) retient des liaisons point à point
+indépendantes. Les sorties A/B de deux ports ne sont jamais raccordées ensemble.
+Terminaison et polarisation se vérifient segment par segment.
 
-| Port | Côté hub | Côté cellule | Domaine électrique |
-|---|---|---|---|
-| 1 | Interface/transceiver RS-485 du port 1 | Transceiver de A1 | Segment 1 |
-| 2 | Interface/transceiver RS-485 du port 2 | Transceiver de A2 | Segment 2 |
+Un segment a été qualifié sur banc : 10 000 trames correctes sur 10 000 à 115 200
+bauds, puis utilisé de bout en bout le 25 novembre. Ce résultat ne couvre ni le rail, ni deux segments actifs avec deux serrures.
+La trame est décrite dans le
+[README du firmware](../../firmware/locker-controller/README.md).
 
-Les sorties A/B des deux ports ne sont pas raccordées ensemble pour créer une étoile passive sur un seul bus. Terminaison et polarisation sont étudiées séparément sur chaque segment, selon composants, longueur et débit. Le nombre de canaux série disponibles sur le contrôleur du hub doit être vérifié en tenant compte de l’écran et des autres périphériques.
-
-Modbus RTU minimal reste une proposition applicative de départ à confirmer au POC. La trame exacte ou la table de registres doit être documentée avant implémentation; une trame personnalisée avec CRC ne doit pas être appelée Modbus sans conformité au protocole.
-
-Les contraintes de topologie et de terminaison RS-485 sont décrites dans le
-[guide de conception de Texas Instruments](https://www.ti.com/lit/an/slla272d/slla272d.pdf).
-Les deux segments indépendants constituent l’architecture retenue; les composants,
-le câblage, le débit, la terminaison et les protections restent à qualifier.
-
-## 6. Rôle de l’écran au P0
+## 6. Rôle de l’écran
 
 | Moment | Affichage |
 |---|---|
-| Attente | Locker disponible ou indisponible; consigne d’utiliser le mobile |
-| Préparation admise | Action « retrait » ou « retour », cellule concernée, QR et délai restant |
-| Après validation | Consigne d’ouvrir, retirer/déposer puis refermer |
-| Pendant les observations | Vérification en cours |
+| Attente | Consigne d’utiliser le mobile |
+| Préparation admise | Action, compartiment concerné, QR et délai restant |
+| Après validation | Consigne d’ouvrir, retirer ou déposer, puis refermer |
 | Décision backend | Succès, refus, expiration ou anomalie |
 
-Le QR est renouvelé pour chaque nouvelle opération, utilisable une fois, et valable au plus 60 secondes après création (ADR-009 accepté). Le backend le borne aussi par les horaires et la réservation. Un affichage tardif ne redémarre pas ce délai. Le hub ne fournit pas de fonction autonome de réservation, d’authentification ou d’autorisation.
+Le QR est renouvelé à chaque opération, utilisable une fois et valable 60 secondes au
+plus (ADR-009). Un affichage tardif ne prolonge pas ce délai. Une photo relayée du QR
+reste une limite. Le QR donne l’accès; le RFID prouve le mouvement de l’actif.
 
-Un écran lisible permettant un QR complet est nécessaire : contraste, taille, marge blanche, angle et éclairage seront testés avec l’iPhone utilisé à la démo. Un écran uniquement textuel ne suffit pas.
-
-Le QR concerne l’accès local à la commande. Le RFID reste la preuve d’identité et de mouvement de l’actif. Une photo relayée du QR reste une limite de ce mécanisme.
+Prototype : nœud d’affichage sans réseau, relié en I2C (ADR-019). Vitrine : l’écran de
+5 po affiche les mêmes informations sur fond clair; sa carte et son raccordement
+demanderont un ADR.
 
 ## 7. Parcours matériel et logiciel
 
@@ -154,125 +147,77 @@ sequenceDiagram
     M->>B: Soumettre le défi via HTTPS
     B->>B: Valider, consommer et autoriser
     B->>H: Commande de serrure via MQTT
-    H->>C: Déverrouiller sur le port dédié
-    C-->>H: Accusé et états de porte
+    H->>C: Déverrouiller la cellule ciblée
+    C-->>H: Accusé et état de la serrure
     C-->>H: Scan RFID stable après fermeture
     H-->>B: Observations corrélées
     B-->>M: Résultat par lecture REST
     B->>H: Résultat à afficher
 ```
 
-Les 120 secondes du workflow physique commencent après autorisation QR. Ni un scan QR ni un accusé de serrure ne crée ou ne termine un prêt.
+Les 120 secondes du parcours physique commencent après l’autorisation QR. Ni un scan
+QR ni un accusé de serrure ne crée ou ne termine un prêt.
 
 ## 8. Serrure et alimentation
 
-Le mécanisme étudié par l’équipe est un verrou rotatif libéré par une impulsion,
-mécaniquement verrouillé au repos, avec secours manuel. Le fonctionnement exact,
-l’ouverture effective de la porte et le courant restent à vérifier sur le
-composant choisi.
-
-| Élément | Exigence de conception |
+| Élément | Exigence |
 |---|---|
-| Alimentation | Tension conforme au verrou retenu; budget de puissance incluant écran, contrôleurs, lecteurs et actionnement |
-| Sortie de commande | Driver adapté; aucune serrure alimentée directement par un GPIO |
-| Charge inductive | Protection compatible avec le verrou et son mode d’impulsion |
-| Départ de cellule | Protection contre surintensité et court-circuit, câblage et contacts dimensionnés |
-| Actionnement | Durée maximale issue de la spécification et des essais; pas de maintien prolongé supposé acceptable |
-| Porte | Capteur et voyant sur le cadre si possible, sans fil mobile dans la charnière |
-| Repos/redémarrage | Sorties inactives; un redémarrage n’entraîne aucune impulsion |
+| Serrure | 12 V, verrouillée au repos, **contact d’état intégré**, secours manuel accessible porte fermée |
+| Commande | Driver adapté et diode de roue libre; jamais directement par un GPIO |
+| Actionnement | Impulsion bornée selon la fiche et les essais |
+| Départ de cellule | Fusible, section et contacts dimensionnés d’après le courant mesuré |
+| Alimentation cible | Bloc 12 V externe déjà certifié |
+| Redémarrage | Sorties inactives; aucune impulsion |
 
-La porte « fermée » ne prouve pas à elle seule le verrouillage mécanique, ni la présence de l’actif. Le modèle distingue ces observations. Le secours manuel ne contourne pas la traçabilité : toute discordance physique doit être réconciliée.
+Sans capteur de porte séparé, l’état de la porte est **déduit** du contact de la
+serrure : une porte poussée sans enclenchement est vue comme ouverte, et un pêne
+enclenché porte ouverte serait vu comme fermé. Le scan RFID après fermeture reste donc
+nécessaire. Toute discordance physique doit être réconciliée, secours manuel compris.
 
-## 9. Essais requis avant intégration
+## 9. Essais requis pour Vitrine
 
 | Essai | Preuve attendue |
 |---|---|
+| RFID (POC-01) | Lecture du bon module dans l’aluminium, porte vitrée fermée, module voisin et tag extérieur testés |
+| Rail (POC-02) | Courant, chute de tension et échauffement par contact; défaut d’un départ sans effet sur l’autre |
+| Serrure (POC-03) | Courant, durée d’impulsion, contact d’état et secours manuel |
+| Écran (POC-04) | QR lisible derrière le verre fumé avec l’iPhone réel |
 | Ciblage | Une commande pour A1 n’actionne jamais A2, et inversement |
-| Alimentation | Mesures de courant, tension au hub et dans chaque cellule pendant l’actionnement |
-| Câble/connecteurs | Brochage documenté, continuité vérifiée, aucun contact surchargé selon ses caractéristiques |
-| Communication | Trames correctement attribuées; erreurs, délais et doublons gérés sur chaque segment |
-| Déconnexion | Une cellule débranchée est signalée; pas de fausse confirmation d’opération |
-| Reprise | Aucun ancien défi affiché après redémarrage, aucune seconde impulsion sur rejeu |
-| RFID | Localisation, orientation, cellule voisine et tag extérieur testés; lectures stables après fermeture |
-| Écran | QR lisible sur le téléphone réel, effacé après usage/expiration; absence d’écran = refus d’ouverture |
-| Nomenclature | Deux lecteurs/antennes, écran, alimentation, câbles, protections et mécanique sont tous quantifiés; les provisions et le matériel fourni sont distingués |
+| Reprise | Aucun ancien défi affiché, aucune seconde impulsion sur rejeu |
+| Mécanique | Charge du rail, tenue de la porte vitrée et des charnières |
 
-Le choix matériel et le protocole exact restent conditionnés aux mesures. Les résultats seront ajoutés au dossier de POC; aucune valeur électrique non mesurée n’est présentée comme validée.
-
-Chaque essai consigne la configuration, les références de composants, la longueur du câble, les conditions, les résultats et la conclusion. Un essai non réalisé reste « non mesuré ». Une rupture de lecture RFID ne devient pas une preuve d’absence simplement parce qu’un délai s’est écoulé.
+Un essai non réalisé reste « non mesuré ». Aucune valeur de Vitrine n’est mesurée.
 
 ## 10. Repli
 
-Si les contrôleurs et liens locaux compromettent budget ou délai, le repli reste un hub pilotant directement deux compartiments. Ce changement requiert un ADR; il conserve les identités A1/A2, l’écran QR, l’autorité du backend et les preuves physiques.
+Le pilotage direct d’une cellule par le hub, utilisé dans le prototype, reste le repli
+si les contrôleurs de cellule bloquent. Le repli de détection du scope (QR ou NFC,
+présence ou poids) reste applicable après un POC négatif et demande un ADR.
 
-Le RFID peut également être remplacé par le fallback d’identification et de présence prévu au scope, après POC. Le QR d’autorisation locale ne remplace pas ce capteur d’actif.
+## 11. Nomenclature
 
-## 11. Nomenclature de réalisation
-
-Cette nomenclature compte les deux cellules. L’équipe complète les références et
-les prix **avant tout achat**, en intégrant les taxes, la livraison, le matériel
-déjà disponible et les éléments fournis par le laboratoire. Les quantités
-électroniques correspondent à la réalisation candidate des deux segments RS-485 retenus.
-
-Une estimation complète avec références, prix et disponibilités est
-conservée dans
-[`docs/research/nomenclature-materielle-candidate.md`](../research/nomenclature-materielle-candidate.md).
-Elle chiffre la configuration candidate à 714,02 $ CA avant taxes et livraison,
-dont 92,00 $ de provisions à remplacer. Avec les taxes indicatives, le total
-avant livraison est de 820,94 $. Ces valeurs servent à préparer l’inventaire,
-les POC et les paniers; elles ne constituent ni un devis ni une limite technique.
-
-| Ensemble | Quantité cible | Information à obtenir |
-|---|---:|---|
-| Contrôleur du hub | 1 | Référence, interfaces série, GPIO disponibles et compatibilité écran |
-| Écran graphique | 1 | Résolution, pilote, tension, courant et essai de scan réel |
-| Contrôleur local de cellule | 2 si segments intelligents retenus | Entrées/sorties et mémoire nécessaires |
-| Transceivers RS-485 | 4 pour les deux segments retenus | Un à chaque extrémité de chaque segment; niveaux et protections |
-| Verrous avec mécanisme | 2 | Tension, impulsion admissible, courant et secours manuel |
-| Drivers et protection des charges | 2 ensembles | Compatibilité avec le verrou et état au redémarrage |
-| Capteurs de porte | 2 | Type, montage sur cadre et comportement en rupture de fil |
-| Voyants | 2 | Pilotage et indication des états |
-| Lecteurs/antennes RFID locaux | 2 ensembles | Lecture UHF compatible avec les tags et budget par cellule |
-| Tags | Au moins 2 | Identification unique des actifs de démonstration |
-| Câbles et prises de cellule | 2 départs complets | Longueur, section, contacts et repérage propriétaire |
-| Alimentation, conversion et protections | 1 ensemble dimensionné | Somme des charges, actionnement et protection de chaque départ |
-| Mécanique et fixations | 1 hub + 2 cellules | Porte, cadre, fixation et accès au secours manuel |
-
-Le repère initial de **500 $ CA** demeure une estimation de planification et non
-un critère d’acceptation. Avant la commande, toutes les fonctions doivent être
-chiffrées, le matériel du laboratoire doit être identifié explicitement, les
-provisions doivent être remplacées et les taxes et livraisons doivent être
-calculées. L’équipe arbitre ensuite les références et les replis selon les preuves
-techniques, le délai, les ressources disponibles et le coût total observé.
+La [nomenclature matérielle](../research/nomenclature-materielle-candidate.md) sépare
+les pièces du prototype et l’estimation de Vitrine. Les montants ne sont recopiés nulle
+part ailleurs. Aucun achat n’est approuvé (ADR-011).
 
 ## 12. Interface entre firmware et matériel
 
-| Fonction locale | Entrée ou sortie attendue | Propriétaire provisoire | Validation |
+| Fonction | Entrée ou sortie | Prototype | Changement pour Vitrine |
 |---|---|---|---|
-| Actionner une cellule | Cible, identifiant de commande, durée bornée; résultat d’acceptation ou refus | Jimmy pour le pilote; Philippe pour l’adaptation MQTT | Ciblage et absence de deuxième impulsion sur rejeu |
-| Lire la porte | État et qualité de l’observation | Jimmy | Ouverture, fermeture et défaut détectables |
-| Observer le RFID | Tag, cellule, fenêtre, qualité et statut du lecteur | Jimmy | Voisin, tag extérieur, orientations et scan interrompu |
-| Publier les observations | Événements du document 10, identifiants et session du device | Philippe | Contrats respectés avec simulateur puis hub réel |
-| Afficher un défi | Charge privée, révision, expiration et acquittement d’affichage | Philippe pour le cycle; Jimmy pour le pilote écran | QR lisible et effacé après usage/expiration |
-| Reprendre après coupure | Nouvelle session, sorties inactives, resynchronisation | Les deux, fichiers répartis avant travail | Aucun ancien QR ni commande rejouée |
+| Actionner une serrure | Cible, `commandId`, durée bornée | `locker-controller` | Commande vers `cell-controller` par le rail |
+| Lire la porte | État déduit de la serrure | GPIO 27 | Même principe dans chaque module |
+| Observer le RFID | Tags, fenêtre, qualité | Lecteur U107 | Lecteur à requalifier |
+| Afficher un défi | Charge privée, révision, expiration, preuve d’affichage | `display-node` en I2C | Écran 5 po, raccordement à décider |
+| Reprendre après coupure | Nouvelle session, sorties inactives | En place | Inchangé |
 
-Le nom exact des fonctions C++ sera défini lors de l’initialisation du firmware. Cette table fixe leurs responsabilités sans inventer une API déjà implémentée. L’adaptateur matériel doit permettre au simulateur et au hub de produire les mêmes messages métier normalisés.
+Le contrat MQTT (document 10) ne change pas.
 
-## 13. Pièces de validation du dossier physique
+## 13. Pièces à produire pour Vitrine
 
-| Pièce | Contenu minimal | Responsable |
-|---|---|---|
-| Vue générale et mécanique | Hub, A1, A2, fixations, portes, capteurs et accès manuel | Jimmy |
-| Connectivité | Deux ports, deux câbles et distinction avec les prises réseau | Jimmy |
-| Schéma électrique | Alimentation, protections, drivers, retours, signaux et brochage versionné | Jimmy |
-| Banc du verrou | Montage, matériel de mesure, impulsion testée, courant et conclusion | Jimmy |
-| Relevés POC | Conditions, répétitions, échecs et choix RFID/liaisons motivé | Jimmy, revue Philippe |
-| Essai écran–mobile | QR affiché sur le composant réel et scanné par l’iPhone de démonstration | Philippe et Jimmy |
-| Rendu 3D d’intention | Vues avant, portes ouvertes et arrière du P0, modèle STL et page interactive, sans valeur de mesure | Jimmy |
-
-Les [figures physiques consolidées](../diagrams/architecture-physique/architecture-physique.md)
-reprennent les vues et recherches matérielles de l’équipe en les alignant sur
-cette architecture et sur ADR-002. Chaque SVG possède une source Draw.io éditable
-dans le dépôt. Ces
-figures expliquent la conception; elles ne transforment pas un composant, un
-brochage ou une performance non mesurée en résultat de POC.
+| Pièce | État |
+|---|---|
+| Vues, cotes et modèle 3D | Disponibles |
+| Plans cotés et mises à plat de tôlerie | À faire |
+| Schémas de la carte hub, de la carte cellule et du rail | À faire |
+| Devis du corps, du verre et du rail | À obtenir |
+| Relevés des essais du §9 | À faire |

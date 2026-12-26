@@ -1,5 +1,7 @@
 # SonarQube Cloud dans Aegis
 
+> `casier-3d.html`, cité plus bas, a été retiré du dépôt le 25 décembre 2026 (ADR-022); ses lignes sont conservées comme historique.
+
 Référence de #76. État relevé le 21 octobre 2026 sur `dev` `a18f981`.
 
 ## Ce qui tourne
