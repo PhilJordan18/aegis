@@ -1,5 +1,9 @@
 # Landing publique — affirmations et sources (issue #153)
 
+> **25 décembre 2026 — ancien casier.** Le casier, ses rendus et ses caractéristiques matérielles dans ce
+> dossier datent d’avant Vitrine et ne sont plus une référence. Voir
+> l’[ADR-022](../../adr/ADR-022-casier-vitrine.md) et le [document 12](../../cahier-conception/12-architecture-physique.md).
+
 État audité : `dev` `023ab51`, 9 novembre 2026. Quatre statuts :
 
 - **Logiciel implémenté** : code intégré sur `dev`, couvert par des tests ou la

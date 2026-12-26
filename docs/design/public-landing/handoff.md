@@ -1,5 +1,9 @@
 # Landing publique — handoff d'implémentation (direction A, issue #153)
 
+> **25 décembre 2026 — ancien casier.** Le casier, ses rendus et ses caractéristiques matérielles dans ce
+> dossier datent d’avant Vitrine et ne sont plus une référence. Voir
+> l’[ADR-022](../../adr/ADR-022-casier-vitrine.md) et le [document 12](../../cahier-conception/12-architecture-physique.md).
+
 > **Remplacé le 2026-11-28 (#261).** La landing de `apps/admin-web` suit maintenant
 > la direction photoréaliste : la visite du hub joue au défilement les 240 images
 > Blender de `docs/design/landing-hub-render/` (servies depuis

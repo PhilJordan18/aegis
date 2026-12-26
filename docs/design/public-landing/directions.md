@@ -1,5 +1,9 @@
 # Landing publique — directions visuelles (issue #153)
 
+> **25 décembre 2026 — ancien casier.** Le casier, ses rendus et ses caractéristiques matérielles dans ce
+> dossier datent d’avant Vitrine et ne sont plus une référence. Voir
+> l’[ADR-022](../../adr/ADR-022-casier-vitrine.md) et le [document 12](../../cahier-conception/12-architecture-physique.md).
+
 Mode : Prototype, porte B du workflow de conception. Date : 9 novembre 2026.
 Deux compositions statiques, matériellement différentes, à l'intérieur de l'identité
 « Lumière du hub » v3; une recommandation; les rejets restent documentés. Aucun code

@@ -40,7 +40,7 @@ Il combine :
 - une base PostgreSQL;
 - un broker MQTT;
 - un casier connecté modulaire composé, pour le P0, d'un hub ESP32 avec écran et réseau et de deux cellules sans écran ni radio propre, chacune correspondant à un compartiment;
-- une liaison en étoile, avec un port et un câble dédiés du hub vers chaque cellule;
+- une liaison en étoile, avec un port et une liaison dédiés du hub vers chaque cellule;
 - un contrôle d'accès local par QR affiché sur le hub avant chaque autorisation de retrait ou de retour;
 - une méthode de confirmation physique du retrait et du retour.
 
@@ -631,7 +631,7 @@ Une opération de retrait autorisée avant la fin de réservation conserve sa fe
 - confirmer la réception ou l'échec d'une commande;
 - afficher les principaux états physiques dans l'administration Web.
 
-L'étoile est retenue : chaque cellule a son port et son câble dédiés vers le hub. Elle n'accorde aucune autorisation et ne possède aucun accès MQTT; elle exécute les commandes du hub et lui rapporte ses observations. Le POC valide la réalisation électrique et le protocole, pas le nombre de compartiments.
+L'étoile est retenue : chaque cellule a son port et sa liaison dédiés vers le hub. Elle n'accorde aucune autorisation et ne possède aucun accès MQTT; elle exécute les commandes du hub et lui rapporte ses observations. Le POC valide la réalisation électrique et le protocole, pas le nombre de compartiments.
 
 ### 11.7 Opérations physiques
 
@@ -652,7 +652,7 @@ L'étoile est retenue : chaque cellule a son port et son câble dédiés vers le
 
 - connecter le hub ESP32 au réseau; les cellules utilisent leurs liaisons locales dédiées;
 - contrôler deux serrures électroniques;
-- lire un capteur de porte par compartiment;
+- connaître l'état de porte de chaque compartiment, par le contact d'état de la serrure (décision du 25 novembre 2026, ADR-022);
 - fournir un indicateur visuel minimal par compartiment et un écran de hub capable d'afficher un QR lisible;
 - appliquer une durée maximale de déverrouillage;
 - utiliser le RFID UHF local par cellule comme option de départ, à qualifier au POC, ou le fallback documenté si nécessaire;
@@ -841,8 +841,9 @@ Sont explicitement exclus :
 |---|---|
 | Équipe | Deux étudiants |
 | Temps | Une session, présentation en semaine 15 |
-| Prototype | Un hub avec écran et deux cellules/compartiments; étoile retenue, réalisation électrique en POC |
-| Estimation matérielle | Repère initial de 500 $ CA; coût et partage finaux à décider après nomenclature complète, inventaire et POC |
+| Prototype | Cible P0 : un hub avec écran et deux cellules/compartiments en étoile. Construit au 17 décembre 2026 : un hub et la cellule A1 (document 12) |
+| Casier cible | Vitrine, modules identiques vitrés sur rail mural (ADR-022); non construit |
+| Estimation matérielle | Nomenclature du prototype et de Vitrine dans `docs/research/nomenclature-materielle-candidate.md`; aucun achat approuvé (ADR-011) |
 | Mobile | Application iOS native avec SwiftUI |
 | Accès à Xcode | Principalement sur les Macs du Cégep |
 | Web | React avec TypeScript |
@@ -851,7 +852,7 @@ Sont explicitement exclus :
 | Contrôleur | ESP32 |
 | Clients | HTTPS vers une API REST |
 | IoT | MQTT entre backend, broker et hub ESP32; cellules sans accès IP/MQTT |
-| Liaison de cellule | Un port/câble dédié et un segment RS-485 indépendant par cellule, selon ADR-002; connecteur et brochage propriétaire à valider |
+| Liaison de cellule | Un port et un segment RS-485 indépendant par cellule, selon ADR-002; contacts du rail Vitrine à qualifier (ADR-022) |
 | Accès local | QR à usage unique affiché par le hub et validé par le backend |
 | Détection | Une méthode fiable obligatoire; RFID UHF soumis à POC |
 | IA | Non requise dans le produit |
@@ -957,22 +958,22 @@ Le choix doit être consigné dans un ADR. Sélectionner une solution plus fiabl
 
 #### 17.5.1 Décision retenue et objet du POC
 
-L'équipe a retenu un hub maître avec écran et deux cellules indépendantes. Une cellule forme exactement un compartiment. L'empilage mécanique reste possible, avec un câble direct du hub vers chaque cellule; aucun câble de cellule ne sert de passage vers l'autre.
+L'équipe a retenu un hub maître avec écran et deux cellules indépendantes. Une cellule forme exactement un compartiment. Les modules s'assemblent mécaniquement, avec une liaison directe du hub vers chaque cellule; aucune cellule ne sert de passage vers l'autre.
 
 Le POC valide l'alimentation, les interfaces, la connectique et le protocole dans les ressources disponibles et le calendrier. Il ne remplace pas le prototype par une seule cellule.
 
-#### 17.5.2 Communication retenue et connectique à valider
+#### 17.5.2 Communication et connectique retenues
 
-La proposition initiale de Jimmy est un câble à paires torsadées Cat5e/Cat6 terminé en connecteurs RJ45. Le document 12 recommande aussi l’étude du M12 codé A à 5 contacts, sans approbation définitive de connecteur. Le câble transporte alimentation et signaux Aegis selon un brochage à définir; une prise RJ45 Aegis n'est ni un port Ethernet ni du PoE standard et ne doit pas être raccordée à un équipement réseau.
+Dans le casier cible Vitrine, l'alimentation et la liaison de chaque cellule passent par les contacts dédiés du rail mural (ADR-022); ces contacts restent à qualifier. Le banc RS-485 utilise des borniers RJ45 et un câble Cat6; une prise RJ45 Aegis n'est ni un port Ethernet ni du PoE standard et ne doit pas être raccordée à un équipement réseau.
 
-L’[ADR-002 accepté](../adr/ADR-002-etoile-rs485.md) retient une liaison RS-485 point à point indépendante par port du hub, avec ses interfaces propres. Cette formulation aligne le scope sur la décision consignée; elle ne valide pas le montage électrique. Les A/B des départs ne sont pas simplement raccordés en étoile passive sur un bus unique. Modbus RTU minimal reste une proposition de protocole applicatif à confirmer; le choix final et ses contraintes seront consignés dans l'ADR matériel.
+L’[ADR-002 accepté](../adr/ADR-002-etoile-rs485.md) retient une liaison RS-485 point à point indépendante par port du hub, avec ses interfaces propres. Cette formulation aligne le scope sur la décision consignée; elle ne valide pas le montage électrique. Les A/B des départs ne sont pas simplement raccordés en étoile passive sur un bus unique. Le protocole en place est une trame Aegis en ASCII avec CRC-16, décrite dans `firmware/locker-controller/README.md`; ce n'est pas du Modbus.
 
 Aucune tension admissible, section, intensité, terminaison ou affectation de broche non vérifiée n'est considérée comme validée. Ajouter une cellule exige un port, des interfaces et un budget de puissance correspondants.
 
 #### 17.5.3 Tests minimaux
 
 - adresser et commander séparément A1 et A2, sans action sur la mauvaise cellule;
-- alimenter et actionner chaque serrure par son propre câble;
+- alimenter et actionner chaque serrure par sa propre liaison;
 - mesurer le courant et la chute de tension sur chaque liaison à la longueur prévue;
 - vérifier brochage, contacts, protections et compatibilité des alimentations;
 - détecter le débranchement d'une cellule et vérifier le comportement de l'autre;
@@ -1160,9 +1161,9 @@ Les points suivants restent à décider ou à valider :
 - capteur de présence ou de poids si le fallback de détection devient nécessaire;
 - verrou retenu, mécanisme de porte, courant d'actionnement, durée d'impulsion et secours manuel;
 - alimentation et protections électriques des deux départs;
-- choix, section, longueur, brochage et différenciation des connecteurs propriétaires (M12 recommandé ou option RJ45);
-- réalisation des segments RS-485 indépendants, nombre d'interfaces disponibles et protocole applicatif;
-- modèle d'écran, lisibilité du QR et comportement de l'application en cas de refus de caméra;
+- contacts du rail mural de Vitrine : référence, courant, détrompage et protection de chaque départ;
+- réalisation de plusieurs segments RS-485 indépendants à travers le rail;
+- carte et raccordement de l'écran de 5 po, lisibilité du QR derrière le verre fumé et comportement de l'application en cas de refus de caméra;
 - qualification du délai réel d'affichage/scan du QR et du seuil de fréquence des préparations, compatible avec les cycles normaux;
 - seuils mesurables des POC et méthode de mesure des délais et de la répétabilité;
 - actifs de démonstration exacts et configuration des heures d'exploitation;

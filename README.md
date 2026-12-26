@@ -6,13 +6,13 @@ Aegis est un prototype de **plateforme de disponibilité opérationnelle et de c
 
 Le marché de référence est celui des équipes de maintenance, d’inspection et de services techniques. Le laboratoire du Cégep de Sorel-Tracy constitue le terrain de validation.
 
-| Repère | Situation au 23 septembre 2026 |
+| Repère | Situation au 25 décembre 2026 |
 |---|---|
 | Cours | 420-5X7-SO — Écosystème connecté, automne 2026 |
 | Équipe | Philippe Jordan Monfouayi Mba et Yoël Jimmy Razafindretsa |
-| Prototype | Un hub avec écran et deux cellules indépendantes, A1 et A2 |
-| Estimation matérielle | Repère initial de 500 $ CA; enveloppe finale à décider après nomenclature, inventaire et POC |
-| Échéance | Semaine pédagogique 15, le 23 décembre 2026 |
+| Prototype construit | Un hub avec écran et **une** cellule, A1, en contreplaqué; présenté le 17 décembre 2026 |
+| Casier cible | **Vitrine** : modules identiques à porte vitrée sur rail mural ([ADR-022](docs/adr/ADR-022-casier-vitrine.md)); conception, non construit |
+| Coûts | [Nomenclature](docs/research/nomenclature-materielle-candidate.md) : pièces du prototype et estimation de Vitrine |
 
 Ce prototype académique vise une démonstration répétable. Les performances, la fiabilité industrielle et les bénéfices commerciaux ne sont pas présentés comme déjà démontrés.
 
@@ -20,7 +20,7 @@ Ce prototype académique vise une démonstration répétable. Les performances, 
 
 Un inventaire peut déclarer un outil disponible alors qu’il est emprunté, absent, endommagé, non calibré ou inaccessible à son demandeur. Aegis évalue sa **readiness pour un utilisateur donné** : `READY`, `BLOCKED` ou `UNKNOWN`, avec une raison explicite.
 
-La démonstration utilise deux équipements comparables : A1 est présent, disponible et conforme; A2 est présent mais sa calibration a expiré. Pour un technicien autorisé, A1 peut être réservé et A2 est bloqué avec la raison `CALIBRATION_EXPIRED`.
+Le scénario de référence utilise deux équipements comparables : A1 est présent, disponible et conforme; A2 est présent mais sa calibration a expiré. Pour un technicien autorisé, A1 peut être réservé et A2 est bloqué avec la raison `CALIBRATION_EXPIRED`.
 
 ## Parcours de retrait et de retour
 
@@ -64,8 +64,8 @@ flowchart TB
     API <--> DB[("PostgreSQL privé")]
     API <-->|MQTT sécurisé| MQTT["Broker MQTT"]
     MQTT <-->|Commandes et événements| HUB["Hub ESP32 avec écran"]
-    HUB <-->|Port et câble dédiés| A1["Cellule A1"]
-    HUB <-->|Port et câble dédiés| A2["Cellule A2"]
+    HUB <-->|Liaison dédiée| A1["Cellule A1"]
+    HUB <-->|Liaison dédiée| A2["Cellule A2"]
 ```
 
 | Composante | Responsabilité |
@@ -79,20 +79,27 @@ flowchart TB
 
 Les clients communiquent uniquement avec l’API. PostgreSQL reste privé. Le hub et les cellules exécutent les commandes autorisées; ils ne créent ni réservation ni prêt et n’accordent aucun droit métier.
 
-## Prototype physique
+## Casier
 
-La **topologie en étoile est retenue** : chaque cellule correspond à un compartiment et possède son propre câble vers un port du hub. Le P0 comporte deux cellules, même si leur fixation prévoit des extensions.
+![Casier Vitrine : A1, hub avec écran et A2](docs/diagrams/architecture-physique/vitrine/vitrine-rangee-3.png)
 
-- L’écran du hub fait partie du P0 : QR d’accès, consignes et résultat fourni par le backend.
-- Un M12 codé A à 5 contacts est recommandé pour la revue d’équipe; le RJ45 propriétaire étudié initialement demeure une option économique. Le choix final, le brochage et le dimensionnement restent à valider conjointement.
-- Deux segments RS-485 indépendants sont retenus par l’ADR-002. Le protocole local, les composants et le dimensionnement ne sont pas déclarés validés avant le POC.
-- La détection principale prévue est le RFID UHF local par cellule. Sa localisation et sa stabilité doivent être mesurées. Le repli associe identification QR/NFC de l’actif, porte et présence/poids, conformément au scope.
+**Vitrine est la seule conception cible du casier.** Elle n’est pas construite.
 
-L’[architecture physique](docs/cahier-conception/12-architecture-physique.md) distingue les décisions retenues, les interfaces à réaliser et les essais attendus.
-La [nomenclature matérielle candidate](docs/research/nomenclature-materielle-candidate.md)
-chiffre toutes les fonctions connues, distingue les prix sourcés des provisions
-et calcule une enveloppe de planification. Elle sert à préparer l’inventaire, les
-POC et la décision d’équipe; elle ne constitue pas une liste d’achat approuvée.
+- Le hub et les cellules sont le même module de 300 × 340 × 260 mm. **Le hub est aussi un casier**; sa porte porte l’écran de 5 po.
+- Portes en verre trempé fumé, corps en aluminium anodisé, barre lumineuse d’état à l’intérieur.
+- Les modules s’accrochent à un rail mural alimenté. Chaque emplacement garde sa propre liaison RS-485 vers le hub (étoile de l’ADR-002).
+- Un lecteur RFID UHF par module; l’état de la porte vient du contact de la serrure.
+
+**Le prototype réel est différent** : boîtier en contreplaqué, une seule cellule pilotée directement par le hub, écran de 3,2 po en I2C. Les résultats mesurés viennent de lui, jamais de Vitrine.
+
+| Besoin | Source |
+|---|---|
+| Prototype et cible, interfaces, essais | [Architecture physique](docs/cahier-conception/12-architecture-physique.md) |
+| Vues, cotes et modèle 3D | [Casier Vitrine](docs/diagrams/architecture-physique/architecture-physique.md) |
+| Pièces et prix | [Nomenclature](docs/research/nomenclature-materielle-candidate.md) |
+| Câblage du prototype | [README du firmware](firmware/locker-controller/README.md) |
+
+La scène 3D de la page d’accueil Web montre encore l’ancien habillage gris du module, aux mêmes dimensions; elle n’est pas une référence de conception.
 
 ## Invariants du P0
 
@@ -124,7 +131,9 @@ La cible finale est **10 retraits et 10 retours consécutifs**, sans interventio
 | `apps/admin-web/` | Administration React |
 | `apps/ios/` | Application SwiftUI |
 | `services/api/` | API Spring Boot et migrations Flyway |
-| `firmware/locker-controller/` | Firmware du hub et des cellules |
+| `firmware/locker-controller/` | Firmware du hub |
+| `firmware/cell-controller/` | Firmware d’une cellule reliée en RS-485 |
+| `firmware/display-node/` | Firmware de l’écran du prototype |
 | `tools/hub-simulator/` | Simulateur MQTT du hub (Node/TypeScript) pour développer et tester sans le locker |
 | `infra/docker/`, `infra/mqtt/` | Environnement reproductible et broker ([TLS, identités des hubs et ACL](infra/mqtt/README.md)) |
 | `docs/cahier-conception/` | Documents 02–15 ci-dessous |
@@ -142,7 +151,7 @@ Le [guide de travail avec les agents et les skills](docs/ai/agentic-workflow.md)
 
 Le travail avance par petites tranches intégrées, avec une tâche d’exécution active par personne, une revue croisée et des preuves de fonctionnement. Chaque composant documentera ses commandes de lancement seulement après vérification réelle.
 
-Le premier socle exécutable est maintenant documenté dans le [guide local de l'API](services/api/README.md). Il démarre PostgreSQL et Mosquitto avec Docker Compose, applique les migrations Flyway V001 et V002, puis expose la santé de l'API, la connexion et le profil courant avec leurs contrôles d'accès. Le catalogue, les parcours métier, l'ingestion MQTT et les clients Web et iOS suivront dans les prochaines tranches.
+L'API, l'administration Web, l'application iOS et les firmwares existent. Le [guide local de l'API](services/api/README.md) explique comment démarrer PostgreSQL, Mosquitto et l'API; l'état livré au 17 décembre est décrit au [cahier de conception](docs/cahier-conception/15-cahier-de-conception.md).
 
 ## Documentation de référence
 
@@ -160,7 +169,7 @@ Le scope fixe les engagements. Les autres documents le détaillent; une modifica
 | [09 — REST](docs/cahier-conception/09-contrats-rest.md) | Routes, payloads, erreurs et idempotence HTTP |
 | [10 — MQTT](docs/cahier-conception/10-contrats-mqtt.md) | Topics, messages, sécurité et comportement du hub |
 | [11 — Story Map et backlog](docs/cahier-conception/11-user-story-map-p0.md) | Parcours, stories et premiers tickets à saisir |
-| [12 — Architecture physique](docs/cahier-conception/12-architecture-physique.md) | Hub, deux cellules, interfaces et vérification matérielle |
+| [12 — Architecture physique](docs/cahier-conception/12-architecture-physique.md) | Prototype construit, casier cible Vitrine, interfaces et essais |
 | [13 — Décisions d’architecture](docs/cahier-conception/13-registre-adrs-proposes.md) | ADRs, décisions actées et arbitrages restants |
 | [14 — Plan d’exécution](docs/cahier-conception/14-plan-iterations-semaines-4-a-15.md) | Capacité par personne, cycles et jalons |
-| [15 — Cahier de conception](docs/cahier-conception/15-cahier-de-conception.md) | Synthèse de validation destinée à la remise académique |
+| [15 — Cahier de conception](docs/cahier-conception/15-cahier-de-conception.md) | Version finale remise le 17 décembre 2026; ne plus modifier son contenu |

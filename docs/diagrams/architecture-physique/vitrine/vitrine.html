@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Aegis — casier Vitrine</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#e6e3de;--ink:#14171c;--mute:#5d6570;--line:#d3d0ca;--card:rgba(255,255,255,.92)}
+.dark{--bg:#15171b;--ink:#eceef2;--mute:#9098a4;--line:#2b2f36;--card:rgba(24,27,32,.92)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+#ui{position:fixed;left:16px;top:16px;bottom:16px;width:320px;overflow:auto;background:var(--card);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px;padding:16px}
+h1{font-size:15px;margin:0 0 4px}p{margin:0 0 10px;color:var(--mute);font-size:12.5px}
+.lbl{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--mute);margin:12px 0 6px}
+.concepts{display:grid;gap:6px}
+.concepts button{text-align:left;padding:9px 11px}
+.concepts b{display:block;font-size:13.5px}.concepts span{display:block;font-size:12px;color:var(--mute);margin-top:2px}
+.concepts button[aria-pressed=true] span{color:inherit;opacity:.8}
+.g{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:2px solid #3b6cf6;outline-offset:2px}
+ul{margin:0;padding-left:18px;font-size:12.5px}li{margin:2px 0}
+table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}th,td{padding:3px 0;border-top:1px solid var(--line)}th{text-align:left;font-weight:inherit}td{text-align:right;color:var(--mute)}
+.tag{position:fixed;pointer-events:none;font:600 11.5px ui-monospace,Menlo,monospace;color:var(--ink);background:var(--card);border:1px solid var(--line);padding:2px 6px;border-radius:5px;transform:translate(-50%,-50%);white-space:nowrap}
+ul.legend{list-style:none;padding:0}ul.legend li{display:flex;gap:8px;align-items:baseline;padding:3px 0;border-top:1px solid var(--line)}ul.legend i{width:9px;height:9px;border-radius:50%;flex:none;transform:translateY(1px)}ul.legend b{font-weight:600;min-width:34px}ul.legend span{margin-left:auto;color:var(--mute)}
+#hint{position:fixed;right:16px;bottom:14px;color:var(--mute);font-size:12px}
+</style></head><body>
+<canvas id="gl"></canvas>
+<div id="ui">
+<h1>Aegis — casier Vitrine</h1>
+<p>Modules identiques de 300 × 340 × 260 mm accrochés à un rail mural alimenté. Le hub est aussi un casier; sa porte porte l’écran.</p>
+<div class="lbl">Disposition</div>
+<div class="concepts" id="layouts"></div>
+<div class="lbl">Vue</div>
+<div class="g" id="views">
+<button data-v="front34" aria-pressed="true">3/4</button><button data-v="front" aria-pressed="false">Face</button><button data-v="side" aria-pressed="false">Côté</button><button data-v="close" aria-pressed="false">Écran du hub</button>
+</div>
+<div class="lbl">Afficher</div>
+<div class="g">
+<button id="door" aria-pressed="false">Ouvrir A1</button><button id="rail" aria-pressed="false">Décrocher du rail</button><button id="dims" aria-pressed="false">Dimensions</button><button id="dark" aria-pressed="false">Pièce sombre</button>
+</div>
+<div class="lbl">Contenu</div>
+<ul id="legend" class="legend"></ul>
+<div class="lbl">Matériaux</div>
+<ul id="mats"></ul>
+<div class="lbl">Module</div>
+<table>
+<tr><th scope="row">Extérieur L × H × P</th><td>300 × 340 × 260 mm</td></tr>
+<tr><th scope="row">Intérieur</th><td>≈ 296 × 336 × 250 mm</td></tr>
+<tr><th scope="row">Joints</th><td>3 mm</td></tr>
+<tr><th scope="row">Cette disposition</th><td id="size">—</td></tr>
+</table>
+
+</div>
+<div id="hint">Glisser : tourner · molette : zoom · clic droit : déplacer</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const V = THREE.Vector3, MM = 0.001;
+const CW = 300 * MM, HW = CW, H = 340 * MM, D = 260 * MM,   // one module size: hub and cells are identical lockers
+      GAP = 3 * MM, TD = 8 * MM, T = 2 * MM, RAIL = 14 * MM;
+const READY = 0x35d07f, BLOCKED = 0xff5a4f, EMPTY = 0xaab3c0;   // empty = tool out on loan
+
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(new RoomEnvironment(), 0.03).texture;
+const camera = new THREE.PerspectiveCamera(28, 1, 0.01, 30);
+const controls = new OrbitControls(camera, canvas); controls.enableDamping = true;
+
+// room: wall the system hangs on, overhead key light that throws a soft shadow down the wall
+const wallMat = new THREE.MeshStandardMaterial({ color: 0xd8d4cd, roughness: 0.95 });
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(6, 4), wallMat); wall.receiveShadow = true; scene.add(wall);
+const key = new THREE.DirectionalLight(0xfff6ea, 2.4); key.position.set(-0.8, 2.2, 1.6); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 6; key.shadow.bias = -0.0003;
+Object.assign(key.shadow.camera, { left: -1, right: 1, top: 1, bottom: -1, near: 0.5, far: 5 }); scene.add(key);
+const fill = new THREE.HemisphereLight(0xf2f4f8, 0x3a3631, 0.5); scene.add(fill);
+
+/* ---------- helpers ---------- */
+function rshape(w, h, r) {
+  const s = new THREE.Shape(), x = -w / 2, y = -h / 2; r = Math.min(r, w / 2, h / 2);
+  s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return s;
+}
+function rbox(w, h, d, r, mat, bev = 0.0008) {
+  const b = Math.min(bev, d / 4);
+  const g = new THREE.ExtrudeGeometry(rshape(w - 2 * b, h - 2 * b, Math.max(r - b, 0)), { depth: Math.max(d - 2 * b, 0.0002), bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 3, curveSegments: 10 });
+  g.center(); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m;
+}
+function box(w, h, d, mat) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; }
+const at = (m, x, y, z, p) => { m.position.set(x, y, z); p.add(m); return m; };
+const glow = c => new THREE.MeshStandardMaterial({ color: 0x000000, emissive: c, emissiveIntensity: 2.2 });
+
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+// brushed-metal grain: horizontal streaks used as bump and roughness map
+function grain(vertical) {
+  return canvasTex(512, 512, (x, w, h) => {
+    x.fillStyle = '#808080'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++) { const v = Math.trunc(100 + Math.random() * 60); x.fillStyle = `rgba(${v},${v},${v},.35)`;
+      if (vertical) x.fillRect(Math.random() * w, Math.random() * h - 60, 1, 60 + Math.random() * 300); else x.fillRect(Math.random() * w - 60, Math.random() * h, 60 + Math.random() * 300, 1); }
+  });
+}
+const GRAIN = grain(false), GRAIN_V = grain(true);
+[GRAIN, GRAIN_V].forEach(t => { t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; });
+const label = (text, color, size = 64, weight = 600, font = 'system-ui, -apple-system, sans-serif', track = 0) => canvasTex(256, 128, (x, w, h) => {
+  x.fillStyle = color; x.font = `${weight} ${size}px ${font}`; x.textBaseline = 'middle'; if (track) x.letterSpacing = track + 'px'; x.fillText(text, 6, h / 2);
+});
+function decal(tex, w, h) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false })); return m; }
+
+// hub screen: portrait 5", same content as the landing page
+// hub screen: light UI, three zones: who/what (top), the code (middle), what to do + time left (bottom)
+const screenTex = canvasTex(720, 1188, (x, W, Hh) => {
+  const F = 'system-ui, -apple-system, "Segoe UI", sans-serif', M = 'ui-monospace, Menlo, monospace';
+  const rr = (X, Y, w, h, r) => { x.beginPath(); x.roundRect(X, Y, w, h, r); x.fill(); };
+  x.fillStyle = '#f2f3f5'; x.fillRect(0, 0, W, Hh);
+  x.fillStyle = '#1b1e23'; x.font = `700 30px ${F}`; x.letterSpacing = '8px'; x.fillText('AEGIS', 56, 92); x.letterSpacing = '0px';
+  x.fillStyle = '#e1f6ea'; rr(W - 56 - 214, 56, 214, 56, 28);   // cell chip: green = ready
+  x.fillStyle = '#1f9d5a'; x.beginPath(); x.arc(W - 56 - 214 + 34, 84, 9, 0, 7); x.fill();
+  x.fillStyle = '#145c37'; x.font = `600 28px ${F}`; x.fillText('A1 · Ready', W - 56 - 214 + 56, 94);
+  // QR on a white card
+  const card = 520, cx = (W - card) / 2, cy = 170;
+  x.shadowColor = 'rgba(20,24,30,.10)'; x.shadowBlur = 30; x.shadowOffsetY = 8; x.fillStyle = '#ffffff'; rr(cx, cy, card, card, 36);
+  x.shadowColor = 'transparent';
+  const n = 25, s = 17, ox = cx + (card - n * s) / 2, oy = cy + (card - n * s) / 2; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  x.fillStyle = '#14171c';
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const f = (i < 8 && j < 8) || (i > n - 9 && j < 8) || (i < 8 && j > n - 9); if (!f && rnd() > 0.52) rr(ox + i * s + 1, oy + j * s + 1, s - 2, s - 2, 4); }
+  const finder = (fx, fy) => { const X = ox + fx * s, Y = oy + fy * s; x.fillStyle = '#14171c'; rr(X, Y, 7 * s, 7 * s, 22); x.fillStyle = '#fff'; rr(X + s, Y + s, 5 * s, 5 * s, 14); x.fillStyle = '#14171c'; rr(X + 2 * s, Y + 2 * s, 3 * s, 3 * s, 10); };
+  finder(0, 0); finder(n - 7, 0); finder(0, n - 7);
+  // instruction
+  x.fillStyle = '#14171c'; x.font = `700 64px ${F}`; x.fillText('Scan to open', 56, 820);
+  x.fillStyle = '#1f9d5a'; x.fillText('A1', 56 + x.measureText('Scan to open ').width, 820);
+  x.fillStyle = '#5d6570'; x.font = `400 30px ${F}`; x.fillText('With the Aegis app. Opens this locker only.', 56, 872);
+  // time left
+  x.fillStyle = '#dde0e5'; rr(56, 1010, W - 112, 12, 6); x.fillStyle = '#14171c'; rr(56, 1010, (W - 112) * 0.82, 12, 6);
+  x.fillStyle = '#5d6570'; x.font = `500 28px ${M}`; x.fillText('Code expires in', 56, 1080);
+  x.fillStyle = '#14171c'; x.font = `600 28px ${M}`; x.textAlign = 'right'; x.fillText('0:49', W - 56, 1080); x.textAlign = 'left';
+});
+const SCR_W = 68 * MM, SCR_H = 112 * MM;
+function screen() {
+  const g = new THREE.ShapeGeometry(rshape(SCR_W, SCR_H, 4 * MM), 12), uv = g.attributes.uv, pos = g.attributes.position;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / SCR_W + 0.5, pos.getY(i) / SCR_H + 0.5);   // shape UVs are in metres
+  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }));
+}
+
+// a calibrated multimeter in its rubber holster, standing in the cell
+function meter(holster) {
+  const g = new THREE.Group();
+  at(rbox(92 * MM, 190 * MM, 52 * MM, 14 * MM, new THREE.MeshStandardMaterial({ color: holster, roughness: 0.75 })), 0, 0, 0, g);
+  at(rbox(74 * MM, 150 * MM, 4 * MM, 8 * MM, new THREE.MeshStandardMaterial({ color: 0x24272c, roughness: 0.5 })), 0, 6 * MM, 26 * MM, g);
+  at(box(56 * MM, 34 * MM, 1 * MM, new THREE.MeshStandardMaterial({ color: 0x9fb39a, roughness: 0.3, emissive: 0x1f2a1d })), 0, 50 * MM, 28.6 * MM, g);
+  const dial = new THREE.Mesh(new THREE.CylinderGeometry(20 * MM, 20 * MM, 6 * MM, 40), new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.4 }));
+  dial.rotation.x = Math.PI / 2; at(dial, 0, -16 * MM, 30 * MM, g);
+  for (const dx of [-24, -8, 8, 24]) { const j = new THREE.Mesh(new THREE.CylinderGeometry(4 * MM, 4 * MM, 3 * MM, 20), new THREE.MeshStandardMaterial({ color: dx < 0 ? 0x111111 : 0xc0202a })); j.rotation.x = Math.PI / 2; at(j, dx * MM, -62 * MM, 29 * MM, g); }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+
+/* ---------- concepts ---------- */
+const mat = (o) => new THREE.MeshPhysicalMaterial(o);
+const CONCEPTS = {
+  vitrine: {
+    name: 'Vitrine', line: 'Smoked glass doors, clear-anodised aluminium. You see the tool before you scan.',
+    mats: ['Corps : aluminium microbillé, anodisé clair', 'Portes : verre trempé fumé de 6 mm, bordure sérigraphiée noire', 'Porte du hub : même verre, écran collé derrière', 'État : barre lumineuse intérieure, qui éclaire aussi l’outil'],
+    body: mat({ color: 0xc9cdd2, metalness: 1, roughness: 0.38, bumpMap: GRAIN, bumpScale: 0.15 }),
+    liner: mat({ color: 0x1b1d21, roughness: 0.8 }), door: 'glass', hub: 'glass', r: 2 * MM,
+  },
+};
+const glassMat = () => mat({ color: 0xffffff, metalness: 0, roughness: 0.03, transmission: 1, thickness: 6 * MM, ior: 1.5, attenuationColor: 0x30363e, attenuationDistance: 0.012, specularIntensity: 1 });
+const fritMat = () => new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.4 });
+const alu = () => mat({ color: 0xd6d8db, metalness: 1, roughness: 0.28, bumpMap: GRAIN, bumpScale: 0.1 });
+
+/* ---------- module builders ---------- */
+// open-front shell: overlay door/face covers the front; depth D - TD so the closed unit is exactly D
+function shell(w, c, g) {
+  const db = D - TD, zc = -TD / 2;
+  at(box(w, H, T, c.body), 0, 0, zc - db / 2 + T / 2, g);
+  for (const s of [-1, 1]) at(box(T, H, db, c.body), s * (w / 2 - T / 2), 0, zc, g);
+  for (const s of [-1, 1]) at(box(w - 2 * T, T, db, c.body), 0, s * (H / 2 - T / 2), zc, g);
+  at(box(w - 2 * T, H - 2 * T, 0.5 * MM, c.liner), 0, 0, zc - db / 2 + T + 0.3 * MM, g);
+  for (const s of [-1, 1]) at(box(0.5 * MM, H - 2 * T, db - T, c.liner), s * (w / 2 - T - 0.3 * MM), 0, zc + T / 2, g);
+  at(box(w - 2 * T, 0.5 * MM, db - T, c.liner), 0, -H / 2 + T + 0.3 * MM, zc + T / 2, g);
+}
+
+function cell(c, id, status, isHub = false, tool = null) {
+  const g = new THREE.Group(), w = CW;
+  shell(w, c, g);
+  if (tool) at(tool(), 0, -H / 2 + T, -18 * MM, g);
+  const pivot = new THREE.Group(); pivot.position.set(-w / 2, 0, D / 2 - TD); g.add(pivot);
+  const d = new THREE.Group(); d.position.set(w / 2, 0, TD / 2); pivot.add(d);
+  const dw = w - 1 * MM, dh = H - 1 * MM, front = TD / 2 + 0.25 * MM;
+  const L = glow(status); if (status === EMPTY) L.emissiveIntensity = 0.7;
+  {
+    at(rbox(dw, dh, 6 * MM, c.r, glassMat()), 0, 0, TD / 2 - 3 * MM, d);
+    const fw = 14 * MM, fz = TD / 2 - 6.2 * MM, fm = fritMat();   // frit printed on the inside face
+    at(box(dw, fw, 0.4 * MM, fm), 0, dh / 2 - fw / 2, fz, d); at(box(dw, fw * 2.4, 0.4 * MM, fm), 0, -dh / 2 + fw * 1.2, fz, d);
+    for (const s of [-1, 1]) at(box(fw, dh, 0.4 * MM, fm), s * (dw / 2 - fw / 2), 0, fz, d);
+    at(decal(label(id, '#d8dce2', 44, 600), 40 * MM, 20 * MM), -dw / 2 + 36 * MM, -dh / 2 + 17 * MM, TD / 2 + 0.1 * MM, d);
+    at(box(w - 30 * MM, 4 * MM, 6 * MM, L), 0, H / 2 - T - 10 * MM, D / 2 - TD - 12 * MM, g);   // interior light bar
+    const pl = new THREE.PointLight(status, status === EMPTY ? 0.12 : 0.35, 0.5, 2); pl.position.set(0, H / 2 - 40 * MM, D / 2 - 40 * MM); g.add(pl);
+  }
+  if (isHub) hubScreen(c, d, dw, dh, front);
+  return { g, pivot };
+}
+
+// the hub is a locker like the others; its door also carries the 5" screen, top-left
+function hubScreen(c, d, dw, dh, front) {
+  const sx = -dw / 2 + 22 * MM + SCR_W / 2, sy = dh / 2 - 30 * MM - SCR_H / 2;
+  {   // bonded behind the glass, on a black frit field
+    at(box(SCR_W + 16 * MM, SCR_H + 16 * MM, 0.4 * MM, fritMat()), sx, sy, TD / 2 - 6.4 * MM, d);
+    at(screen(), sx, sy, TD / 2 + 0.05 * MM, d);
+  }
+}
+
+// powered rail: one aluminium extrusion on the wall, a dedicated contact block per slot (keeps the star wiring of ADR-002)
+function rail(width) {
+  const g = new THREE.Group(), m = alu();
+  at(box(width, 40 * MM, RAIL, m), 0, H / 2 - 50 * MM, RAIL / 2, g);
+  at(box(width, 22 * MM, RAIL, m), 0, -H / 2 + 40 * MM, RAIL / 2, g);
+  return g;
+}
+
+/* ---------- tools: each builder returns a group standing on y = 0 ---------- */
+const M_ = (color, roughness = 0.6, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+const cyl = (r, h, m, seg = 32) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), m); c.castShadow = true; return c; };
+const LCD = () => new THREE.MeshStandardMaterial({ color: 0x9fb39a, roughness: 0.3, emissive: 0x1f2a1d });
+const shadowed = g => { g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g; };
+const TOOLS = {
+  dmm: { name: 'Multimètre numérique', make() { const g = new THREE.Group(); at(meter(0xf2b705), 0, 95 * MM, 0, g); return g; } },
+  clamp: { name: 'Pince ampèremétrique', make() {
+    const g = new THREE.Group(), body = M_(0x2b2f35, 0.55);
+    at(rbox(72 * MM, 165 * MM, 40 * MM, 14 * MM, body), 0, 82 * MM, 0, g);
+    at(box(52 * MM, 34 * MM, 2 * MM, LCD()), 0, 122 * MM, 21 * MM, g);
+    const dial = cyl(15 * MM, 5 * MM, M_(0x3a3d42, 0.4)); dial.rotation.x = Math.PI / 2; at(dial, 0, 72 * MM, 22 * MM, g);
+    const jaw = new THREE.Mesh(new THREE.TorusGeometry(36 * MM, 9 * MM, 16, 48, Math.PI * 1.75), M_(0xe8590c, 0.55)); jaw.rotation.z = Math.PI * 0.625; at(jaw, 0, 196 * MM, 0, g);
+    return shadowed(g); } },
+  torque: { name: 'Clé dynamométrique 1/4 po', make() {
+    const g = new THREE.Group(), chrome = M_(0xd0d3d6, 0.22, 1);
+    at(cyl(14 * MM, 110 * MM, M_(0x1b1d20, 0.85)), 0, 55 * MM, 0, g);
+    at(cyl(11 * MM, 26 * MM, M_(0x8a8f96, 0.35, 1)), 0, 123 * MM, 0, g);
+    at(cyl(9 * MM, 150 * MM, chrome), 0, 211 * MM, 0, g);
+    at(rbox(34 * MM, 42 * MM, 26 * MM, 9 * MM, chrome), 0, 300 * MM, 0, g);
+    at(box(8 * MM, 8 * MM, 14 * MM, M_(0x222222, 0.4, 1)), 0, 300 * MM, 18 * MM, g);
+    g.rotation.z = 0.07; return shadowed(g); } },
+  ir: { name: 'Thermomètre infrarouge', make() {
+    const g = new THREE.Group(), body = M_(0x2b2f35, 0.5), blue = M_(0x1c7ed6, 0.45);
+    const grip = rbox(40 * MM, 118 * MM, 44 * MM, 10 * MM, body); grip.rotation.z = 0.22; at(grip, -6 * MM, 58 * MM, 0, g);
+    at(rbox(150 * MM, 56 * MM, 52 * MM, 16 * MM, blue), 22 * MM, 140 * MM, 0, g);
+    const lens = cyl(17 * MM, 8 * MM, M_(0x0d0f12, 0.2)); lens.rotation.z = Math.PI / 2; at(lens, 99 * MM, 140 * MM, 0, g);
+    at(box(4 * MM, 30 * MM, 36 * MM, LCD()), -55 * MM, 146 * MM, 0, g);
+    at(box(10 * MM, 26 * MM, 14 * MM, M_(0xf2b705, 0.5)), 14 * MM, 98 * MM, 0, g);
+    return shadowed(g); } },
+  insulation: { name: 'Testeur d’isolement', make() {
+    const g = new THREE.Group(), face = M_(0x25282d, 0.5);
+    at(rbox(200 * MM, 120 * MM, 140 * MM, 14 * MM, M_(0xd9480f, 0.6)), 0, 60 * MM, 0, g);
+    at(rbox(172 * MM, 96 * MM, 4 * MM, 8 * MM, face), 0, 62 * MM, 70 * MM, g);
+    at(box(70 * MM, 32 * MM, 2 * MM, LCD()), -38 * MM, 82 * MM, 72.5 * MM, g);
+    const k = cyl(17 * MM, 8 * MM, M_(0x3a3d42, 0.4)); k.rotation.x = Math.PI / 2; at(k, 46 * MM, 62 * MM, 74 * MM, g);
+    for (const dx of [-60, -36, -12]) { const j = cyl(5 * MM, 5 * MM, M_(dx === -60 ? 0xc0202a : 0x111111)); j.rotation.x = Math.PI / 2; at(j, dx * MM, 34 * MM, 73 * MM, g); }
+    at(new THREE.Mesh(new THREE.TorusGeometry(55 * MM, 7 * MM, 12, 32, Math.PI), M_(0x1b1d20, 0.8)), 0, 120 * MM, 0, g);
+    return shadowed(g); } },
+  borescope: { name: 'Caméra d’inspection', make() {
+    const g = new THREE.Group(), body = M_(0x31363d, 0.5);
+    at(cyl(18 * MM, 140 * MM, M_(0x1b1d20, 0.85)), 0, 70 * MM, 0, g);
+    const head = new THREE.Group(); head.position.set(0, 176 * MM, 0); head.rotation.x = -0.3; g.add(head);
+    at(rbox(96 * MM, 76 * MM, 24 * MM, 9 * MM, body), 0, 0, 0, head);
+    at(box(80 * MM, 58 * MM, 1 * MM, new THREE.MeshStandardMaterial({ color: 0x0b2540, emissive: 0x1b4f8a, emissiveIntensity: 0.8, roughness: 0.2 })), 0, 0, 12.5 * MM, head);
+    for (let i = 0; i < 3; i++) { const coil = new THREE.Mesh(new THREE.TorusGeometry(48 * MM, 4 * MM, 10, 40), M_(0x16181b, 0.6)); coil.rotation.x = Math.PI / 2; at(coil, 70 * MM, (4 + i * 8) * MM, 30 * MM, g); }
+    return shadowed(g); } },
+  caliper: { name: 'Pied à coulisse numérique', make() {
+    const g = new THREE.Group(), steel = M_(0xc6c9cc, 0.3, 1);
+    at(box(90 * MM, 45 * MM, 70 * MM, M_(0x1a1b1e, 0.95)), 0, 22.5 * MM, 0, g);
+    at(box(16 * MM, 240 * MM, 4 * MM, steel), 0, 165 * MM, 0, g);
+    at(box(52 * MM, 14 * MM, 4 * MM, steel), 18 * MM, 278 * MM, 0, g);
+    at(box(48 * MM, 12 * MM, 4 * MM, steel), 16 * MM, 248 * MM, 0, g);
+    at(rbox(44 * MM, 62 * MM, 12 * MM, 5 * MM, M_(0x2b2f35, 0.5)), 8 * MM, 196 * MM, 4 * MM, g);
+    at(box(32 * MM, 16 * MM, 1 * MM, LCD()), 8 * MM, 206 * MM, 10.5 * MM, g);
+    return shadowed(g); } },
+  gas: { name: 'Détecteur de gaz', make() {
+    const g = new THREE.Group();
+    at(rbox(96 * MM, 30 * MM, 64 * MM, 8 * MM, M_(0x25282d, 0.6)), 0, 15 * MM, 0, g);
+    at(rbox(64 * MM, 120 * MM, 36 * MM, 16 * MM, M_(0xf2c200, 0.6)), 0, 88 * MM, 0, g);
+    at(rbox(50 * MM, 84 * MM, 3 * MM, 8 * MM, M_(0x1b1d20, 0.5)), 0, 84 * MM, 18.5 * MM, g);
+    at(box(36 * MM, 24 * MM, 1 * MM, LCD()), 0, 104 * MM, 20.5 * MM, g);
+    at(box(40 * MM, 8 * MM, 10 * MM, glow(0xff3b30)), 0, 152 * MM, 0, g);
+    return shadowed(g); } },
+};
+
+/* ---------- layouts: [col, row, id, tool, status]; the hub is id HUB ---------- */
+const R = READY, B = BLOCKED, E = EMPTY;
+const LAYOUTS = {
+  row3: { name: 'Rangée de 3', line: 'Référence : hub entre deux cellules.', m: [[-1, 0, 'A1', 'dmm', R], [0, 0, 'HUB', 'torque', R], [1, 0, 'A2', 'clamp', B]] },
+  row5: { name: 'Rangée de 5', line: 'Une longue rangée.', m: [[-2, 0, 'A1', 'dmm', R], [-1, 0, 'A2', 'clamp', R], [0, 0, 'HUB', 'torque', R], [1, 0, 'A3', 'ir', B], [2, 0, 'A4', 'insulation', R]] },
+  tee: { name: 'T', line: 'Cellules à gauche, à droite et au-dessus du hub.', m: [[-1, 0, 'A1', 'dmm', R], [0, 0, 'HUB', 'caliper', R], [1, 0, 'A2', 'clamp', B], [0, 1, 'A3', 'borescope', R]] },
+  column: { name: 'Colonne de 3', line: 'Mur étroit, hub au milieu.', m: [[0, 1, 'A1', 'ir', R], [0, 0, 'HUB', 'dmm', R], [0, -1, 'A2', 'insulation', B]] },
+  grid23: { name: 'Mur 3 × 2', line: 'Six modules, hub en bas au centre.', m: [[-1, 1, 'A1', 'dmm', R], [0, 1, 'A2', 'clamp', R], [1, 1, 'A3', 'torque', B], [-1, 0, 'A4', 'ir', R], [0, 0, 'HUB', 'borescope', R], [1, 0, 'A5', null, E]] },
+  grid33: { name: 'Mur 3 × 3', line: 'Neuf modules, hub au centre.', m: [[-1, 1, 'A1', 'dmm', R], [0, 1, 'A2', 'clamp', R], [1, 1, 'A3', 'torque', B], [-1, 0, 'A4', 'ir', R], [0, 0, 'HUB', 'caliper', R], [1, 0, 'A5', 'borescope', R], [-1, -1, 'A6', 'insulation', R], [0, -1, 'A7', 'gas', R], [1, -1, 'A8', null, E]] },
+};
+const STATUS = { [READY]: ['Prêt', '#35d07f'], [BLOCKED]: ['Bloqué', '#ff5a4f'], [EMPTY]: ['En prêt', '#aab3c0'] };
+
+/* ---------- assemble ---------- */
+const PX = CW + GAP, PY = H + GAP;
+let PANEL = 352;   // width reserved for the side panel
+const sys = new THREE.Group(); scene.add(sys);
+let built = null;
+const state = { concept: 'vitrine', layout: 'row3', view: 'front34', door: false, rail: false, dims: false, dark: false };
+
+function build() {
+  if (built) { sys.remove(built.root); built.root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  const c = CONCEPTS.vitrine, L = LAYOUTS[state.layout], root = new THREE.Group();
+  const cols = L.m.map(m => m[0]), rows = L.m.map(m => m[1]);
+  const cx = (Math.min(...cols) + Math.max(...cols)) / 2 * PX, cy = (Math.min(...rows) + Math.max(...rows)) / 2 * PY;
+  // one rail per row, hidden behind it, with a contact block per slot
+  for (const r of [...new Set(rows)]) {
+    const rc = L.m.filter(m => m[1] === r).map(m => m[0]), x0 = Math.min(...rc) * PX - cx, x1 = Math.max(...rc) * PX - cx;
+    const rl = rail(x1 - x0 + CW - 60 * MM); rl.position.set((x0 + x1) / 2, r * PY - cy, 0); root.add(rl);
+    for (const col of rc) { const x = col * PX - cx, y = r * PY - cy + H / 2 - 50 * MM;
+      at(box(30 * MM, 12 * MM, 3 * MM, M_(0x1a1a1a)), x, y, RAIL + 1.5 * MM, root);
+      for (let i = 0; i < 5; i++) at(box(3 * MM, 6 * MM, 1 * MM, mat({ color: 0xe0b45c, metalness: 1, roughness: 0.25 })), x - 10 * MM + i * 5 * MM, y, RAIL + 3.2 * MM, root); }
+  }
+  const mods = L.m.map(([col, row, id, tool, st]) => {
+    const m = cell(c, id, st, id === 'HUB', tool ? TOOLS[tool].make : null);
+    m.home = new V(col * PX - cx, row * PY - cy, 0); m.id = id; root.add(m.g); return m;
+  });
+  sys.add(root);
+  const w = (Math.max(...cols) - Math.min(...cols)) * PX + CW, h = (Math.max(...rows) - Math.min(...rows)) * PY + H;
+  built = { root, mods, w, h, hub: mods.find(m => m.id === 'HUB') };
+  document.getElementById('mats').innerHTML = c.mats.map(t => `<li>${t}</li>`).join('');
+  document.getElementById('legend').innerHTML = L.m.map(([, , id, tool, st]) =>
+    `<li><i style="background:${STATUS[st][1]}"></i><b>${id}</b>${tool ? TOOLS[tool].name : '<em>vide</em>'}<span>${STATUS[st][0]}</span></li>`).join('');
+  document.getElementById('size').textContent = `${L.m.length} modules · ${Math.round(w * 1000)} × ${Math.round(h * 1000)} mm`;
+  buildDims(w, h);
+  apply(true);
+}
+
+// dimension lines, rebuilt per layout
+const dimGroup = new THREE.Group(); scene.add(dimGroup);
+const lineMat = new THREE.LineBasicMaterial({ color: 0x2f6bff }); let tags = [];
+function dim(a, b, text) {
+  dimGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), lineMat));
+  const el = document.createElement('div'); el.className = 'tag'; el.textContent = text; document.body.append(el);
+  tags.push({ el, p: a.clone().add(b).multiplyScalar(0.5) });
+}
+function buildDims(w, h) {
+  dimGroup.clear(); tags.forEach(t => t.el.remove()); tags = [];
+  const zf = RAIL + D + 6 * MM;
+  dim(new V(-w / 2, -h / 2 - 40 * MM, zf), new V(w / 2, -h / 2 - 40 * MM, zf), `${Math.round(w * 1000)} mm`);
+  dim(new V(w / 2 + 40 * MM, -h / 2, zf), new V(w / 2 + 40 * MM, h / 2, zf), `${Math.round(h * 1000)} mm`);
+  dim(new V(w / 2 + 40 * MM, h / 2 + 30 * MM, 0), new V(w / 2 + 40 * MM, h / 2 + 30 * MM, RAIL + D), '14 + 260');
+}
+
+// camera: frame the whole layout in the area right of the panel
+const DIRS = { front34: new V(0.5, 0.17, 0.85), front: new V(0, 0.02, 1), side: new V(0.8, 0.16, 0.58) };
+function frame() {
+  const vis = Math.max(innerWidth - PANEL, 320), aspect = vis / innerHeight, t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  if (state.view === 'close') { const hp = built.hub.home; controls.target.set(hp.x - 0.02, hp.y + 0.04, 0.2); camera.position.set(hp.x + 0.42, hp.y + 0.16, 1.15); return; }
+  const dist = Math.max(built.h / 2 / t, built.w / 2 / (t * aspect)) * 1.18 + D + 0.2;
+  controls.target.set(0, 0, 0.14); camera.position.copy(DIRS[state.view]).normalize().multiplyScalar(dist).add(controls.target);
+}
+function apply(moveCam) {
+  if (!built) return;
+  const a1 = built.mods.find(m => m.id === 'A1'); built.mods.forEach(m => m.pivot.rotation.y = state.door && m === a1 ? -1.85 : 0);
+  built.mods.forEach(m => m.g.position.set(m.home.x, m.home.y, RAIL + D / 2 + (state.rail ? 0.16 : 0)));
+  dimGroup.visible = state.dims;
+  document.documentElement.classList.toggle('dark', state.dark);
+  wallMat.color.set(state.dark ? 0x34363a : 0xd8d4cd);
+  key.intensity = state.dark ? 0.5 : 2.4; fill.intensity = state.dark ? 0.12 : 0.5;
+  scene.environmentIntensity = state.dark ? 0.25 : 1;
+  scene.background = new THREE.Color(state.dark ? 0x15171b : 0xe6e3de);
+  if (moveCam) frame();
+}
+key.shadow.camera.left = key.shadow.camera.bottom = -1.4; key.shadow.camera.right = key.shadow.camera.top = 1.4; key.shadow.camera.updateProjectionMatrix();
+
+const list = document.getElementById('layouts');
+for (const [k, l] of Object.entries(LAYOUTS)) {
+  const b = document.createElement('button'); b.dataset.k = k; b.setAttribute('aria-pressed', k === state.layout);
+  b.innerHTML = `<b>${l.name} · ${l.m.length}</b><span>${l.line}</span>`;
+  b.onclick = () => { list.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); state.layout = k; build(); };
+  list.append(b);
+}
+document.querySelectorAll('#views button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#views button').forEach(x => x.setAttribute('aria-pressed', x === b)); state.view = b.dataset.v; apply(true); });
+for (const id of ['door', 'rail', 'dims', 'dark']) document.getElementById(id).onclick = e => { state[id] = !state[id]; e.currentTarget.setAttribute('aria-pressed', state[id]); apply(false); };
+
+// deep links for screenshots: vitrine.html?view=close&ui=0#grid33
+const fromHash = () => { const k = location.hash.slice(1); if (LAYOUTS[k]) list.querySelector(`[data-k=${k}]`).click(); };
+addEventListener('hashchange', fromHash);
+const query = new URLSearchParams(location.search);
+if (query.get('ui') === '0') { document.getElementById('ui').hidden = document.getElementById('hint').hidden = true; PANEL = 0; }
+if (query.get('view')) document.querySelector(`#views [data-v=${CSS.escape(query.get('view'))}]`)?.click();
+if (query.get('open') === '1') document.getElementById('door').click();
+if (query.get('dims') === '1') document.getElementById('dims').click();
+window.__aegis = { state, apply, build, camera, controls };
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight;
+  camera.setViewOffset(innerWidth, innerHeight, -PANEL / 2, 0, innerWidth, innerHeight);   // centre the model in the space beside the panel
+  camera.updateProjectionMatrix(); if (built) frame();
+}
+addEventListener('resize', resize); resize();
+build(); fromHash();
+const pv = new V();
+renderer.setAnimationLoop(() => {
+  controls.update(); renderer.render(scene, camera);
+  for (const t of tags) { pv.copy(t.p).project(camera); t.el.style.display = state.dims ? '' : 'none';
+    t.el.style.left = (pv.x + 1) / 2 * innerWidth + 'px'; t.el.style.top = (1 - pv.y) / 2 * innerHeight + 'px'; }
+});
+</script></body></html>

@@ -318,11 +318,11 @@ La première timebox peut produire un brouillon complet; le ticket reste ouvert 
 
 ### HW-01 — Chiffrer la réalisation complète
 
-**Résultat :** un choix de composants traçable pour un hub et deux cellules, dans les 500 $ CA.
+**Résultat :** un choix de composants traçable pour un hub et deux cellules. Le plafond initial de 500 $ CA est levé par l’ADR-011; l’état courant est dans la [nomenclature](../research/nomenclature-materielle-candidate.md).
 
 - Lister références, quantités, disponibilité, matériel prêté et coût complet.
 - Vérifier les interfaces du hub, l’écran graphique, les lecteurs, les drivers et les protections.
-- Identifier ce qui manque pour approuver le brochage; ne pas déduire une capacité de courant du seul mot « RJ45 ».
+- Identifier ce qui manque pour approuver le brochage; ne pas déduire une capacité de courant du seul nom d’un connecteur.
 - Donner une conclusion : réalisation chiffrée acceptable, achat bloqué ou repli à examiner.
 
 ### POC-03 — Caractériser le verrou

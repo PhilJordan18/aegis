@@ -6,7 +6,7 @@ connection to the broker with its device identity, publishing what the
 requires of a connected hub, and polls cells A1 and A2 over two independent RS-485
 segments ([ADR-002](../../docs/adr/ADR-002-etoile-rs485.md)). The cell side is
 [`firmware/cell-controller`](../cell-controller/README.md). The hub never decides anything about access: it
-executes authorized commands (not implemented yet) and reports facts.
+executes authorized commands and reports facts.
 
 ## What this slice does
 
@@ -63,10 +63,6 @@ executes authorized commands (not implemented yet) and reports facts.
 
 ## Not done yet
 
-- **The CYD side is not written yet:** the hub drives the display node over I2C (below), but the
-  Freenove ESP32 CYD (3.2", 240x320) sketch that answers it is a later slice. Until it exists the
-  hub hears no status, `available()` stays false and every challenge is refused
-  `SCREEN_UNAVAILABLE`. The I2C link has only run against the host fake, not on a real bus.
 - `compartmentCode` is checked as at most 8 characters of `A-Z`, `0-9`, `_` (the frame carries 8
   printable ASCII); a longer or non-ASCII code is refused `INVALID_DISPLAY_PAYLOAD`. The backend
   does not bound `compartments.code` yet, so such a cell would never get a QR.

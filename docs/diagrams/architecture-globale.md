@@ -42,4 +42,4 @@ flowchart TD
 
 - Le Web et le mobile ne parlent qu'à `Aegis Control` — jamais directement à PostgreSQL ni au locker.
 - `Aegis Control` est la seule autorité métier; le broker et le locker ne font que transporter et exécuter des commandes déjà autorisées.
-- Le nœud reste nommé « Aegis Locker Node » dans cette vue système. Le hub, les deux cellules et l’étoile sont retenus; la réalisation électrique, le protocole local et le RFID demeurent soumis aux POC du [scope §17](../cahier-conception/02-scope.md).
+- Le nœud reste nommé « Aegis Locker Node » dans cette vue système. Le hub, les deux cellules et l’étoile sont retenus; le casier cible est Vitrine ([ADR-022](../adr/ADR-022-casier-vitrine.md)). Le prototype construit et les essais restants sont au [document 12](../cahier-conception/12-architecture-physique.md).
