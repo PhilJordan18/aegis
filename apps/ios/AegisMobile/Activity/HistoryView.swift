@@ -277,7 +277,8 @@ private struct RecordScreen<Facts: View>: View {
                     facts
                     // §29: the placement is the asset's current one.
                     FactRow(label: String(localized: "Cellule actuelle"),
-                            value: AssetPresentation.compartment(asset.placement))
+                            value: AssetPresentation.compartment(asset.placement),
+                            isIdentifier: asset.placement != nil)
                     Divider()
                     // Always stacked: 36 characters never fit beside a label.
                     VStack(alignment: .leading, spacing: 4) {

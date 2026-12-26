@@ -83,7 +83,7 @@ final class OperationLiveUITests: XCTestCase {
         // lists RETURN again; the new return closes the loan.
         try XCTContext.runActivity(named: "Q2 recovery after the acknowledgement") { _ in
             try request(journey, "acknowledge-anomaly")
-            element(app, "activity.loan.refresh").tap()
+            pullToRefresh(app)
             let returnButton = app.buttons["activity.return"]
             XCTAssertTrue(returnButton.waitForExistence(timeout: 20))
             XCTAssertTrue(waitUntilEnabled(returnButton))
@@ -123,8 +123,8 @@ final class OperationLiveUITests: XCTestCase {
             app.terminate()
             app = launch(journey, resetSession: false)
             // A relaunch opens the default tab; « Reprendre » is on the loan card of « Mon activité ».
-            XCTAssertTrue(app.tabBars.buttons["Mon activité"].waitForExistence(timeout: 30))
-            app.tabBars.buttons["Mon activité"].tap()
+            XCTAssertTrue(app.aegisTab("Mon activité").waitForExistence(timeout: 30))
+            app.aegisTab("Mon activité").tap()
             let resume = element(app, "activity.loan.resume")
             XCTAssertTrue(resume.waitForExistence(timeout: 30))
             XCTAssertEqual(element(app, "activity.operation.status").label, "Retour en cours")
@@ -147,7 +147,7 @@ final class OperationLiveUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts["Votre session n’est plus valide. Reconnectez-vous."].exists)
             attach(app, "live-fr-session-revoked")
             signIn(app, journey, prefilled: true)
-            XCTAssertTrue(app.tabBars.buttons["Mon activité"].waitForExistence(timeout: 30))
+            XCTAssertTrue(app.aegisTab("Mon activité").waitForExistence(timeout: 30))
         }
     }
 
@@ -214,13 +214,13 @@ final class OperationLiveUITests: XCTestCase {
         XCTAssertTrue(password.waitForExistence(timeout: 5))
         password.tap()
         password.typeText(journey.technicianPassword + "\n")
-        XCTAssertTrue(app.tabBars.buttons["Équipements"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.aegisTab("Équipements").waitForExistence(timeout: 30))
     }
 
     /// Reserves the demo asset from the catalogue and lands on Mon activité.
     @MainActor
     private func reserve(_ app: XCUIApplication, _ journey: Journey) {
-        app.tabBars.buttons["Équipements"].tap()
+        app.aegisTab("Équipements").tap()
         // The tab keeps its stack: after the first reservation it still shows that asset's detail.
         let back = app.navigationBars.buttons["BackButton"]
         if back.exists { back.tap() }
@@ -257,8 +257,8 @@ final class OperationLiveUITests: XCTestCase {
         if !waitUntilEnabled(button, timeout: 10) {
             attach(app, "live-fr-return-not-listed")
             try request(journey, "diagnose")
-            element(app, "activity.loan.refresh").tap()
-            XCTAssertTrue(waitUntilEnabled(button), "RETURN is still not listed after « Actualiser ».")
+            pullToRefresh(app)
+            XCTAssertTrue(waitUntilEnabled(button), "RETURN is still not listed after a pull to refresh.")
         }
         button.tap()
     }
@@ -300,5 +300,14 @@ final class OperationLiveUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// « Mon activité » reads again on a pull from its first card (V3, #267).
+    @MainActor
+    private func pullToRefresh(_ app: XCUIApplication) {
+        let card = element(app, "activity.loan")
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 320)))
     }
 }

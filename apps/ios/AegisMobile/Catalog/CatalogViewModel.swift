@@ -78,6 +78,10 @@ final class CatalogViewModel {
     private(set) var isLoading = false
     private(set) var isLoadingMore = false
     private(set) var loadMoreFailure: CatalogFailure?
+    /// Number of assets per readiness filter for the search they were read
+    /// with, from one-item pages. Shown on the filter tiles only; a count
+    /// that could not be read stays unknown.
+    private(set) var counts: (search: String?, values: [ReadinessFilter: Int])?
 
     private let service: any AssetCatalogService
     private weak var session: (any SessionAccess)?
@@ -104,6 +108,35 @@ final class CatalogViewModel {
     func item(_ id: UUID) -> (asset: TechnicianAsset, snapshot: CatalogSnapshot)? {
         guard let snapshot, let asset = snapshot.items.first(where: { $0.id == id }) else { return nil }
         return (asset, snapshot)
+    }
+
+    /// The count of a filter for the applied search, nil when unknown.
+    func count(_ filter: ReadinessFilter) -> Int? {
+        guard let counts, counts.search == appliedSearch else { return nil }
+        return counts.values[filter]
+    }
+
+    /// Reads the four counts of the applied search, one `GET /assets` of
+    /// size 1 each. A newer search supersedes an older answer.
+    func loadCounts() async {
+        let search = appliedSearch
+        guard let token = session?.accessToken() else { return }
+        let service = service
+        var values: [ReadinessFilter: Int] = [:]
+        await withTaskGroup(of: (ReadinessFilter, Int?).self) { group in
+            for filter in ReadinessFilter.allCases {
+                group.addTask {
+                    let page = try? await service.assets(AssetQuery(search: search, readiness: filter, size: 1),
+                                                         bearer: token)
+                    return (filter, page?.totalItems)
+                }
+            }
+            for await (filter, count) in group {
+                if let count { values[filter] = count }
+            }
+        }
+        guard search == appliedSearch, !Task.isCancelled else { return }
+        counts = (search, values)
     }
 
     // MARK: Criteria

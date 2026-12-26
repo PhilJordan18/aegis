@@ -24,12 +24,12 @@ struct ScanSheet: View {
                     if let expires = model.operation?.localProofExpiresAt {
                         ProofCountdown(expiresAt: expires)
                     }
-                    Label("Aucune porte n’est ouverte.", systemImage: "lock.fill")
+                    Label("Aucune porte n’est ouverte.", systemImage: "lock")
                         .font(.headline)
                         .foregroundStyle(Color.brandText)
                     Text("Le scan n’ouvre rien tant que le serveur n’a pas autorisé.")
                         .font(.subheadline)
-                        .foregroundStyle(Color.brandMuted)
+                        .foregroundStyle(Glass.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                     status
                     #if DEBUG
@@ -38,9 +38,13 @@ struct ScanSheet: View {
                 }
                 .padding(20)
             }
-            .background(Color.brandPanel.ignoresSafeArea())
+            .background { AmbientBackground() }
             .navigationTitle(Text("Code du casier"))
             .navigationBarTitleDisplayMode(.inline)
+            // An opaque bar: the accent link over the blue ambient glow fell
+            // below 4.5:1.
+            .toolbarBackground(Glass.canvas, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annuler") { dismiss() }
@@ -49,9 +53,6 @@ struct ScanSheet: View {
             }
         }
         .tint(Color.brandAccent)
-        .sensoryFeedback(.impact(weight: .light), trigger: model.submission.isSubmitting) { _, submitting in
-            submitting
-        }
         .onChange(of: model.submission.isSubmitting) { _, submitting in
             if submitting { AccessibilityNotification.Announcement(String(localized: "Code lu")).post() }
         }
@@ -68,14 +69,15 @@ struct ScanSheet: View {
         case .authorized:
             CameraScannerView { text in Task { await model.submit(scanned: text) } }
                 .frame(height: 300)
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Glass.panelEdge))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("Aperçu de l’appareil photo"))
                 .accessibilityIdentifier("scan.camera")
         case .notDetermined:
             cameraMessage("L’appareil photo sert uniquement à lire le code du casier.", symbol: "camera.fill") {
                 Button("Scanner le code") { Task { access = await CameraAccess.request() } }
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(GlassButtonStyle(kind: .solid))
                     .accessibilityIdentifier("scan.requestCamera")
             }
         case .denied, .restricted:
@@ -83,7 +85,7 @@ struct ScanSheet: View {
                 Button("Ouvrir Réglages") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
-                .buttonStyle(PrimaryButtonStyle())
+                .buttonStyle(GlassButtonStyle(kind: .solid))
                 .accessibilityIdentifier("scan.openSettings")
             }
         case .unavailable:
@@ -98,7 +100,7 @@ struct ScanSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Image(systemName: symbol)
                 .font(.largeTitle)
-                .foregroundStyle(Color.brandMuted)
+                .foregroundStyle(Glass.secondaryText)
                 .accessibilityHidden(true)
             Text(text)
                 .font(.headline)
@@ -136,23 +138,21 @@ struct ScanSheet: View {
                     Image(systemName: "exclamationmark.circle.fill")
                 }
                 .foregroundStyle(Color.errorText)
+                .bannerSurface()
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("scan.notice")
                 if submission.canRetry {
                     // Unknown outcome: the same key and body.
                     Button("Réessayer") { Task { await submission.retry() } }
-                        .buttonStyle(CompactButtonStyle())
+                        .buttonStyle(GlassButtonStyle(kind: .solid))
                         .accessibilityIdentifier("scan.retry")
                 } else if submission.awaitsNewScan {
                     // A refusal: the next reading is a new intent.
                     Button("Réessayer") { submission.scanAgain() }
-                        .buttonStyle(CompactButtonStyle())
+                        .buttonStyle(GlassButtonStyle(kind: .solid))
                         .accessibilityIdentifier("scan.again")
                 }
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.errorFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
     }
 
@@ -211,7 +211,7 @@ private struct DebugCodeEntry: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: "DEBUG · QR")
                 .font(.caption.weight(.bold))
-                .foregroundStyle(Color.brandMuted)
+                .foregroundStyle(Glass.secondaryText)
             row {
                 // A short placeholder: the field is empty whenever it is shown.
                 TextField(text: $text) { Text(verbatim: "aegis://") }

@@ -37,7 +37,7 @@ final class CheckoutUITests: XCTestCase {
             "retryCheckout": "Nouvelle tentative de retrait", "expired": "Délai dépassé",
             "lastReceived": "Dernier état reçu", "inProgress": "Retrait en cours",
             "commandSent": "Commande transmise au casier", "borrowed": "Emprunté par vous",
-            "returnConfirmed": "Retour confirmé", "returnInProgress": "Retour en cours",
+            "returnConfirmed": "Retour confirmé", "confirmedTitle": "C’est confirmé", "returnInProgress": "Retour en cours",
             "noLongerPossible": "Cette action n’est plus possible.",
             "returnUnavailable": "Retour indisponible pour le moment. Actualisez pour vérifier à nouveau.",
             "timeLimit": "Délai de l’opération", "confirmedSummary": "Le service a confirmé le retrait de «\u{00A0}",
@@ -51,7 +51,7 @@ final class CheckoutUITests: XCTestCase {
             "retryCheckout": "Try checkout again", "expired": "Time limit reached",
             "lastReceived": "Last status received", "inProgress": "Checkout in progress",
             "commandSent": "Command sent to the locker", "borrowed": "Borrowed by you",
-            "returnConfirmed": "Return confirmed", "returnInProgress": "Return in progress",
+            "returnConfirmed": "Return confirmed", "confirmedTitle": "It’s confirmed", "returnInProgress": "Return in progress",
             "noLongerPossible": "This action is no longer possible.",
             "returnUnavailable": "Return isn’t available right now. Refresh to check again.",
             "timeLimit": "Operation time limit", "confirmedSummary": "The service confirmed that “",
@@ -79,11 +79,12 @@ final class CheckoutUITests: XCTestCase {
             submit(app, Self.code)
             XCTAssertTrue(field.waitForNonExistence(timeout: 10), "The sheet closes once the server authorized.")
             XCTAssertFalse(app.staticTexts[language["confirmed"]].exists)
+            XCTAssertNotEqual(element(app, "operation.state").label, language["confirmed"])
             XCTAssertFalse(element(app, "operation.done").exists)
             XCTAssertTrue(element(app, "operation.countdown").waitForExistence(timeout: 5))
             XCTAssertEqual(element(app, "operation.countdown").label, language["timeLimit"])
 
-            XCTAssertTrue(waitForLabel(title(app), language["confirmed"], timeout: 30))
+            XCTAssertTrue(confirmed(app, language, "confirmed"))
             XCTAssertTrue(element(app, "operation.instruction").label.hasPrefix(language["confirmedSummary"]),
                           "The confirmation names what the service confirmed.")
             XCTAssertFalse(element(app, "operation.closeNote").exists)
@@ -116,7 +117,7 @@ final class CheckoutUITests: XCTestCase {
         element(app, "scan.again").tap()
         submit(app, Self.code)
         XCTAssertTrue(element(app, "scan.debugCode").waitForNonExistence(timeout: 10))
-        XCTAssertTrue(waitForLabel(title(app), Language.french["confirmed"], timeout: 30))
+        XCTAssertTrue(confirmed(app, Language.french, "confirmed"))
     }
 
     /// `503 LOCKER_OFFLINE`: no guided operation opens; the card keeps the
@@ -227,7 +228,7 @@ final class CheckoutUITests: XCTestCase {
         submit(app, Self.code)
         XCTAssertTrue(element(app, "operation.countdown").waitForExistence(timeout: 15))
         XCTAssertEqual(element(app, "operation.countdown").label, Language.english["timeLimit"])
-        XCTAssertTrue(waitForLabel(title(app), Language.english["confirmed"], timeout: 30))
+        XCTAssertTrue(confirmed(app, Language.english, "confirmed"))
         XCTAssertTrue(element(app, "operation.instruction").label.hasPrefix(Language.english["confirmedSummary"]))
         attach(app, "en-ax5-checkout-confirmed-light")
         try audit(app)
@@ -283,9 +284,10 @@ final class CheckoutUITests: XCTestCase {
             submit(app, Self.code)
             XCTAssertTrue(field.waitForNonExistence(timeout: 10), "The sheet closes once the server authorized.")
             XCTAssertFalse(app.staticTexts[language["returnConfirmed"]].exists)
+            XCTAssertNotEqual(element(app, "operation.state").label, language["returnConfirmed"])
             XCTAssertFalse(element(app, "operation.done").exists)
 
-            XCTAssertTrue(waitForLabel(title(app), language["returnConfirmed"], timeout: 30))
+            XCTAssertTrue(confirmed(app, language, "returnConfirmed"))
             attach(app, "\(language.code)-return-confirmed-\(theme)")
             try audit(app)
 
@@ -368,6 +370,15 @@ final class CheckoutUITests: XCTestCase {
     @MainActor
     private func title(_ app: XCUIApplication) -> XCUIElement { element(app, "operation.title") }
 
+    /// V3 (#267): the confirmed state is named by the chip at the top
+    /// (« Retrait confirmé »), the lead card's title reads « C’est confirmé ».
+    @MainActor
+    private func confirmed(_ app: XCUIApplication, _ language: Language, _ key: String) -> Bool {
+        guard waitForLabel(element(app, "operation.state"), language[key], timeout: 30) else { return false }
+        XCTAssertEqual(title(app).label, language["confirmedTitle"])
+        return true
+    }
+
     @MainActor
     private func waitForLabel(_ element: XCUIElement, _ label: String, timeout: TimeInterval = 15) -> Bool {
         let predicate = NSPredicate(format: "label == %@", label)
@@ -397,8 +408,11 @@ final class CheckoutUITests: XCTestCase {
         return app
     }
 
-    /// Height above the floating tab bar covered by its scroll-edge fade.
-    private let fadeHeight: CGFloat = 120
+    /// Height above the tab bar covered by a scroll-edge fade. The V3 tab
+    /// bar (#267) is drawn by the app in a safe-area inset and draws none:
+    /// what lies above it is measured whole, what lies under it on its
+    /// visible part. The system bar's 120 pt allowance no longer applies.
+    private let fadeHeight: CGFloat = 0
 
     /// A text that the iOS 26 contrast audit, at an accessibility size, failed
     /// on a sample it took after scrolling the screen itself (#207). The
@@ -461,7 +475,7 @@ final class CheckoutUITests: XCTestCase {
             reportMotion(app)
             XCTFail("The screen kept changing; the audit needs a still screen.")
         }
-        let tabBar = app.tabBars.firstMatch
+        let tabBar = app.aegisTabBar
         let window = app.windows.firstMatch.frame
         var visible = window
         if tabBar.exists, tabBar.isHittable {
@@ -492,7 +506,7 @@ final class CheckoutUITests: XCTestCase {
                         tolerated = judged
                     } else if let known = Self.sampledElement(target, in: app, among: sampled) {
                         let shot = target.screenshot()
-                        let ratio = RenderedContrast.ratio(of: shot.image) ?? 0
+                        let ratio = RenderedContrast.onSurfaces(of: shot.image) ?? 0
                         let line = "'\(target.label)' frame=\(target.frame) in \(known.anchor) (\(known.pair)): "
                             + String(format: "rendered %.2f:1", ratio)
                         let evidence = XCTAttachment(screenshot: shot)
@@ -501,11 +515,21 @@ final class CheckoutUITests: XCTestCase {
                         self.add(evidence)
                         tolerated = findings.measured(passed: ratio >= 4.5, line)
                     } else {
-                        tolerated = false
+                        // Entirely visible: measured on the still screen, as
+                        // in the shared audit. Since V3 (#267) the audit also
+                        // samples text on glass over the ambient glow.
+                        // Still by this suite's rule: the countdown ticks.
+                        let entire: VisiblePartContrast = self.waitForStillScreen(app)
+                            ? self.entireContrast(of: target, window: window, in: app, waitsForStillScreen: false)
+                            : .measured(passed: false, line: "'\(target.label)': the screen never stopped moving")
+                        tolerated = findings.tolerates(entire, note: &note) ?? false
                     }
                 default:
                     tolerated = false
                 }
+            } else if issue.auditType == .contrast {
+                tolerated = self.unattributedContrast(in: app, visible: visible, window: window,
+                                                      findings: findings, note: &note)
             } else {
                 tolerated = false
             }

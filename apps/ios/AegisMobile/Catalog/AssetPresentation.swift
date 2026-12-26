@@ -298,6 +298,13 @@ enum AegisTime {
             .hour().minute().timeZone(.specificName(.short)))
     }
 
+    /// A business time of the locker without its zone, « 16 h 22 », where the
+    /// screen already names the zone.
+    static func laboratoryClock(_ date: Date, zone: TimeZone = laboratoryZone,
+                                locale: Locale = .autoupdatingCurrent) -> String {
+        date.formatted(Date.FormatStyle(locale: locale, timeZone: zone).hour().minute())
+    }
+
     /// Business time with its day when it is not the locker's current day.
     static func laboratoryDayTime(_ date: Date, zone: TimeZone = laboratoryZone, now: Date = .now,
                                   locale: Locale = .autoupdatingCurrent) -> String {

@@ -3,7 +3,7 @@ import SwiftUI
 struct RestoringView: View {
     var body: some View {
         ZStack {
-            Color.brandTop.ignoresSafeArea()
+            AmbientBackground()
             VStack(spacing: 16) {
                 BrandLockup()
                 ProgressView()
@@ -45,24 +45,21 @@ struct OfflineResumeView: View {
                 }
             }
                 .font(.subheadline)
-                .foregroundStyle(Color.brandMuted)
+                .foregroundStyle(Glass.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("resume.message")
                 .padding(.top, 8)
             Button {
                 Task { await session.retryResume() }
             } label: {
-                HStack(spacing: 10) {
-                    if session.isResuming { ProgressView().tint(.white) }
-                    Text("Réessayer")
-                }
+                Text("Réessayer")
             }
-            .buttonStyle(PrimaryButtonStyle())
+            .buttonStyle(GlassButtonStyle(kind: .solid, busy: session.isResuming))
             .allowsHitTesting(!session.isResuming)
             .accessibilityIdentifier("resume.retry")
             .padding(.top, 24)
             Button("Se déconnecter") { session.signOut() }
-                .buttonStyle(SecondaryButtonStyle())
+                .buttonStyle(GlassButtonStyle(kind: .ghost))
                 .accessibilityIdentifier("resume.signOut")
                 .padding(.top, 12)
         }
@@ -103,7 +100,7 @@ struct WrongRoleView: View {
                 Text("Compte utilisé")
                 .fixedSize(horizontal: false, vertical: true)
                     .font(.footnote.weight(.medium))
-                    .foregroundStyle(Color.brandMuted)
+                    .foregroundStyle(Glass.secondaryText)
                 Text(verbatim: email)
                 .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(Color.brandText)
@@ -111,7 +108,7 @@ struct WrongRoleView: View {
             .accessibilityElement(children: .combine)
             .padding(.top, 18)
             Button("Se connecter avec un autre compte") { session.useAnotherAccount() }
-                .buttonStyle(PrimaryButtonStyle())
+                .buttonStyle(GlassButtonStyle(kind: .solid))
                 .accessibilityIdentifier("wrongRole.another")
                 .padding(.top, 24)
         }
@@ -137,28 +134,25 @@ struct AccountView: View {
                             .font(.title3.weight(.semibold))
                             .accessibilityIdentifier("account.name")
                         Text(verbatim: profile.email)
-                            .foregroundStyle(Color.brandMuted)
+                            .foregroundStyle(Glass.secondaryText)
                     }
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .combine)
                     // Token colours: the system secondary grey and red measure
                     // below 4.5:1 on the panel.
-                    LabeledContent("Rôle") { Text(Self.role(profile.role)).foregroundStyle(Color.brandMuted) }
+                    LabeledContent("Rôle") { Text(Self.role(profile.role)).foregroundStyle(Glass.secondaryText) }
                         .accessibilityIdentifier("account.role")
                     LabeledContent("Niveau d’accès") {
-                        Text(Self.accessLevel(profile.maximumAccessLevel)).foregroundStyle(Color.brandMuted)
+                        Text(Self.accessLevel(profile.maximumAccessLevel)).foregroundStyle(Glass.secondaryText)
                     }
                 }
-                .listRowBackground(Color.brandPanel)
+                .glassRow()
 
                 Self.heading("Réglages")
 
+                // One group, as on the board: language, then the service.
                 Section {
                     LanguageRow(language: language)
-                }
-                .listRowBackground(Color.brandPanel)
-
-                Section {
                     NavigationLink {
                         HealthView(model: health)
                     } label: {
@@ -170,7 +164,7 @@ struct AccountView: View {
                         }
                     }
                 }
-                .listRowBackground(Color.brandPanel)
+                .glassRow()
 
                 Self.heading("Sécurité")
 
@@ -186,31 +180,35 @@ struct AccountView: View {
                     }
                     .accessibilityIdentifier("account.password")
                 }
-                .listRowBackground(Color.brandPanel)
+                .glassRow()
 
                 Self.heading("À propos")
 
                 Section {
                     LabeledContent("Version") {
-                        Text(verbatim: "\(identity.version) (\(identity.build))").foregroundStyle(Color.brandMuted)
+                        Text(verbatim: "\(identity.version) (\(identity.build))").foregroundStyle(Glass.secondaryText)
                     }
                     .accessibilityIdentifier("account.version")
                     LabeledContent("Environnement") {
-                        Text(identity.environmentName).foregroundStyle(Color.brandMuted)
+                        Text(identity.environmentName).foregroundStyle(Glass.secondaryText)
                     }
                     .accessibilityIdentifier("account.environment")
                 }
-                .listRowBackground(Color.brandPanel)
+                .glassRow()
 
                 Section {
-                    Button("Se déconnecter", role: .destructive) { confirmsSignOut = true }
+                    // The danger row of the V3 board: centred, semibold.
+                    Button(role: .destructive) { confirmsSignOut = true } label: {
+                        Text("Se déconnecter")
+                            .fontWeight(.semibold)
+                            .frame(maxWidth: .infinity)
+                    }
                         .foregroundStyle(Color.errorText)
                         .accessibilityIdentifier("account.signOut")
                 }
-                .listRowBackground(Color.brandPanel)
+                .glassRow()
             }
-            .scrollContentBackground(.hidden)
-            .background(Color.brandTop.ignoresSafeArea())
+            .glassListCanvas()
             .navigationTitle("Compte")
             .alert("Vous déconnecter ?", isPresented: $confirmsSignOut) {
                 Button("Annuler", role: .cancel) {}
@@ -223,11 +221,18 @@ struct AccountView: View {
 
     /// A heading row rather than a section header, whose font does not
     /// follow every Dynamic Type size.
-    private static func heading(_ title: LocalizedStringKey) -> some View {
+    private static func heading(_ title: String.LocalizationValue) -> some View {
         Section {
-            Text(title)
+            // The `.sec` heading of the board, uppercased as text so the
+            // audits measure what is drawn; VoiceOver reads the original.
+            let text = String(localized: title)
+            Text(verbatim: text.localizedUppercase)
                 .font(.footnote.weight(.semibold))
+                .tracking(0.5)
+                // The ink, not the secondary grey: on the canvas, over the
+                // light ambient glow, the grey measured 4.21:1 at AX5.
                 .foregroundStyle(Color.brandText)
+                .accessibilityLabel(Text(verbatim: text))
                 .accessibilityAddTraits(.isHeader)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))

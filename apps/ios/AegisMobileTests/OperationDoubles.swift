@@ -33,9 +33,9 @@ enum OperationFixtures {
                      terminalAt: String? = nil, failureReason: String? = nil,
                      displayedAt: String? = "2026-09-16T14:31:02.250Z", authorizedAt: String? = nil,
                      expiresAt: String? = nil, commandSentAt: String? = nil,
-                     acknowledgedAt: String? = nil) -> String {
+                     acknowledgedAt: String? = nil, doorOpenedAt: String? = nil) -> String {
         func text(_ value: String?) -> String { value.map { "\"\($0)\"" } ?? "null" }
-        return #"{"id":"\#(id)","type":"\#(type)","status":"\#(status)","userId":"\#(CatalogFixtures.technicianId)","assetId":"\#(CatalogFixtures.id(1).uuidString.lowercased())","lockerId":"\#(lockerId)","compartmentId":"\#(compartmentId)","reservationId":"\#(ActivityFixtures.reservationId)","loanId":null,"createdAt":"2026-09-16T14:31:00Z","authorizedAt":\#(text(authorizedAt)),"localAccessChallengeId":\#(text(challengeId)),"localProofExpiresAt":"2026-09-16T14:32:00Z","localProofDisplayedAt":\#(text(displayedAt)),"localProofValidatedAt":null,"requiredAction":"\#(requiredAction)","expiresAt":\#(text(expiresAt)),"commandSentAt":\#(text(commandSentAt)),"acknowledgedAt":\#(text(acknowledgedAt)),"doorOpenedAt":null,"observationReceivedAt":null,"confirmedAt":null,"terminalAt":\#(text(terminalAt)),"failureReason":\#(text(failureReason)),"anomalyId":null}"#
+        return #"{"id":"\#(id)","type":"\#(type)","status":"\#(status)","userId":"\#(CatalogFixtures.technicianId)","assetId":"\#(CatalogFixtures.id(1).uuidString.lowercased())","lockerId":"\#(lockerId)","compartmentId":"\#(compartmentId)","reservationId":"\#(ActivityFixtures.reservationId)","loanId":null,"createdAt":"2026-09-16T14:31:00Z","authorizedAt":\#(text(authorizedAt)),"localAccessChallengeId":\#(text(challengeId)),"localProofExpiresAt":"2026-09-16T14:32:00Z","localProofDisplayedAt":\#(text(displayedAt)),"localProofValidatedAt":null,"requiredAction":"\#(requiredAction)","expiresAt":\#(text(expiresAt)),"commandSentAt":\#(text(commandSentAt)),"acknowledgedAt":\#(text(acknowledgedAt)),"doorOpenedAt":\#(text(doorOpenedAt)),"observationReceivedAt":null,"confirmedAt":null,"terminalAt":\#(text(terminalAt)),"failureReason":\#(text(failureReason)),"anomalyId":null}"#
     }
 
     static func view(id: String = operationId, status: String = "AWAITING_LOCAL_PROOF",
@@ -44,12 +44,12 @@ enum OperationFixtures {
                      terminalAt: String? = nil, failureReason: String? = nil,
                      displayedAt: String? = "2026-09-16T14:31:02.250Z", authorizedAt: String? = nil,
                      expiresAt: String? = nil, commandSentAt: String? = nil,
-                     acknowledgedAt: String? = nil) -> LockerOperationView {
+                     acknowledgedAt: String? = nil, doorOpenedAt: String? = nil) -> LockerOperationView {
         CatalogFixtures.decode(json(id: id, status: status, requiredAction: requiredAction, type: type,
                                     challengeId: challengeId,
                                     terminalAt: terminalAt, failureReason: failureReason, displayedAt: displayedAt,
                                     authorizedAt: authorizedAt, expiresAt: expiresAt, commandSentAt: commandSentAt,
-                                    acknowledgedAt: acknowledgedAt))
+                                    acknowledgedAt: acknowledgedAt, doorOpenedAt: doorOpenedAt))
     }
 
     static var awaiting: LockerOperationView { view() }
