@@ -1000,7 +1000,7 @@ détection de porte et son identification d’actif. Le rendu de la figure 15
 donne une image d’ensemble; la figure 16 en fixe les faces utiles de manière
 schématique.
 
-![Rendu 3D d’intention du casier P0 : vue avant, portes ouvertes et vue arrière](../diagrams/architecture-physique/rendu-3d/casier-p0-vues.png){width=100%}
+![Rendu 3D d’intention du casier P0 : vue avant, portes ouvertes et vue arrière](figures/conception-septembre/casier-p0-vues.png){width=100%}
 
 **Figure 15 — Modèle d’intention du casier P0 (vue avant, portes ouvertes, vue
 arrière).** Le rendu montre la répartition des rôles : le hub porte l’écran du
@@ -1014,7 +1014,7 @@ les connecteurs M12 représentés, est illustratif. Le casier construit n’a qu
 cellule et n’utilise pas de M12. *Statut : modèle d’intention non coté, réalisé
 par Yoël Jimmy Razafindretsa; ne représente pas le casier présenté.*
 
-![Vue avant et arrière du hub et des deux cellules](../diagrams/architecture-physique/architecture-physique-vues.svg){width=100%}
+![Vue avant et arrière du hub et des deux cellules](figures/conception-septembre/architecture-physique-vues.svg){width=100%}
 
 **Figure 16 — Faces avant et arrière du prototype.** À l’avant, l’écran du hub
 et les portes A1 et A2; à l’arrière, l’alimentation et un port par cellule.
@@ -1029,7 +1029,7 @@ chaque défaut se diagnostique par port. Un bus partagé aurait réduit le câbl
 mais aurait fait dépendre les deux cellules d’un même segment électrique. La
 figure 17 représente cette étoile.
 
-![Topologie physique en étoile](../diagrams/architecture-physique/architecture-physique-topologie-etoile.svg){width=100%}
+![Topologie physique en étoile](figures/conception-septembre/architecture-physique-topologie-etoile.svg){width=100%}
 
 **Figure 17 — Étoile à deux départs indépendants.** ADR-002 accepte deux ports,
 deux câbles et deux segments RS-485 indépendants, chacun transportant données et
@@ -1042,7 +1042,7 @@ réalisation partielle, voir la section 9.4.*
 La figure 18 décompose une cellule en responsabilités locales, de la liaison
 avec le hub jusqu’au verrou, au capteur de porte et à l’identification.
 
-![Composition fonctionnelle d’une cellule](../diagrams/architecture-physique/architecture-physique-cellule.svg){width=100%}
+![Composition fonctionnelle d’une cellule](figures/conception-septembre/architecture-physique-cellule.svg){width=100%}
 
 **Figure 18 — Responsabilités locales d’une cellule.** Le M12 codé A à
 5 contacts, recommandé en septembre, n’a pas été retenu : le prototype utilise
@@ -1449,7 +1449,7 @@ seconde cellule étant trop coûteux.
 La figure 20 présente la méthode prévue pour caractériser le verrou avant son
 intégration.
 
-![Banc d’essai du verrou](../diagrams/architecture-physique/architecture-physique-test-verrou.svg){width=100%}
+![Banc d’essai du verrou](figures/conception-septembre/architecture-physique-test-verrou.svg){width=100%}
 
 **Figure 20 — Banc de caractérisation du verrou.** Le schéma illustre la méthode;
 les valeurs finales devaient provenir de la fiche du composant et des mesures.
@@ -1708,7 +1708,7 @@ la révision visuelle iOS et corriger les défauts mineurs relevés.
 | Interfaces | `docs/design/` — identité, maquettes approuvées et captures; `docs/design/asset-lifecycle/` conserve le traitement A de septembre |
 | Essais et recettes | `docs/qualite/` pour le logiciel, `firmware/bench/` pour le matériel |
 | Hébergement et diffusion | `docs/livraison/` |
-| Rendu 3D d’intention | `docs/diagrams/architecture-physique/rendu-3d/` — vues P0; motifs exploratoires dans `docs/research/rendu-3d-motifs.md` |
+| Rendu 3D d’intention | `docs/cahier-conception/figures/conception-septembre/` — vues et schémas de septembre |
 | Planification | Document 14 — semaines 4 à 15 |
 
 ## Annexe C — Références
