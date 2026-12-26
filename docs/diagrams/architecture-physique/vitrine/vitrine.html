@@ -18,7 +18,7 @@ button{font:inherit;font-size:13px;padding:6px 10px;border-radius:8px;border:1px
 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 button:focus-visible{outline:2px solid #3b6cf6;outline-offset:2px}
 ul{margin:0;padding-left:18px;font-size:12.5px}li{margin:2px 0}
-table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}td{padding:3px 0;border-top:1px solid var(--line)}td+td{text-align:right;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}th,td{padding:3px 0;border-top:1px solid var(--line)}th{text-align:left;font-weight:inherit}td{text-align:right;color:var(--mute)}
 .tag{position:fixed;pointer-events:none;font:600 11.5px ui-monospace,Menlo,monospace;color:var(--ink);background:var(--card);border:1px solid var(--line);padding:2px 6px;border-radius:5px;transform:translate(-50%,-50%);white-space:nowrap}
 ul.legend{list-style:none;padding:0}ul.legend li{display:flex;gap:8px;align-items:baseline;padding:3px 0;border-top:1px solid var(--line)}ul.legend i{width:9px;height:9px;border-radius:50%;flex:none;transform:translateY(1px)}ul.legend b{font-weight:600;min-width:34px}ul.legend span{margin-left:auto;color:var(--mute)}
 #hint{position:fixed;right:16px;bottom:14px;color:var(--mute);font-size:12px}
@@ -43,10 +43,10 @@ ul.legend{list-style:none;padding:0}ul.legend li{display:flex;gap:8px;align-item
 <ul id="mats"></ul>
 <div class="lbl">Module</div>
 <table>
-<tr><td>Extérieur L × H × P</td><td>300 × 340 × 260 mm</td></tr>
-<tr><td>Intérieur</td><td>≈ 296 × 336 × 250 mm</td></tr>
-<tr><td>Joints</td><td>3 mm</td></tr>
-<tr><td>Cette disposition</td><td id="size">—</td></tr>
+<tr><th scope="row">Extérieur L × H × P</th><td>300 × 340 × 260 mm</td></tr>
+<tr><th scope="row">Intérieur</th><td>≈ 296 × 336 × 250 mm</td></tr>
+<tr><th scope="row">Joints</th><td>3 mm</td></tr>
+<tr><th scope="row">Cette disposition</th><td id="size">—</td></tr>
 </table>
 
 </div>
@@ -105,7 +105,7 @@ function canvasTex(w, h, draw) {
 function grain(vertical) {
   return canvasTex(512, 512, (x, w, h) => {
     x.fillStyle = '#808080'; x.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2600; i++) { const v = 100 + Math.random() * 60 | 0; x.fillStyle = `rgba(${v},${v},${v},.35)`;
+    for (let i = 0; i < 2600; i++) { const v = Math.trunc(100 + Math.random() * 60); x.fillStyle = `rgba(${v},${v},${v},.35)`;
       if (vertical) x.fillRect(Math.random() * w, Math.random() * h - 60, 1, 60 + Math.random() * 300); else x.fillRect(Math.random() * w - 60, Math.random() * h, 60 + Math.random() * 300, 1); }
   });
 }
