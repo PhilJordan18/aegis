@@ -48,21 +48,22 @@ Skeleton:
 - ...
 ````
 
-`docs/diagrams/architecture-physique/architecture-physique.md` is a second worked example of the shared-doc exception above: one file, one `##` section per diagram (vues / mécanisme de verrouillage / test du verrou / connectivité), each with a short description, one diagram artifact, an optional small legend, and a short recap — pick Mermaid or a fixed-dark SVG per section based on what that section actually shows (a physical layout stays SVG; a short sequence/cycle, like how the lock unlocks and relocks, is exactly the "sequence of operations" case the Format choice section already routes to Mermaid — no legend needed when there's no color-coded palette to explain) (a few bullets, well under the ≤5-line ceiling — a real sourcing citation, e.g. a chosen component's product link, earns its own bullet rather than being crammed into another one), plus one shared `## Statut`. What makes this different from the old shape it replaced isn't the file count — it's that every section stays short; do not let any section grow back into a "Décisions encodées"-style essay. The same discipline applies inside the SVG itself: keep diagram-internal captions to short component labels, and don't restate behavior the section's description or recap prose already covers (e.g. a fail-secure default-state explanation belongs in the doc text once, not also as an in-image paragraph).
+`docs/diagrams/architecture-physique/architecture-physique.md` is a second worked example of the shared-doc exception above: one file, one short `##` section per view of the Vitrine locker, each with one diagram artifact, plus one shared `## Statut`. Keep every section short, and keep captions inside an image to component labels.
 
 ## Vocabulary
 
 Match the project's current terms exactly — do not reintroduce `master`/`node`:
 
-- **hub** — the cube with the screen, compute, and network/MQTT uplink.
-- **cellule** — a node cube: lock, sensor(s), no screen, no radio of its own.
+- **hub** — the same 300 × 340 × 260 mm module as a cell: it stores a tool too, and its door carries the screen; it also holds compute and the network/MQTT uplink.
+- **cellule** — a module with a lock (its status contact gives the door state) and a UHF reader; no screen, no radio of its own.
+- **Vitrine** — the only target locker design (ADR-022, not built). The plywood one-cell prototype is a separate thing; see document 12 §1 and never mix the two.
 - **alimentation** — the external power supply feeding the hub.
 
 ## Conventions
 
 - Color by category, not sequence: hub = one color, cellule(s) = a second, PSU/power = neutral gray. Keep it to 2 colors + gray, same rule as the visualize tool's palette discipline.
 - Label every cable with what it actually carries: `power + data`, `power only`, `MQTT/WiFi`. Never leave a connector line unlabeled in a wiring diagram — that's the ambiguity that caused the star-topology mix-up (a single point where 4 lines meet reads as one shared cable, not 4 dedicated ones; give each line its own distinct port/anchor point).
-- Star topology = one dedicated port per cellule on the hub, one cable per cellule, no cable shared between cellules. Daisy-chain/loop = one hub port serving multiple cellules on a shared line. Never draw one as if it were the other.
+- Star topology = one dedicated port per cellule on the hub, one dedicated link per cellule (rail contacts in Vitrine), no link shared between cellules. Daisy-chain/loop = one hub port serving multiple cellules on a shared line. Never draw one as if it were the other.
 - Keep P0 diagrams (one hub and exactly two cells for the prototype) and product-vision diagrams (multi-cell scaling) visually distinct. Use `docs/cahier-conception/02-scope.md` sections 11.6 and 17.5 as the authority.
 
 ## Default conceptual style (dark palette, single file, mandatory)
@@ -85,7 +86,7 @@ For explanatory/conceptual wiring diagrams (as opposed to the electrical-block-d
 | door/trappe label text | — | `#f5e0b8` | — | — |
 | thin leader/callout line | line | — | `#999999` | — |
 
-This is the same palette family already in use in `docs/diagrams/architecture-physique/` — reuse those exact values rather than inventing new ones, so every physical diagram in the set looks like one family. Use `edgeStyle=orthogonalEdgeStyle` with `libavoidRouting=1;jettySize=auto` (or pass `routing: "libavoid"`) so cables route cleanly instead of crossing boxes. Give each cellule its own port dot on the hub — never let multiple cable edges share one source point.
+This is the same palette family already in use in `docs/cahier-conception/figures/conception-septembre/` (delivered figures of the superseded September design: reuse the colors, not the content) — reuse those exact values rather than inventing new ones, so every physical diagram in the set looks like one family. Use `edgeStyle=orthogonalEdgeStyle` with `libavoidRouting=1;jettySize=auto` (or pass `routing: "libavoid"`) so cables route cleanly instead of crossing boxes. Give each cellule its own port dot on the hub — never let multiple cable edges share one source point.
 
 For the electrical/engineering-accurate variant (BOM-traceable: reference designators, fuse symbols, ground symbol, connector pinouts) use `search_shapes` for `fuse`, `signal ground`, and plain labeled rectangles for board-level ICs — reserve that style for hardware-spec documents, not the cahier de conception. Same `#1e1e1e` page background and `#e8e8e8` label color; only the stencil colors returned by `search_shapes` are exempt from the table.
 
@@ -146,7 +147,7 @@ What this encodes, apply it every time:
 | hardware (ESP32/locker) | `#3A2A0E` | `#D9A441` | `#FCEACD` |
 
 - **Match existing official names exactly** — `Aegis Mobile`, `Aegis Manager`, `Aegis Control`, `Aegis Locker Node`, `Technicien`, `Administrateur` are already defined in `README.md`; never rename them or invent alternates in a new diagram.
-- **Separate accepted topology from POC-gated implementation.** The hub, two cells, and star topology are accepted for P0. The electrical design, exact local protocol, and RFID performance still require POC evidence and retain documented fallbacks. Keep `Aegis Locker Node` as the canonical system-level label; show lower-level details only in physical diagrams and label unvalidated choices as proposed.
+- **Separate accepted topology from POC-gated implementation.** The hub, two cells, and star topology are accepted for P0. The local frame is Aegis ASCII with CRC-16 (not Modbus). The rail, the electrical design, and RFID performance in the Vitrine enclosure still require POC evidence and retain documented fallbacks. Keep `Aegis Locker Node` as the canonical system-level label; show lower-level details only in physical diagrams and label unvalidated choices as proposed.
 
 ## Where diagrams live and GitHub rendering
 

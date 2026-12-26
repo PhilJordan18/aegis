@@ -74,7 +74,7 @@ Separate:
 - command deduplication;
 - operation state machine;
 - lock actuator;
-- door sensor;
+- door state, read from the lock status contact (no separate door sensor);
 - presence or identity sensor;
 - LEDs;
 - clock and timeout handling.
